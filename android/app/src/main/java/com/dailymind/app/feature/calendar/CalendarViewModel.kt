@@ -1,0 +1,269 @@
+package com.dailymind.app.feature.calendar
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dailymind.app.BuildConfig
+import com.dailymind.app.core.database.EventCategoryEntity
+import com.dailymind.app.core.database.EventWithReminders
+import com.dailymind.app.core.database.ReminderEntity
+import com.dailymind.app.core.database.ReminderTargetTypeEntity
+import com.dailymind.app.core.datastore.AppPreferencesRepository
+import com.dailymind.app.core.demo.DemoModeController
+import com.dailymind.app.core.demo.RoleDemoCatalog
+import com.dailymind.app.core.model.CalendarScheduleItem
+import com.dailymind.app.core.profile.UserRole
+import com.dailymind.app.data.repository.NewReminderDraft
+import com.dailymind.app.data.repository.ProductivityRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.ZoneId
+import javax.inject.Inject
+
+enum class CalendarViewMode(val label: String) {
+    MONTH("Month"),
+    WEEK("Week"),
+    DAY("Day"),
+    AGENDA("Agenda")
+}
+
+data class CalendarUiState(
+    val role: UserRole = UserRole.STUDENT,
+    val timezone: String = "Asia/Kolkata",
+    val viewMode: CalendarViewMode = CalendarViewMode.MONTH,
+    val selectedMonth: YearMonth = YearMonth.now(),
+    val selectedDate: LocalDate = LocalDate.now(),
+    val searchQuery: String = "",
+    val selectedCategoryId: String? = null,
+    val categories: List<EventCategoryEntity> = emptyList(),
+    val events: List<EventWithReminders> = emptyList(),
+    val eventDates: Set<LocalDate> = emptySet(),
+    val demoItems: List<CalendarScheduleItem> = emptyList(),
+    val isDemoModeEnabled: Boolean = false,
+    val isDebugBuild: Boolean = BuildConfig.DEBUG
+)
+
+@HiltViewModel
+class CalendarViewModel @Inject constructor(
+    private val repository: ProductivityRepository,
+    preferencesRepository: AppPreferencesRepository,
+    private val demoModeController: DemoModeController
+) : ViewModel() {
+
+    private val viewModeState = MutableStateFlow(CalendarViewMode.MONTH)
+    private val selectedMonthState = MutableStateFlow(YearMonth.now())
+    private val selectedDateState = MutableStateFlow(LocalDate.now())
+    private val searchState = MutableStateFlow("")
+    private val selectedCategoryState = MutableStateFlow<String?>(null)
+
+    val uiState: StateFlow<CalendarUiState> = combine(
+        preferencesRepository.preferencesFlow,
+        repository.observeEvents(),
+        repository.observeCategories(),
+        demoModeController.isEnabled,
+        viewModeState,
+        selectedMonthState,
+        selectedDateState,
+        searchState,
+        selectedCategoryState
+    ) { values ->
+        val prefs = values[0] as com.dailymind.app.core.datastore.AppSessionPreferences
+        @Suppress("UNCHECKED_CAST")
+        val allEvents = values[1] as List<EventWithReminders>
+        @Suppress("UNCHECKED_CAST")
+        val categories = values[2] as List<EventCategoryEntity>
+        val isDemo = values[3] as Boolean
+        val viewMode = values[4] as CalendarViewMode
+        val month = values[5] as YearMonth
+        val selectedDate = values[6] as LocalDate
+        val query = values[7] as String
+        val categoryId = values[8] as String?
+
+        val zone = runCatching { ZoneId.of(prefs.timezone.ifBlank { "Asia/Kolkata" }) }
+            .getOrElse { ZoneId.of("Asia/Kolkata") }
+
+        val eventDates = allEvents.map { rel ->
+            Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
+        }.toSet()
+
+        val filtered = allEvents
+            .filter { rel ->
+                categoryId == null || rel.event.categoryId == categoryId
+            }
+            .filter { rel ->
+                if (query.isBlank()) true
+                else {
+                    val q = query.trim()
+                    rel.event.title.contains(q, ignoreCase = true) ||
+                        (rel.event.description?.contains(q, ignoreCase = true) == true) ||
+                        (rel.event.location?.contains(q, ignoreCase = true) == true)
+                }
+            }
+            .filter { rel ->
+                when (viewMode) {
+                    CalendarViewMode.MONTH, CalendarViewMode.DAY -> {
+                        val startDate = Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
+                        val endDate = Instant.ofEpochMilli(rel.event.endsAtEpochMs).atZone(zone).toLocalDate()
+                        !selectedDate.isBefore(startDate) && !selectedDate.isAfter(endDate)
+                    }
+                    CalendarViewMode.WEEK -> {
+                        val weekStart = selectedDate.minusDays(selectedDate.dayOfWeek.value.toLong() - 1L)
+                        val weekEnd = weekStart.plusDays(6)
+                        val startDate = Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
+                        !startDate.isBefore(weekStart) && !startDate.isAfter(weekEnd)
+                    }
+                    CalendarViewMode.AGENDA -> true
+                }
+            }
+
+        CalendarUiState(
+            role = prefs.role,
+            timezone = zone.id,
+            viewMode = viewMode,
+            selectedMonth = month,
+            selectedDate = selectedDate,
+            searchQuery = query,
+            selectedCategoryId = categoryId,
+            categories = categories,
+            events = filtered,
+            eventDates = eventDates,
+            demoItems = if (allEvents.isEmpty() && isDemo) RoleDemoCatalog.scheduleFor(prefs.role) else emptyList(),
+            isDemoModeEnabled = isDemo
+        )
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = CalendarUiState()
+    )
+
+    fun onViewModeChanged(mode: CalendarViewMode) {
+        viewModeState.value = mode
+    }
+
+    fun onDateSelected(date: LocalDate) {
+        selectedDateState.value = date
+        selectedMonthState.value = YearMonth.from(date)
+    }
+
+    fun onPreviousMonth() {
+        selectedMonthState.value = selectedMonthState.value.minusMonths(1)
+    }
+
+    fun onNextMonth() {
+        selectedMonthState.value = selectedMonthState.value.plusMonths(1)
+    }
+
+    fun onSearchQueryChanged(query: String) {
+        searchState.value = query
+    }
+
+    fun onCategoryFilterChanged(categoryId: String?) {
+        selectedCategoryState.value = categoryId
+    }
+
+    fun toggleDemoMode() {
+        demoModeController.toggle()
+    }
+
+    fun syncCalendar() {
+        viewModelScope.launch {
+            repository.syncWithBackend()
+        }
+    }
+
+    fun createCategory(name: String) {
+        if (name.trim().isEmpty()) return
+        viewModelScope.launch {
+            repository.createCategory(name)
+        }
+    }
+
+    fun createEvent(
+        title: String,
+        description: String?,
+        location: String?,
+        startsAtEpochMs: Long,
+        endsAtEpochMs: Long,
+        isAllDay: Boolean,
+        timezone: String,
+        category: EventCategoryEntity?,
+        recurrenceRule: String?,
+        reminders: List<NewReminderDraft>
+    ) {
+        if (title.trim().isEmpty()) return
+        viewModelScope.launch {
+            repository.createEvent(
+                title = title,
+                description = description,
+                location = location,
+                startsAtEpochMs = startsAtEpochMs,
+                endsAtEpochMs = endsAtEpochMs,
+                isAllDay = isAllDay,
+                timezone = timezone,
+                category = category,
+                recurrenceRule = recurrenceRule,
+                reminders = reminders
+            )
+        }
+    }
+
+    fun updateEvent(
+        eventId: String,
+        title: String,
+        description: String?,
+        location: String?,
+        startsAtEpochMs: Long,
+        endsAtEpochMs: Long,
+        isAllDay: Boolean,
+        timezone: String,
+        category: EventCategoryEntity?,
+        recurrenceRule: String?
+    ) {
+        if (title.trim().isEmpty()) return
+        viewModelScope.launch {
+            repository.updateEvent(
+                eventId = eventId,
+                title = title,
+                description = description,
+                location = location,
+                startsAtEpochMs = startsAtEpochMs,
+                endsAtEpochMs = endsAtEpochMs,
+                isAllDay = isAllDay,
+                timezone = timezone,
+                category = category,
+                recurrenceRule = recurrenceRule
+            )
+        }
+    }
+
+    fun deleteEvent(eventId: String) {
+        viewModelScope.launch {
+            repository.deleteEvent(eventId)
+        }
+    }
+
+    fun addEventReminder(eventId: String, title: String, remindAtEpochMs: Long) {
+        viewModelScope.launch {
+            repository.addReminder(
+                targetType = ReminderTargetTypeEntity.EVENT,
+                taskId = null,
+                eventId = eventId,
+                title = title,
+                remindAtEpochMs = remindAtEpochMs
+            )
+        }
+    }
+
+    fun deleteReminder(reminder: ReminderEntity) {
+        viewModelScope.launch {
+            repository.deleteReminder(reminder.id)
+        }
+    }
+}

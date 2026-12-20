@@ -1,0 +1,421 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AuthProvider {
+  GOOGLE
+}
+
+enum ThemePreference {
+  SYSTEM
+  LIGHT
+  DARK
+}
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum ReminderTargetType {
+  TASK
+  EVENT
+}
+
+enum ReminderStatus {
+  SCHEDULED
+  TRIGGERED
+  SNOOZED
+  COMPLETED
+  CANCELLED
+}
+
+enum NotificationStatus {
+  PENDING
+  DELIVERED
+  READ
+  DISMISSED
+}
+
+enum InboxSourceType {
+  TEXT
+  PASTE
+  SHARE_INTENT
+  PDF
+  DOCUMENT
+}
+
+enum ProcessingStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+enum ReviewStatus {
+  PENDING_REVIEW
+  APPROVED
+  REJECTED
+  SAVED_FOR_LATER
+}
+
+enum ExtractionKind {
+  TASK
+  EVENT
+  DEADLINE
+  REMINDER
+  ANNOUNCEMENT
+}
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum ClientPlatform {
+  ANDROID
+  DESKTOP
+  WEB
+}
+
+model User {
+  id           String       @id @default(uuid())
+  email        String       @unique
+  googleSub    String?      @unique
+  authProvider AuthProvider @default(GOOGLE)
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  profile           UserProfile?
+  preferences       UserPreference?
+  deviceSessions    DeviceSession[]
+  tasks             Task[]
+  subtasks          Subtask[]
+  events            Event[]
+  eventCategories   EventCategory[]
+  reminders         Reminder[]
+  notifications     Notification[]
+  inboxItems        InboxItem[]
+  uploadedDocuments UploadedDocument[]
+  aiExtractions     AIExtraction[]
+  aiConversations   AIConversation[]
+  auditLogs         AuditLog[]
+}
+
+model UserProfile {
+  id            String   @id @default(uuid())
+  userId        String   @unique
+  fullName      String
+  avatarUrl     String?
+  roleTag       String?  // e.g., "college_student", "professional"
+  institution   String?
+  courseOrTitle String?
+  timezone      String   @default("Asia/Kolkata")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserPreference {
+  id                      String          @id @default(uuid())
+  userId                  String          @unique
+  theme                   ThemePreference @default(SYSTEM)
+  defaultReminderMinutes  Int             @default(30)
+  hideSensitiveLockScreen Boolean         @default(false)
+  cloudAiConsentGranted   Boolean         @default(false)
+  cloudAiConsentUpdatedAt DateTime?
+  modelTrainingOptIn      Boolean         @default(false)
+  dailyBriefingEnabled    Boolean         @default(true)
+  dailyBriefingTime       String          @default("08:00")
+  createdAt               DateTime        @default(now())
+  updatedAt               DateTime        @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model DeviceSession {
+  id               String         @id @default(uuid())
+  userId           String
+  platform         ClientPlatform @default(ANDROID)
+  deviceName       String?
+  deviceIdentifier String?
+  refreshTokenHash String
+  fcmToken         String?
+  lastActiveAt     DateTime       @default(now())
+  expiresAt        DateTime
+  revokedAt        DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model EventCategory {
+  id          String    @id @default(uuid())
+  userId      String
+  name        String
+  colorHex    String    @default("#3F51B5")
+  iconName    String?
+  syncVersion Int       @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events Event[]
+
+  @@unique([userId, name])
+  @@index([userId, deletedAt])
+}
+
+model Event {
+  id             String    @id @default(uuid())
+  userId         String
+  categoryId     String?
+  sourceInboxId  String?
+  title          String
+  description    String?
+  location       String?
+  startsAt       DateTime
+  endsAt         DateTime
+  isAllDay       Boolean   @default(false)
+  timezone       String    @default("Asia/Kolkata")
+  recurrenceRule String?   // RFC 5545 RRULE string when recurring
+  syncVersion    Int       @default(1)
+  deletedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  category    EventCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  sourceInbox InboxItem?     @relation(fields: [sourceInboxId], references: [id], onDelete: SetNull)
+  reminders   Reminder[]
+
+  @@index([userId, startsAt, endsAt])
+  @@index([userId, deletedAt])
+}
+
+model Task {
+  id            String       @id @default(uuid())
+  userId        String
+  sourceInboxId String?
+  title         String
+  description   String?
+  status        TaskStatus   @default(TODO)
+  priority      TaskPriority @default(MEDIUM)
+  dueAt         DateTime?
+  completedAt   DateTime?
+  category      String?
+  tags          String[]     @default([])
+  syncVersion   Int          @default(1)
+  deletedAt     DateTime?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  user        User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  sourceInbox InboxItem? @relation(fields: [sourceInboxId], references: [id], onDelete: SetNull)
+  subtasks    Subtask[]
+  reminders   Reminder[]
+
+  @@index([userId, status, dueAt])
+  @@index([userId, deletedAt])
+}
+
+model Subtask {
+  id          String    @id @default(uuid())
+  userId      String
+  taskId      String
+  title       String
+  isCompleted Boolean   @default(false)
+  sortOrder   Int       @default(0)
+  syncVersion Int       @default(1)
+  deletedAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([userId, taskId])
+}
+
+model Reminder {
+  id            String             @id @default(uuid())
+  userId        String
+  targetType    ReminderTargetType
+  taskId        String?
+  eventId       String?
+  title         String
+  remindAt      DateTime
+  status        ReminderStatus     @default(SCHEDULED)
+  snoozedUntil  DateTime?
+  minutesBefore Int?
+  syncVersion   Int                @default(1)
+  deletedAt     DateTime?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task          Task?          @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  event         Event?         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  notifications Notification[]
+
+  @@index([userId, remindAt, status])
+  @@index([taskId])
+  @@index([eventId])
+}
+
+model Notification {
+  id           String             @id @default(uuid())
+  userId       String
+  reminderId   String?
+  title        String
+  body         String?
+  isRedacted   Boolean            @default(false)
+  status       NotificationStatus @default(PENDING)
+  scheduledFor DateTime
+  deliveredAt  DateTime?
+  readAt       DateTime?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reminder Reminder? @relation(fields: [reminderId], references: [id], onDelete: SetNull)
+
+  @@index([userId, status, scheduledFor])
+}
+
+model InboxItem {
+  id               String           @id @default(uuid())
+  userId           String
+  sourceType       InboxSourceType
+  rawContent       String?
+  sourceLabel      String?          // e.g., "WhatsApp Copy", "College Notice PDF"
+  processingStatus ProcessingStatus @default(PENDING)
+  reviewStatus     ReviewStatus     @default(PENDING_REVIEW)
+  errorMessage     String?
+  submittedAt      DateTime         @default(now())
+  processedAt      DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  uploadedDocuments UploadedDocument[]
+  extractions       AIExtraction[]
+  createdTasks      Task[]
+  createdEvents     Event[]
+
+  @@index([userId, reviewStatus, submittedAt])
+  @@index([userId, processingStatus])
+}
+
+model UploadedDocument {
+  id            String   @id @default(uuid())
+  userId        String
+  inboxItemId   String
+  originalName  String
+  mimeType      String
+  sizeBytes     Int
+  storageKey    String
+  sha256Hash    String
+  extractedText String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inboxItem InboxItem @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+
+  @@index([userId, inboxItemId])
+}
+
+model AIExtraction {
+  id                    String         @id @default(uuid())
+  userId                String
+  inboxItemId           String
+  kind                  ExtractionKind
+  title                 String
+  description           String?
+  suggestedDate         DateTime?
+  suggestedEndDate      DateTime?
+  isAllDay              Boolean        @default(false)
+  timezone              String         @default("Asia/Kolkata")
+  priority              TaskPriority   @default(MEDIUM)
+  confidenceScore       Float          // 0.0 to 1.0
+  isAmbiguous           Boolean        @default(false)
+  ambiguityReason       String?
+  hasConflict           Boolean        @default(false)
+  possibleDuplicateOfId String?
+  reviewStatus          ReviewStatus   @default(PENDING_REVIEW)
+  approvedTargetId      String?
+  rawStructuredJson     Json
+  createdAt             DateTime       @default(now())
+  updatedAt             DateTime       @updatedAt
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  inboxItem InboxItem @relation(fields: [inboxItemId], references: [id], onDelete: Cascade)
+
+  @@index([userId, inboxItemId])
+  @@index([userId, reviewStatus])
+}
+
+model AIConversation {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User                    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages AIConversationMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model AIConversationMessage {
+  id             String      @id @default(uuid())
+  conversationId String
+  role           MessageRole
+  content        String
+  metadata       Json?
+  createdAt      DateTime    @default(now())
+
+  conversation AIConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId, createdAt])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  userId    String?
+  action    String   // e.g., "AUTH_LOGIN", "CONSENT_UPDATED", "DATA_EXPORTED", "ACCOUNT_DELETED"
+  resource  String?
+  ipAddress String?
+  userAgent String?
+  metadata  Json?    // Never store private message bodies or raw task titles
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([action, createdAt])
+}

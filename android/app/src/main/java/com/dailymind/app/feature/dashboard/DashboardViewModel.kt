@@ -1,0 +1,379 @@
+package com.dailymind.app.feature.dashboard
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dailymind.app.BuildConfig
+import com.dailymind.app.core.database.EventWithReminders
+import com.dailymind.app.core.database.TaskPriorityEntity
+import com.dailymind.app.core.database.TaskStatusEntity
+import com.dailymind.app.core.database.TaskWithRelations
+import com.dailymind.app.core.datastore.AppPreferencesRepository
+import com.dailymind.app.core.datastore.AppSessionPreferences
+import com.dailymind.app.core.demo.DemoModeController
+import com.dailymind.app.core.demo.RoleDemoCatalog
+import com.dailymind.app.core.model.CalendarScheduleItem
+import com.dailymind.app.core.model.CapturedInboxItem
+import com.dailymind.app.core.model.IntegrationItem
+import com.dailymind.app.core.model.SourceReference
+import com.dailymind.app.core.model.WorkItem
+import com.dailymind.app.core.model.WorkUrgency
+import com.dailymind.app.core.profile.DashboardConfiguration
+import com.dailymind.app.core.profile.RoleDashboardDefaults
+import com.dailymind.app.core.profile.UserRole
+import com.dailymind.app.data.repository.ProductivityRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+
+enum class DashboardQuickActionType { ADD_INFORMATION, CREATE_TASK, CREATE_EVENT, ASK_ASSISTANT }
+
+data class DashboardQuickAction(
+    val type: DashboardQuickActionType,
+    val label: String,
+    val isPrimary: Boolean = false
+)
+
+data class DashboardBriefing(
+    val headline: String,
+    val summary: String,
+    val isAiGenerated: Boolean,
+    val explanation: String? = null
+)
+
+data class DashboardUiState(
+    val isLoading: Boolean = false,
+    val greeting: String = "Good morning",
+    val userName: String = "",
+    val formattedDate: String = "",
+    val timezone: String = "Asia/Kolkata",
+    val institution: String = "",
+    val configuration: DashboardConfiguration,
+    val isDebugBuild: Boolean = BuildConfig.DEBUG,
+    val isDemoModeEnabled: Boolean = false,
+    /** True when the dashboard is populated from the sample catalog rather than the user's data. */
+    val isShowingDemoData: Boolean = false,
+    val briefing: DashboardBriefing? = null,
+    val quickActions: List<DashboardQuickAction> = emptyList(),
+    val priorities: List<WorkItem> = emptyList(),
+    val todaySchedule: List<CalendarScheduleItem> = emptyList(),
+    val recentInformation: List<CapturedInboxItem> = emptyList(),
+    val integrations: List<IntegrationItem> = emptyList()
+) {
+    val role: UserRole get() = configuration.role
+
+    /** One-line summary of the day for the greeting, e.g. "2 due today · 1 overdue · 3 events". */
+    val daySummary: String
+        get() {
+            val overdue = priorities.count { it.urgency == WorkUrgency.OVERDUE }
+            val dueToday = priorities.count { it.urgency == WorkUrgency.TODAY }
+            val events = todaySchedule.size
+            val parts = buildList {
+                if (dueToday > 0) add("$dueToday due today")
+                if (overdue > 0) add("$overdue overdue")
+                if (events > 0) add(if (events == 1) "1 event" else "$events events")
+            }
+            return parts.joinToString(" · ").ifEmpty { "Nothing due today" }
+        }
+    val hasWorkContent: Boolean
+        get() = priorities.isNotEmpty() || todaySchedule.isNotEmpty() || recentInformation.isNotEmpty()
+}
+
+@HiltViewModel
+class DashboardViewModel @Inject constructor(
+    preferencesRepository: AppPreferencesRepository,
+    private val productivityRepository: ProductivityRepository,
+    private val demoModeController: DemoModeController
+) : ViewModel() {
+
+    private val isRefreshing = MutableStateFlow(false)
+
+    val uiState: StateFlow<DashboardUiState> = combine(
+        preferencesRepository.preferencesFlow,
+        productivityRepository.observeTasks(),
+        productivityRepository.observeEvents(),
+        demoModeController.isEnabled,
+        isRefreshing
+    ) { preferences, tasks, events, isDemo, refreshing ->
+        buildUiState(preferences, tasks, events, isDemo, refreshing)
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = DashboardUiState(
+            isLoading = true,
+            configuration = RoleDashboardDefaults.forRole(UserRole.STUDENT)
+        )
+    )
+
+    init {
+        // Quietly push anything saved offline and pull the latest server data when Today opens.
+        // No loading state here: if the backend is unreachable the local data stays on screen.
+        viewModelScope.launch { productivityRepository.syncWithBackend() }
+    }
+
+    fun refreshDashboard() {
+        viewModelScope.launch {
+            isRefreshing.value = true
+            productivityRepository.syncWithBackend()
+            isRefreshing.value = false
+        }
+    }
+
+    /** Demo data is a debug-only visual test harness; production starts empty. */
+    fun toggleDemoMode() {
+        demoModeController.toggle()
+    }
+
+    private fun buildUiState(
+        preferences: AppSessionPreferences,
+        tasks: List<TaskWithRelations>,
+        events: List<EventWithReminders>,
+        isDemoMode: Boolean,
+        refreshing: Boolean
+    ): DashboardUiState {
+        val zone = runCatching { ZoneId.of(preferences.timezone.ifBlank { "Asia/Kolkata" }) }
+            .getOrElse { ZoneId.of("Asia/Kolkata") }
+        val now = ZonedDateTime.now(zone)
+        val today = now.toLocalDate()
+        val nowMs = now.toInstant().toEpochMilli()
+        val role = preferences.role
+        val configuration = preferences.dashboardConfiguration
+
+        val base = DashboardUiState(
+            isLoading = refreshing,
+            greeting = greetingForHour(now.hour),
+            userName = preferences.fullName.trim().substringBefore(" ").ifBlank { "there" },
+            formattedDate = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
+            timezone = zone.id,
+            institution = preferences.institution,
+            configuration = configuration,
+            isDemoModeEnabled = isDemoMode,
+            quickActions = quickActionsFor(role),
+            integrations = RoleDemoCatalog.integrationsFor(configuration)
+        )
+
+        val activeTasks = tasks.filter {
+            it.task.status == TaskStatusEntity.TODO || it.task.status == TaskStatusEntity.IN_PROGRESS
+        }
+        val todayEvents = events.filter { rel ->
+            val startDate = Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
+            val endDate = Instant.ofEpochMilli(rel.event.endsAtEpochMs).atZone(zone).toLocalDate()
+            !today.isBefore(startDate) && !today.isAfter(endDate)
+        }
+
+        if (activeTasks.isNotEmpty() || todayEvents.isNotEmpty()) {
+            val mappedPriorities = mapLocalTasks(activeTasks, zone, today, nowMs)
+            val mappedSchedule = mapLocalEvents(todayEvents, zone)
+            val overdueCount = mappedPriorities.count { it.urgency == WorkUrgency.OVERDUE }
+            val todayCount = mappedPriorities.count { it.urgency == WorkUrgency.TODAY }
+
+            return base.copy(
+                briefing = DashboardBriefing(
+                    headline = buildLiveHeadline(overdueCount, todayCount, mappedSchedule.size),
+                    summary = buildLiveSummary(mappedPriorities.firstOrNull(), mappedSchedule.firstOrNull()),
+                    isAiGenerated = false,
+                    explanation = "Computed locally from your saved tasks and today's calendar in Room (${zone.id})."
+                ),
+                priorities = mappedPriorities,
+                todaySchedule = mappedSchedule
+            )
+        }
+
+        if (!isDemoMode) {
+            return base.copy(
+                briefing = DashboardBriefing(
+                    headline = "Your ${role.focusLabel.lowercase(Locale.ENGLISH)} are ready to organize",
+                    summary = emptyWorkspaceMessage(role),
+                    isAiGenerated = false,
+                    explanation = "Workspace status only (not an AI prediction). DailyMind generates briefings strictly from work you add or explicitly authorize."
+                )
+            )
+        }
+
+        return base.copy(
+            isShowingDemoData = true,
+            briefing = demoBriefing(role),
+            priorities = RoleDemoCatalog.workItemsFor(role),
+            todaySchedule = RoleDemoCatalog.scheduleFor(role).filter { it.dayGroup == "Today" },
+            recentInformation = RoleDemoCatalog.inboxItemsFor(role)
+        )
+    }
+
+    private fun mapLocalTasks(
+        tasks: List<TaskWithRelations>,
+        zone: ZoneId,
+        today: LocalDate,
+        nowMs: Long
+    ): List<WorkItem> {
+        val dateFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
+        return tasks.map { rel ->
+            val task = rel.task
+            val dueMs = task.dueAtEpochMs
+            val urgency = when {
+                dueMs != null && dueMs < nowMs -> WorkUrgency.OVERDUE
+                dueMs != null && Instant.ofEpochMilli(dueMs).atZone(zone).toLocalDate() == today -> WorkUrgency.TODAY
+                else -> WorkUrgency.UPCOMING
+            }
+            val dueLabel = dueMs?.let {
+                val formatted = Instant.ofEpochMilli(it).atZone(zone).format(dateFmt)
+                if (urgency == WorkUrgency.OVERDUE) "Overdue · $formatted" else "Due $formatted"
+            } ?: "No due date"
+
+            WorkItem(
+                id = task.id,
+                title = task.title,
+                dueLabel = dueLabel,
+                priorityLabel = task.priority.name.lowercase().replaceFirstChar { it.uppercase() },
+                statusLabel = when (task.status) {
+                    TaskStatusEntity.TODO -> "Todo"
+                    TaskStatusEntity.IN_PROGRESS -> "In progress"
+                    TaskStatusEntity.COMPLETED -> "Completed"
+                    TaskStatusEntity.CANCELLED -> "Cancelled"
+                },
+                category = task.category ?: "Work",
+                urgency = urgency,
+                isProjectRisk = urgency == WorkUrgency.OVERDUE && task.priority == TaskPriorityEntity.URGENT,
+                source = SourceReference(application = "DailyMind")
+            )
+        }.sortedWith(
+            compareBy<WorkItem> {
+                when (it.urgency) {
+                    WorkUrgency.OVERDUE -> 0
+                    WorkUrgency.TODAY -> 1
+                    WorkUrgency.UPCOMING -> 2
+                }
+            }.thenBy { it.priorityLabel != "Urgent" }
+        )
+    }
+
+    private fun mapLocalEvents(
+        events: List<EventWithReminders>,
+        zone: ZoneId
+    ): List<CalendarScheduleItem> {
+        val timeFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
+        return events.map { rel ->
+            val event = rel.event
+            val startZdt = Instant.ofEpochMilli(event.startsAtEpochMs).atZone(zone)
+            val endZdt = Instant.ofEpochMilli(event.endsAtEpochMs).atZone(zone)
+            val timeLabel = if (event.isAllDay) {
+                "All day"
+            } else {
+                "${startZdt.format(timeFmt)} – ${endZdt.format(timeFmt)}"
+            }
+            CalendarScheduleItem(
+                id = event.id,
+                title = event.title,
+                timeLabel = timeLabel,
+                dayGroup = "Today",
+                location = event.location,
+                category = event.categoryName ?: "Event",
+                source = SourceReference(application = "DailyMind")
+            )
+        }
+    }
+
+    private fun buildLiveHeadline(overdue: Int, dueToday: Int, eventsToday: Int): String = when {
+        overdue > 0 -> "$overdue overdue item(s) need your attention"
+        dueToday > 0 && eventsToday > 0 -> "$dueToday task(s) due and $eventsToday event(s) today"
+        eventsToday > 0 -> "$eventsToday event(s) scheduled today"
+        else -> "$dueToday upcoming task(s) on your list"
+    }
+
+    private fun buildLiveSummary(topTask: WorkItem?, nextEvent: CalendarScheduleItem?): String = buildString {
+        if (topTask != null) {
+            append("Top priority: ${topTask.title} (${topTask.dueLabel}).")
+        }
+        if (nextEvent != null) {
+            if (isNotEmpty()) append(" ")
+            append("On your schedule: ${nextEvent.title} (${nextEvent.timeLabel}).")
+        }
+    }.ifBlank { "Your schedule and work items are up to date." }
+
+    private fun quickActionsFor(role: UserRole): List<DashboardQuickAction> = when (role) {
+        UserRole.STUDENT -> listOf(
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Add information", true),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
+        )
+        UserRole.FREELANCER -> listOf(
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture client note", true),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add deliverable"),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
+        )
+        UserRole.STARTUP_FOUNDER -> listOf(
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture decision", true),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add commitment"),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
+        )
+        UserRole.PROFESSIONAL -> listOf(
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Add information", true),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
+        )
+        UserRole.TEAM_MANAGER -> listOf(
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture update", true),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add commitment"),
+            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule check-in")
+        )
+    }
+
+    private fun emptyWorkspaceMessage(role: UserRole): String = when (role) {
+        UserRole.STUDENT -> "Add an assignment, class, or notice to see today's academic priorities here."
+        UserRole.FREELANCER -> "Add a deliverable, meeting, or client note to build your focused day."
+        UserRole.STARTUP_FOUNDER -> "Add a commitment or connect an approved source when integrations become available."
+        UserRole.PROFESSIONAL -> "Add assigned work, meetings, or approved information to organize your day."
+        UserRole.TEAM_MANAGER -> "Add team commitments or project updates to surface delivery risks here."
+    }
+
+    private fun demoBriefing(role: UserRole): DashboardBriefing = when (role) {
+        UserRole.STUDENT -> DashboardBriefing(
+            headline = "Focus on your Operating Systems Lab Report first.",
+            summary = "Your Database Systems lecture is approaching, and Capstone Project Sync is scheduled for 4:30 PM.",
+            isAiGenerated = true,
+            explanation = "Demo AI suggestion prioritizing 1 overdue assignment alongside today's scheduled events."
+        )
+        UserRole.FREELANCER -> DashboardBriefing(
+            headline = "Your website delivery is approaching.",
+            summary = "One client response is still pending, and the design review needs your attention.",
+            isAiGenerated = true,
+            explanation = "Demo AI suggestion based on a high-priority deliverable and an unanswered client email."
+        )
+        UserRole.STARTUP_FOUNDER -> DashboardBriefing(
+            headline = "Your product launch milestone is approaching.",
+            summary = "Two team commitments are pending, and one project has a potential delivery risk.",
+            isAiGenerated = true,
+            explanation = "Demo AI suggestion combining milestone status, a #growth Slack blocker, and pending approvals."
+        )
+        UserRole.PROFESSIONAL -> DashboardBriefing(
+            headline = "Two work items need attention before your afternoon meeting.",
+            summary = "A design handoff approval and a project status update are due today.",
+            isAiGenerated = true,
+            explanation = "Demo AI suggestion prioritizing today's pending approval before your 1:30 PM planning call."
+        )
+        UserRole.TEAM_MANAGER -> DashboardBriefing(
+            headline = "One deliverable may miss its milestone.",
+            summary = "Review the API delivery risk before the team check-in at 3:00 PM.",
+            isAiGenerated = true,
+            explanation = "Demo AI suggestion highlighting a delayed Linear work item ahead of today's delivery check-in."
+        )
+    }
+
+    companion object {
+        fun greetingForHour(hour: Int): String = when (hour) {
+            in 5..11 -> "Good morning"
+            in 12..16 -> "Good afternoon"
+            in 17..21 -> "Good evening"
+            else -> "Working late"
+        }
+    }
+}

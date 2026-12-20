@@ -1,0 +1,35 @@
+# OS & Editors
+.DS_Store
+*.swp
+*.swo
+.idea/
+.vscode/
+*.iml
+
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.keystore
+google-services.json
+
+# Node.js / Backend
+backend/node_modules/
+backend/dist/
+backend/coverage/
+backend/uploads/
+npm-debug.log*
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/*/build/
+android/local.properties
+android/.cxx/
+android/captures/
+*.apk
+*.aab
+*.ap_

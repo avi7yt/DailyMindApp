@@ -1,0 +1,250 @@
+package com.dailymind.app.core.network
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class ApiEnvelope<T>(
+    val success: Boolean,
+    val data: T? = null,
+    val error: ApiErrorDto? = null
+)
+
+@Serializable
+data class ApiErrorDto(
+    val code: String = "UNKNOWN",
+    val message: String = "Unexpected error"
+)
+
+@Serializable
+data class DevAuthRequest(
+    val email: String,
+    val fullName: String,
+    val platform: String = "ANDROID",
+    val deviceName: String? = null
+)
+
+@Serializable
+data class GoogleAuthRequest(
+    val idToken: String,
+    val platform: String = "ANDROID",
+    val deviceName: String? = null
+)
+
+@Serializable
+data class RefreshTokenRequest(
+    val refreshToken: String
+)
+
+@Serializable
+data class UserProfileDto(
+    val id: String,
+    val fullName: String,
+    val roleTag: String? = null,
+    val institution: String? = null,
+    val timezone: String = "Asia/Kolkata"
+)
+
+@Serializable
+data class UserDto(
+    val id: String,
+    val email: String,
+    val profile: UserProfileDto? = null
+)
+
+@Serializable
+data class AuthSessionDto(
+    val accessToken: String,
+    val refreshToken: String,
+    val tokenType: String = "Bearer",
+    val expiresIn: String = "15m",
+    val user: UserDto? = null
+)
+
+@Serializable
+data class UpdateProfileRequest(
+    val fullName: String? = null,
+    val roleTag: String? = null,
+    val institution: String? = null,
+    val timezone: String? = null
+)
+
+@Serializable
+data class SubtaskDto(
+    val id: String,
+    val taskId: String,
+    val title: String,
+    val isCompleted: Boolean = false,
+    val sortOrder: Int = 0,
+    val syncVersion: Int = 1,
+    val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class ReminderDto(
+    val id: String,
+    val targetType: String,
+    val taskId: String? = null,
+    val eventId: String? = null,
+    val title: String,
+    val remindAt: String,
+    val status: String = "SCHEDULED",
+    val snoozedUntil: String? = null,
+    val minutesBefore: Int? = null,
+    val syncVersion: Int = 1,
+    val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class TaskDto(
+    val id: String,
+    val title: String,
+    val description: String? = null,
+    val status: String = "TODO",
+    val priority: String = "MEDIUM",
+    val dueAt: String? = null,
+    val completedAt: String? = null,
+    val category: String? = null,
+    val tags: List<String> = emptyList(),
+    val subtasks: List<SubtaskDto> = emptyList(),
+    val reminders: List<ReminderDto> = emptyList(),
+    val syncVersion: Int = 1,
+    val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class CreateSubtaskInputDto(
+    val id: String? = null,
+    val title: String,
+    val isCompleted: Boolean = false,
+    val sortOrder: Int = 0
+)
+
+@Serializable
+data class CreateReminderInputDto(
+    val id: String? = null,
+    val title: String? = null,
+    val remindAt: String,
+    val minutesBefore: Int? = null
+)
+
+@Serializable
+data class CreateTaskRequest(
+    val id: String? = null,
+    val title: String,
+    val description: String? = null,
+    val status: String = "TODO",
+    val priority: String = "MEDIUM",
+    val dueAt: String? = null,
+    val category: String? = null,
+    val tags: List<String> = emptyList(),
+    val subtasks: List<CreateSubtaskInputDto>? = null,
+    val reminders: List<CreateReminderInputDto>? = null
+)
+
+@Serializable
+data class UpdateTaskRequest(
+    val title: String? = null,
+    val description: String? = null,
+    val status: String? = null,
+    val priority: String? = null,
+    val dueAt: String? = null,
+    val category: String? = null,
+    val tags: List<String>? = null
+)
+
+@Serializable
+data class UpdateSubtaskRequest(
+    val title: String? = null,
+    val isCompleted: Boolean? = null,
+    val sortOrder: Int? = null
+)
+
+@Serializable
+data class EventCategoryDto(
+    val id: String,
+    val name: String,
+    val colorHex: String = "#3F51B5",
+    val syncVersion: Int = 1
+)
+
+@Serializable
+data class CreateCategoryRequest(
+    val id: String? = null,
+    val name: String,
+    val colorHex: String = "#3F51B5"
+)
+
+@Serializable
+data class EventDto(
+    val id: String,
+    val categoryId: String? = null,
+    val category: EventCategoryDto? = null,
+    val title: String,
+    val description: String? = null,
+    val location: String? = null,
+    val startsAt: String,
+    val endsAt: String,
+    val isAllDay: Boolean = false,
+    val timezone: String = "Asia/Kolkata",
+    val recurrenceRule: String? = null,
+    val reminders: List<ReminderDto> = emptyList(),
+    val syncVersion: Int = 1,
+    val createdAt: String,
+    val updatedAt: String
+)
+
+@Serializable
+data class CreateEventRequest(
+    val id: String? = null,
+    val categoryId: String? = null,
+    val title: String,
+    val description: String? = null,
+    val location: String? = null,
+    val startsAt: String,
+    val endsAt: String,
+    val isAllDay: Boolean = false,
+    val timezone: String = "Asia/Kolkata",
+    val recurrenceRule: String? = null,
+    val reminders: List<CreateReminderInputDto>? = null
+)
+
+@Serializable
+data class UpdateEventRequest(
+    val categoryId: String? = null,
+    val title: String? = null,
+    val description: String? = null,
+    val location: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val isAllDay: Boolean? = null,
+    val timezone: String? = null,
+    val recurrenceRule: String? = null
+)
+
+@Serializable
+data class CreateReminderRequest(
+    val id: String? = null,
+    val targetType: String,
+    val taskId: String? = null,
+    val eventId: String? = null,
+    val title: String,
+    val remindAt: String,
+    val minutesBefore: Int? = null
+)
+
+@Serializable
+data class UpdateReminderRequest(
+    val title: String? = null,
+    val remindAt: String? = null,
+    val status: String? = null,
+    val snoozedUntil: String? = null
+)
+
+@Serializable
+data class DeleteResultDto(
+    val id: String,
+    val deleted: Boolean
+)

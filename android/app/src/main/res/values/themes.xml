@@ -1,0 +1,11 @@
+<resources>
+    <style name="Theme.DailyMind" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/dm_window_background</item>
+    </style>
+
+    <style name="Theme.DailyMind.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/dm_splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@android:drawable/sym_def_app_icon</item>
+        <item name="postSplashScreenTheme">@style/Theme.DailyMind</item>
+    </style>
+</resources>

@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">DailyMind</string>
+    <string name="nav_dashboard">Today</string>
+    <string name="nav_calendar">Calendar</string>
+    <string name="nav_work">Work</string>
+    <string name="nav_inbox">Inbox</string>
+    <string name="nav_assistant">Assistant</string>
+    <string name="nav_settings">Settings</string>
+</resources>
