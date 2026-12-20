@@ -59,6 +59,9 @@ The user picks a role at setup; the app adapts its wording and defaults:
 
 ### 4. Calendar
 - Events with start and end times or all-day, location and category.
+- Optional two-way sync with your main Google Calendar: events you add, change or delete in
+  either place show up in both (from a month back to six months ahead). Turn it on or off any
+  time in Profile → Connected apps.
 
 ### 5. Reminders that actually arrive
 - Notifications at the exact time, even when the app is closed or the phone was restarted.
@@ -85,8 +88,7 @@ The user picks a role at setup; the app adapts its wording and defaults:
 ## Coming later (do not advertise as available)
 
 - AI Assistant chat about your tasks and schedule (only a preview today).
-- Connecting Google Calendar, Gmail and Notion.
-- Weekly stats on the profile ("Your week").
+- Connecting Gmail and Notion.
 - iPhone app.
 
 ## Privacy and data (facts for the Privacy Policy)
@@ -100,6 +102,12 @@ Write the policy from these facts only. Have it reviewed before launch.
   signed-in device, its platform, device name and sign-in session; and a basic security log of
   account actions. A profile photo you pick inside the app stays on your phone and is not
   uploaded.
+- **Google Calendar (only if you connect it):** DailyMind asks Google for permission to view and
+  edit events in your calendars (`calendar.events`). The server stores an encrypted Google access
+  token and copies of the events from your main calendar (a month back to six months ahead), and
+  writes your DailyMind events into that calendar. Disconnecting revokes the access and removes
+  the copied Google events from DailyMind. DailyMind's use of data from Google APIs follows the
+  Google API Services User Data Policy, including the Limited Use requirements.
 - **What DailyMind does not do:** it never reads WhatsApp, Gmail, SMS or other apps on its own.
   It only sees text you choose to paste or share into it.
 - **AI processing:** text you submit to AI capture is sent to Google's Gemini API to extract the

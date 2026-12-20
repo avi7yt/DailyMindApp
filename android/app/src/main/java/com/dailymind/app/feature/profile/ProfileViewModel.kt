@@ -3,7 +3,10 @@ package com.dailymind.app.feature.profile
 import com.dailymind.app.core.profile.WeekStats
 import com.dailymind.app.core.profile.WeekStatsCalculator
 import kotlinx.coroutines.flow.map
+import java.time.Instant
 import java.time.ZonedDateTime
+import com.dailymind.app.core.network.ConnectGoogleCalendarRequest
+import com.dailymind.app.core.network.GoogleCalendarStatusDto
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -36,15 +39,21 @@ import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import javax.inject.Inject
 
-/** Demo numbers for the "Your week" row until real stats are computed. */
-
 enum class ConnectableApp(val displayName: String, val brandColor: Color) {
     NOTION("Notion", Color(0xFF191919)),
     GOOGLE_CALENDAR("Google Calendar", Color(0xFF4285F4)),
     GMAIL("Gmail", Color(0xFFEA4335))
 }
 
-data class ConnectedAppState(val app: ConnectableApp, val isConnected: Boolean)
+data class ConnectedAppState(
+    val app: ConnectableApp,
+    val isConnected: Boolean,
+    /** False while the integration has no real connection flow ("coming soon"). */
+    val isAvailable: Boolean = false,
+    val accountLabel: String? = null,
+    val lastSyncedAt: Instant? = null,
+    val needsReconnect: Boolean = false
+)
 
 enum class BusyAction { SAVING, EXPORTING, DELETING }
 
@@ -70,9 +79,81 @@ class ProfileViewModel @Inject constructor(
         .map { rels -> WeekStatsCalculator.compute(rels.map { it.task }, ZonedDateTime.now()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStats(0, 0, 0, 0))
 
-    // No integration has a real OAuth flow yet, so every app reports "not connected".
-    val connectedApps: List<ConnectedAppState> =
-        ConnectableApp.entries.map { ConnectedAppState(it, isConnected = false) }
+    private val calendarStatus = MutableStateFlow<GoogleCalendarStatusDto?>(null)
+
+    private val _calendarBusy = MutableStateFlow(false)
+    val calendarBusy: StateFlow<Boolean> = _calendarBusy.asStateFlow()
+
+    /** Google Calendar is real; Notion and Gmail are still "coming soon". */
+    val connectedApps: StateFlow<List<ConnectedAppState>> = calendarStatus
+        .map { status -> ConnectableApp.entries.map { app -> appState(app, status) } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectableApp.entries.map { appState(it, null) })
+
+    private fun appState(app: ConnectableApp, calendar: GoogleCalendarStatusDto?): ConnectedAppState =
+        if (app == ConnectableApp.GOOGLE_CALENDAR && calendar != null) {
+            ConnectedAppState(
+                app = app,
+                isConnected = calendar.connected,
+                isAvailable = calendar.available,
+                accountLabel = calendar.googleEmail,
+                lastSyncedAt = calendar.lastSyncedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
+                needsReconnect = calendar.needsReconnect
+            )
+        } else {
+            ConnectedAppState(app, isConnected = false)
+        }
+
+    init {
+        refreshCalendarStatus()
+    }
+
+    fun refreshCalendarStatus() = launch {
+        if (!productivityRepository.hasBackendSession()) return@launch
+        runCatching { apiService.getGoogleCalendarStatus().data }
+            .onSuccess { status -> if (status != null) calendarStatus.value = status }
+            .onFailure { Log.w(TAG, "Calendar status unavailable: ${it.message}") }
+    }
+
+    /** Sends Google's one-time code to the server, then pulls the imported events. */
+    fun connectGoogleCalendar(serverAuthCode: String) = calendarAction("Google Calendar connected") {
+        apiService.connectGoogleCalendar(ConnectGoogleCalendarRequest(serverAuthCode)).data
+    }
+
+    fun syncGoogleCalendarNow() = calendarAction("Calendar synced") {
+        apiService.syncGoogleCalendar().data
+    }
+
+    fun disconnectGoogleCalendar() = calendarAction("Google Calendar disconnected") {
+        apiService.disconnectGoogleCalendar().data
+    }
+
+    fun reportCalendarProblem(message: String) {
+        _messages.tryEmit(message)
+    }
+
+    private fun calendarAction(successMessage: String, call: suspend () -> GoogleCalendarStatusDto?) {
+        if (_calendarBusy.value) return
+        viewModelScope.launch {
+            _calendarBusy.value = true
+            runCatching { call() }
+                .onSuccess { status ->
+                    if (status != null) calendarStatus.value = status
+                    productivityRepository.syncWithBackend()
+                    _messages.tryEmit(successMessage)
+                }
+                .onFailure {
+                    Log.w(TAG, "Calendar action failed", it)
+                    _messages.tryEmit(serverMessage(it) ?: "Couldn't reach DailyMind. Try again.")
+                }
+            _calendarBusy.value = false
+        }
+    }
+
+    /** The server's own error text, e.g. "Calendar access was not granted…". */
+    private fun serverMessage(error: Throwable): String? {
+        val body = (error as? HttpException)?.response()?.errorBody()?.string() ?: return null
+        return Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
+    }
 
     private val _busy = MutableStateFlow<BusyAction?>(null)
     val busy: StateFlow<BusyAction?> = _busy.asStateFlow()

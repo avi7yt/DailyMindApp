@@ -77,6 +77,13 @@ interface DailyMindDao {
     @Query("DELETE FROM events")
     suspend fun clearEvents()
 
+    @Query("SELECT id FROM events WHERE syncState = 'SYNCED' AND deletedAtEpochMs IS NULL")
+    suspend fun getSyncedLiveEventIds(): List<String>
+
+    /** Events deleted on the server (another device, or Google Calendar). */
+    @Query("UPDATE events SET deletedAtEpochMs = :nowMs, updatedAtEpochMs = :nowMs WHERE id IN (:ids)")
+    suspend fun markEventsDeletedRemotely(ids: List<String>, nowMs: Long)
+
     @Query("DELETE FROM event_categories")
     suspend fun clearCategories()
 
@@ -104,4 +111,10 @@ interface DailyMindDao {
 
     @Query("DELETE FROM reminders")
     suspend fun clearReminders()
+
+    @Query("SELECT id FROM reminders WHERE syncState = 'SYNCED' AND deletedAtEpochMs IS NULL")
+    suspend fun getSyncedLiveReminderIds(): List<String>
+
+    @Query("UPDATE reminders SET deletedAtEpochMs = :nowMs, updatedAtEpochMs = :nowMs WHERE id IN (:ids) OR (eventId IN (:eventIds) AND deletedAtEpochMs IS NULL)")
+    suspend fun markRemindersDeletedRemotely(ids: List<String>, eventIds: List<String>, nowMs: Long)
 }

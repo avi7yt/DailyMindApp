@@ -1,6 +1,7 @@
 [versions]
 credentials = "1.5.0"
 googleid = "1.1.1"
+playServicesAuth = "21.3.0"
 lucide = "1.1.0"
 agp = "8.13.2"
 kotlin = "2.2.0"
@@ -30,6 +31,7 @@ espresso = "3.6.1"
 androidx-credentials = { group = "androidx.credentials", name = "credentials", version.ref = "credentials" }
 androidx-credentials-play-services-auth = { group = "androidx.credentials", name = "credentials-play-services-auth", version.ref = "credentials" }
 lucide-icons = { group = "com.composables", name = "icons-lucide", version.ref = "lucide" }
+play-services-auth = { group = "com.google.android.gms", name = "play-services-auth", version.ref = "playServicesAuth" }
 googleid = { group = "com.google.android.libraries.identity.googleid", name = "googleid", version.ref = "googleid" }
 
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }

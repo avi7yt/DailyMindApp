@@ -45,6 +45,21 @@ interface DailyMindApiService {
     @DELETE("inbox/{id}")
     suspend fun deleteInboxItem(@Path("id") id: String): ApiEnvelope<Map<String, Boolean>>
 
+    // Google Calendar two-way sync (runs on the server)
+    @GET("integrations/google-calendar")
+    suspend fun getGoogleCalendarStatus(): ApiEnvelope<GoogleCalendarStatusDto>
+
+    @LongRunning
+    @POST("integrations/google-calendar/connect")
+    suspend fun connectGoogleCalendar(@Body request: ConnectGoogleCalendarRequest): ApiEnvelope<GoogleCalendarStatusDto>
+
+    @LongRunning
+    @POST("integrations/google-calendar/sync")
+    suspend fun syncGoogleCalendar(): ApiEnvelope<GoogleCalendarStatusDto>
+
+    @DELETE("integrations/google-calendar")
+    suspend fun disconnectGoogleCalendar(): ApiEnvelope<GoogleCalendarStatusDto>
+
     @DELETE("users/me")
     suspend fun deleteAccount(): ApiEnvelope<Map<String, Boolean>>
 

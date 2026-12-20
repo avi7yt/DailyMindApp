@@ -32,6 +32,10 @@ services:
       # Web OAuth client ID, same value as dailymind.googleWebClientId in the Android app.
       - key: GOOGLE_CLIENT_ID
         sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: TOKEN_ENCRYPTION_KEY
+        generateValue: true
       - key: AI_PROVIDER
         value: gemini
       - key: GEMINI_API_KEY

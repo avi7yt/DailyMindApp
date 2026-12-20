@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { prisma } from '../../config/database.js';
 import { ReminderTargetType } from '../../generated/prisma/enums.js';
 import { requireAuth } from '../../middleware/auth.js';
+import { requestSync as requestGoogleSync } from '../../services/googleCalendar/sync.js';
 import { validateRequest } from '../../middleware/validate.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import { Errors } from '../../utils/appError.js';
@@ -164,6 +165,7 @@ eventsRouter.post(
       });
     });
 
+    requestGoogleSync(userId);
     sendSuccess(res, created, 201);
   }
 );
@@ -237,6 +239,7 @@ eventsRouter.patch(
       include: eventInclude,
     });
 
+    requestGoogleSync(userId);
     sendSuccess(res, updated);
   }
 );
@@ -267,6 +270,7 @@ eventsRouter.delete(
       }),
     ]);
 
+    requestGoogleSync(userId);
     sendSuccess(res, { id: eventId, deleted: true });
   }
 );

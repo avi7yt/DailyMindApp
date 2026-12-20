@@ -1,5 +1,7 @@
 package com.dailymind.app.navigation
 
+import com.dailymind.app.core.auth.GoogleCalendarAuthorizer
+import com.dailymind.app.core.auth.rememberGoogleCalendarConnector
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -349,10 +351,24 @@ fun DailyMindAppShell(
                 composable<DailyMindRoute.Profile> {
                     val profileViewModel: ProfileViewModel = hiltViewModel()
                     val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    ProfileMessagesToasts(profileViewModel)
+                    val connectGoogleCalendar = rememberGoogleCalendarConnector { outcome ->
+                        when (outcome) {
+                            is GoogleCalendarAuthorizer.Outcome.Code ->
+                                profileViewModel.connectGoogleCalendar(outcome.serverAuthCode)
+                            is GoogleCalendarAuthorizer.Outcome.Failed ->
+                                profileViewModel.reportCalendarProblem(outcome.message)
+                            GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
+                        }
+                    }
                     ProfileScreen(
                         preferences = prefs,
                         weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
-                        connectedApps = profileViewModel.connectedApps,
+                        connectedApps = profileViewModel.connectedApps.collectAsStateWithLifecycle().value,
+                        calendarBusy = profileViewModel.calendarBusy.collectAsStateWithLifecycle().value,
+                        onConnectGoogleCalendar = connectGoogleCalendar,
+                        onSyncGoogleCalendar = profileViewModel::syncGoogleCalendarNow,
+                        onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar,
                         onEditProfileClick = {
                             navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
                         },

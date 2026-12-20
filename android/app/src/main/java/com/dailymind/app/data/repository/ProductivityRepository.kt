@@ -824,16 +824,37 @@ class ProductivityRepository @Inject constructor(
                 }
             }
 
-            apiService.getEvents().data?.forEach { dto ->
-                if (dto.id !in pendingEventIds) {
-                    saveRemoteEvent(dto)
+            // Let the server catch up with Google Calendar first (a no-op when not connected).
+            runCatching { apiService.syncGoogleCalendar() }
+                .onFailure { Log.w(TAG, "Google Calendar sync skipped: ${it.message}") }
+
+            val removedEventIds = mutableListOf<String>()
+            apiService.getEvents().data?.let { events ->
+                events.forEach { dto ->
+                    if (dto.id !in pendingEventIds) {
+                        saveRemoteEvent(dto)
+                    }
                 }
+                // Synced events the server no longer lists were deleted elsewhere.
+                val serverIds = events.mapTo(HashSet()) { it.id }
+                removedEventIds += dao.getSyncedLiveEventIds().filter { it !in serverIds }
             }
 
-            apiService.getReminders().data?.forEach { dto ->
-                if (dto.id !in pendingReminderIds) {
-                    dao.upsertReminder(dto.toEntity())
+            apiService.getReminders().data?.let { reminders ->
+                reminders.forEach { dto ->
+                    if (dto.id !in pendingReminderIds) {
+                        dao.upsertReminder(dto.toEntity())
+                    }
                 }
+                val serverIds = reminders.mapTo(HashSet()) { it.id }
+                val removedReminderIds = dao.getSyncedLiveReminderIds().filter { it !in serverIds }
+                if (removedReminderIds.isNotEmpty() || removedEventIds.isNotEmpty()) {
+                    // Soft-deleting reminders also cancels their alarms (ReminderScheduler watches the table).
+                    dao.markRemindersDeletedRemotely(removedReminderIds, removedEventIds, System.currentTimeMillis())
+                }
+            }
+            if (removedEventIds.isNotEmpty()) {
+                dao.markEventsDeletedRemotely(removedEventIds, System.currentTimeMillis())
             }
             true
         }.onFailure { Log.w(TAG, "Sync failed: ${it.message}", it) }

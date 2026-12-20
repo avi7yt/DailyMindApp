@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
 import { inboxRouter } from './modules/inbox/inbox.routes.js';
+import { integrationsRouter } from './modules/integrations/integrations.routes.js';
 import { remindersRouter } from './modules/reminders/reminders.routes.js';
 import { tasksRouter } from './modules/tasks/tasks.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -80,6 +81,7 @@ export function createApp() {
   apiRouter.use('/events', eventsRouter);
   apiRouter.use('/reminders', remindersRouter);
   apiRouter.use('/inbox', inboxRouter);
+  apiRouter.use('/integrations', integrationsRouter);
 
   apiRouter.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
   apiRouter.get('/openapi.json', (_req, res) => sendSuccess(res, openApiSpec));

@@ -300,3 +300,15 @@ data class ReviewExtractionRequest(
     val reviewStatus: String,
     val approvedTargetId: String? = null
 )
+
+@Serializable
+data class GoogleCalendarStatusDto(
+    val available: Boolean = false,
+    val connected: Boolean = false,
+    val googleEmail: String? = null,
+    val lastSyncedAt: String? = null,
+    val needsReconnect: Boolean = false
+)
+
+@Serializable
+data class ConnectGoogleCalendarRequest(val serverAuthCode: String)

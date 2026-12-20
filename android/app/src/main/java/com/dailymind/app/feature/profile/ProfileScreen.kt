@@ -21,6 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +72,15 @@ fun ProfileScreen(
     connectedApps: List<ConnectedAppState>,
     onEditProfileClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    calendarBusy: Boolean = false,
+    onConnectGoogleCalendar: () -> Unit = {},
+    onSyncGoogleCalendar: () -> Unit = {},
+    onDisconnectGoogleCalendar: () -> Unit = {}
 ) {
-    var appDialog by remember { mutableStateOf<ConnectedAppState?>(null) }
+    // Remember which app's dialog is open, and read its live state from the list.
+    var dialogApp by remember { mutableStateOf<ConnectableApp?>(null) }
+    var confirmDisconnect by remember { mutableStateOf(false) }
 
     ScreenColumn(modifier) {
         ProfileHeader(preferences, onEditProfileClick)
@@ -103,7 +110,11 @@ fun ProfileScreen(
 
         SettingsGroup(title = "Connected apps") {
             connectedApps.forEachIndexed { index, state ->
-                ConnectedAppRow(state, onClick = { appDialog = state })
+                ConnectedAppRow(
+                    state,
+                    busy = calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR,
+                    onClick = { dialogApp = state.app }
+                )
                 if (index < connectedApps.lastIndex) SettingsDivider(startInset = 60.dp)
             }
         }
@@ -118,18 +129,112 @@ fun ProfileScreen(
         }
     }
 
-    appDialog?.let { state ->
+    val dialogState = dialogApp?.let { app -> connectedApps.firstOrNull { it.app == app } }
+    if (dialogState != null) {
+        if (dialogState.app == ConnectableApp.GOOGLE_CALENDAR && dialogState.isAvailable) {
+            GoogleCalendarDialog(
+                state = dialogState,
+                busy = calendarBusy,
+                onDismiss = { dialogApp = null },
+                onConnect = { dialogApp = null; onConnectGoogleCalendar() },
+                onSync = { dialogApp = null; onSyncGoogleCalendar() },
+                onDisconnect = { dialogApp = null; confirmDisconnect = true }
+            )
+        } else {
+            AlertDialog(
+                onDismissRequest = { dialogApp = null },
+                title = { Text(dialogState.app.displayName) },
+                text = {
+                    Text("Connecting ${dialogState.app.displayName} is coming soon. DailyMind will only read it after you allow access.")
+                },
+                confirmButton = { TextButton(onClick = { dialogApp = null }) { Text("OK") } }
+            )
+        }
+    }
+
+    if (confirmDisconnect) {
         AlertDialog(
-            onDismissRequest = { appDialog = null },
-            title = { Text(state.app.displayName) },
+            onDismissRequest = { confirmDisconnect = false },
+            title = { Text("Disconnect Google Calendar?") },
             text = {
                 Text(
-                    if (state.isConnected) "Connected. Sync settings are coming soon."
-                    else "Connecting ${state.app.displayName} is coming soon. DailyMind will only read it after you allow access."
+                    "Events that came from Google will be removed from DailyMind. They stay in Google Calendar. " +
+                        "Events you made in DailyMind stay here and stay in Google."
                 )
             },
-            confirmButton = { TextButton(onClick = { appDialog = null }) { Text("OK") } }
+            confirmButton = {
+                TextButton(onClick = { confirmDisconnect = false; onDisconnectGoogleCalendar() }) {
+                    Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDisconnect = false }) { Text("Cancel") } }
         )
+    }
+}
+
+@Composable
+private fun GoogleCalendarDialog(
+    state: ConnectedAppState,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: () -> Unit,
+    onSync: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { AppLogo(state.app) },
+        title = { Text("Google Calendar") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+                when {
+                    state.needsReconnect -> Text(
+                        "DailyMind lost access to your calendar. Connect again to keep syncing."
+                    )
+                    state.isConnected -> {
+                        state.accountLabel?.let {
+                            Text(it, style = MaterialTheme.typography.titleSmall)
+                        }
+                        Text(
+                            state.lastSyncedAt?.let { "Last synced ${relativeTime(it)}." } ?: "Waiting for the first sync.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text("Events you add, change or delete here or in Google show up on both.")
+                    }
+                    else -> Text(
+                        "Keep DailyMind and your main Google Calendar in step. Events you add, change or " +
+                            "delete in either place show up in both, from a month ago to six months ahead."
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                state.needsReconnect || !state.isConnected ->
+                    TextButton(onClick = onConnect, enabled = !busy) { Text(if (state.needsReconnect) "Reconnect" else "Connect") }
+                else -> TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (state.isConnected) {
+                    TextButton(onClick = onDisconnect, enabled = !busy) {
+                        Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    )
+}
+
+private fun relativeTime(instant: java.time.Instant): String {
+    val minutes = java.time.Duration.between(instant, java.time.Instant.now()).toMinutes()
+    return when {
+        minutes < 1 -> "just now"
+        minutes < 60 -> "$minutes min ago"
+        minutes < 24 * 60 -> "${minutes / 60} h ago"
+        else -> "${minutes / (24 * 60)} d ago"
     }
 }
 
@@ -203,16 +308,24 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
 }
 
 @Composable
-private fun ConnectedAppRow(state: ConnectedAppState, onClick: () -> Unit) {
-    val statusText = if (state.isConnected) "Connected" else "Not connected"
+private fun ConnectedAppRow(state: ConnectedAppState, busy: Boolean, onClick: () -> Unit) {
+    val statusText = when {
+        state.needsReconnect -> "Needs reconnecting"
+        state.isConnected -> "Connected"
+        else -> "Not connected"
+    }
     SettingsRow(
         icon = null,
         title = state.app.displayName,
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "${state.app.displayName}, $statusText" },
         leadingContent = { AppLogo(state.app) },
         trailingContent = {
-            StatusDot(state.isConnected)
-            if (state.isConnected) {
+            if (busy) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                return@SettingsRow
+            }
+            StatusDot(state.isConnected && !state.needsReconnect)
+            if (state.isConnected && !state.needsReconnect) {
                 OutlinedButton(onClick = onClick, shape = ButtonShape, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
                     Text("Manage", style = MaterialTheme.typography.labelLarge)
                 }

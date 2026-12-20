@@ -11,6 +11,10 @@ const envSchema = z.object({
   JWT_ACCESS_EXPIRES_IN: z.string().default('15m'),
   JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),
   GOOGLE_CLIENT_ID: z.string().optional().default(''),
+  // Google Calendar sync: the secret of the same Web OAuth client, plus a key that encrypts
+  // stored Google refresh tokens (any random string of 32+ characters).
+  GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
+  TOKEN_ENCRYPTION_KEY: z.string().optional().default(''),
   // AI capture (Inbox extraction). Gemini and Groq have free tiers; any free provider with a key is a backup.
   AI_PROVIDER: z.enum(['gemini', 'groq', 'anthropic', 'disabled']).default('gemini'),
   GEMINI_API_KEY: z.string().optional().default(''),
