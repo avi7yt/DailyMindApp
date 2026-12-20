@@ -17,6 +17,10 @@ android {
         }
     }
 
+    val localProps = Properties().apply {
+        rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+    }
+
     defaultConfig {
         applicationId = "com.dailymind.app"
         minSdk = 26
@@ -25,14 +29,6 @@ android {
         versionName = "1.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        // Backend URL. Default targets the Android emulator (10.0.2.2 = the host Mac).
-        // For a physical phone, set `dailymind.apiBaseUrl=http://localhost:3000/api/v1/` in
-        // local.properties and run `adb reverse tcp:3000 tcp:3000`.
-        val localProps = Properties().apply {
-            rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
-        }
-        val apiBaseUrl = localProps.getProperty("dailymind.apiBaseUrl") ?: "http://10.0.2.2:3000/api/v1/"
-        buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
 
         // Google Sign-In: the *Web application* OAuth client ID (same value as the backend's
         // GOOGLE_CLIENT_ID). Set `dailymind.googleWebClientId=...apps.googleusercontent.com`
@@ -41,8 +37,18 @@ android {
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
+    // Backend URL, per build type (set in local.properties):
+    //  - debug:   `dailymind.apiBaseUrl`. Default is the emulator's view of the Mac (10.0.2.2).
+    //             For a phone, use http://localhost:3000/api/v1/ with `adb reverse tcp:3000 tcp:3000`,
+    //             or the hosted URL to test against Render.
+    //  - release: `dailymind.releaseApiBaseUrl`. Default is the Render service from render.yaml.
+    val debugApiBaseUrl = localProps.getProperty("dailymind.apiBaseUrl") ?: "http://10.0.2.2:3000/api/v1/"
+    val releaseApiBaseUrl = localProps.getProperty("dailymind.releaseApiBaseUrl")
+        ?: "https://dailymind-api.onrender.com/api/v1/"
+
     buildTypes {
         release {
+            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -51,6 +57,7 @@ android {
             )
         }
         debug {
+            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }

@@ -135,7 +135,8 @@ object NetworkModule {
 
         return OkHttpClient.Builder()
             .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
+            // Render's free plan sleeps when idle; the first request waits ~30–60 s for it to wake.
+            .readTimeout(60, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
             .addInterceptor { chain ->
                 // AI endpoints run a model call server-side; give them a longer read timeout.

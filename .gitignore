@@ -33,3 +33,5 @@ android/captures/
 *.apk
 *.aab
 *.ap_
+.neon
+node_modules/
