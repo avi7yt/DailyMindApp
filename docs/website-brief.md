@@ -1,0 +1,153 @@
+# DailyMind — website brief
+
+Use this to build the marketing website and legal pages for DailyMind. Everything under
+"Available now" exists in the app today. Do not present anything under "Coming later" as
+available. Items in [square brackets] are placeholders the owner must fill in.
+
+## The product in one line
+
+DailyMind turns the messages, emails and notices you receive into tasks, events and reminders,
+then reminds you at the right time.
+
+## Short description (for the hero / app store)
+
+Paste or share any message (a WhatsApp chat, an email, a college or office notice) and
+DailyMind's AI finds the tasks, deadlines and meetings in it. You review each suggestion, fix it
+if needed, and add it with one tap. Every morning you get a short briefing of your day, and
+reminders arrive on time even when the app is closed.
+
+## Status and platform
+
+- Android app, in testing. Coming to Google Play: [Play Store link].
+- No iPhone app and no web app yet.
+- Free during testing. [Decide pricing before launch.]
+
+## Who it's for
+
+The user picks a role at setup; the app adapts its wording and defaults:
+
+| Role | Focus |
+|---|---|
+| Student | Classes, assignments, exams and project deadlines |
+| Freelancer | Client deliverables, responses, meetings and invoices |
+| Startup founder | Milestones, critical decisions, blockers and team commitments |
+| Employee / professional | Assigned work, approvals, meetings and follow-ups |
+| Team manager | Team workload, delayed deliverables, milestones and risks |
+
+## Available now
+
+### 1. AI capture (Inbox): the main feature
+- Share text into DailyMind from any app (Share → DailyMind), or paste it into the Inbox.
+- AI reads it and suggests tasks, events, deadlines and reminders, with dates and times worked
+  out from words like "tomorrow", "next Friday" or "kal 3 baje" (Hinglish works).
+- Nothing is saved automatically. Each suggestion has **Add**, **Edit** and **Dismiss**.
+- **Edit** lets you fix the title, type, date, time, priority and notes before adding.
+- Warnings on suggestions: "Check: no year given", "Overlaps an event", "Already in your tasks".
+- Skips pure information ("office closed on 25th") and items meant for other people.
+- "Pause AI" switch turns capture off completely.
+- Optional "New tasks found" notification when results arrive while you're in another app.
+
+### 2. Today
+- Greeting, date and a one-line summary ("Nothing due today · 8 tasks coming up").
+- Priorities list (overdue first, then today, then upcoming) and today's schedule.
+- Quick buttons to add a task or event, pull down to refresh.
+
+### 3. Work (tasks)
+- Tasks with priority (Low, Medium, High, Urgent), status, due date with or without a time,
+  categories and subtasks.
+- Overdue tasks are highlighted.
+
+### 4. Calendar
+- Events with start and end times or all-day, location and category.
+
+### 5. Reminders that actually arrive
+- Notifications at the exact time, even when the app is closed or the phone was restarted.
+- Built to survive aggressive battery savers on phones such as vivo.
+- **Done** and **Snooze 10 min** buttons on the notification.
+- Sensible defaults for AI-added items: 30 minutes before a meeting, 1 hour before a timed task,
+  9 AM on the day for date-only tasks.
+
+### 6. Daily briefing
+- One notification each morning at a time you choose (8:00 by default): today's events and
+  tasks, the next thing coming up, overdue count and suggestions waiting in the Inbox.
+- Works offline. Tap to open Today.
+
+### 7. Works offline, syncs across devices
+- Everything is saved on the phone first and syncs to your account when online.
+
+### 8. Profile and settings
+- Profile photo (stays on the phone), name and role.
+- Light, dark or system theme. Work hours. Briefing time.
+- Notification switches, including "Hide on lock screen".
+- "What DailyMind reads" page explaining data access.
+- Export all your data as a file. Delete your account and all its data from inside the app.
+
+## Coming later (do not advertise as available)
+
+- AI Assistant chat about your tasks and schedule (only a preview today).
+- Connecting Google Calendar, Gmail and Notion.
+- Weekly stats on the profile ("Your week").
+- iPhone app.
+
+## Privacy and data (facts for the Privacy Policy)
+
+Write the policy from these facts only. Have it reviewed before launch.
+
+- **Sign-in:** Google account only. DailyMind receives your name, email address, Google account
+  ID and the link to your Google profile picture.
+- **What is stored on our server:** your account details above; your tasks, subtasks, events,
+  reminders and preferences; the text you submit to AI capture and the AI's suggestions; for each
+  signed-in device, its platform, device name and sign-in session; and a basic security log of
+  account actions. A profile photo you pick inside the app stays on your phone and is not
+  uploaded.
+- **What DailyMind does not do:** it never reads WhatsApp, Gmail, SMS or other apps on its own.
+  It only sees text you choose to paste or share into it.
+- **AI processing:** text you submit to AI capture is sent to Google's Gemini API to extract the
+  suggestions. [During testing this uses Gemini's free tier, under which Google may use submitted
+  content to improve its products. State this clearly, or switch to a paid plan before launch and
+  update this line.]
+- **Where data is stored:** application server on Render (Singapore region); database on Neon
+  Postgres (AWS, Singapore region).
+- **Security:** all traffic between the app and the server uses HTTPS. Each account can only
+  access its own data.
+- **On-device permissions:** notifications (reminders, briefing, new tasks found) and "Alarms &
+  reminders" (so reminders fire on time).
+- **Your controls:** export your data at any time; delete your account in Settings → Delete
+  account, which permanently deletes your account and all its data from our server.
+- **Ads and selling data:** [owner to decide and state].
+- **Children:** [owner to decide minimum age].
+- **Contact for privacy requests:** [support email].
+
+## Pages the website needs
+
+1. **Home**: hero (one-line pitch + short description), how it works in 3 steps
+   (Share a message → Review the suggestions → Get reminded), feature sections, roles, a privacy
+   note ("only reads what you share"), Play Store button ([coming soon] until live).
+2. **Privacy Policy**: from the facts above. Required by Google Play.
+3. **Terms of Service**: [owner's legal entity, country/jurisdiction].
+4. **Delete your account**: required by Google Play. Explain: open the app → Profile →
+   Settings → Delete account → confirm. All data is removed from our server. If you can't open
+   the app, email [support email] from your account's email address.
+5. **Support / Contact**: [support email], short FAQ (Why didn't my reminder arrive? → allow
+   notifications and "Alarms & reminders"; turn off battery restrictions for DailyMind).
+
+The app's Settings screen will link to the Privacy Policy, Terms and support email, so keep those
+URLs stable (for example /privacy, /terms, /delete-account, /support).
+
+## Brand
+
+- **Name:** DailyMind
+- **App icon:** white ring with a check mark and a small sparkle, on an indigo gradient
+  (#6366F1 → #4338CA).
+- **Primary colour:** indigo #4F46E5. Light tint #E4E3FF.
+- **Dark theme backgrounds:** #0E1019 (page), #12152A and #272B3F (cards).
+- **Light theme backgrounds:** #F7F8FC (page), #FFFFFF (cards), borders #E6E8F2.
+- **Fonts:** Plus Jakarta Sans for headings, Inter for body text.
+- **Icons:** outline line icons (Lucide style), one stroke width.
+- **Shapes:** rounded cards and pill-shaped buttons.
+- **Voice:** calm, short and plain. One idea per sentence. No hype.
+
+## Placeholders to fill in
+
+[Play Store link] · [support email] · [owner or company name] · [country / jurisdiction] ·
+[pricing] · [ads / data-selling statement] · [minimum age] · [website domain]
