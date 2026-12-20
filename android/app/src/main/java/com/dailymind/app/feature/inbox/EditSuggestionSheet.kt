@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.inbox
 
+import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,7 +26,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -107,12 +109,14 @@ fun EditSuggestionSheet(
                 }
             }
 
-            OutlinedTextField(
+            TextField(
                 value = draft.title,
                 onValueChange = { draft = draft.copy(title = it.take(200)) },
                 label = { Text("Title") },
                 maxLines = 2,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                shape = MaterialTheme.shapes.medium,
+                colors = DailyMindFieldDefaults.flatColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -173,13 +177,15 @@ fun EditSuggestionSheet(
                 }
             }
 
-            OutlinedTextField(
+            TextField(
                 value = draft.notes,
                 onValueChange = { draft = draft.copy(notes = it.take(1000)) },
                 label = { Text("Notes") },
                 minLines = 1,
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+                shape = MaterialTheme.shapes.medium,
+                colors = DailyMindFieldDefaults.flatColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -193,7 +199,7 @@ fun EditSuggestionSheet(
                 )
                 TextButton(onClick = onDismissRequest) { Text("Cancel") }
                 Spacer(Modifier.size(DailyMindSpacing.xs))
-                Button(onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null) { Text("Add") }
+                Button(onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null, shape = ButtonShape) { Text("Add") }
             }
         }
     }

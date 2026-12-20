@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -44,7 +46,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -228,7 +229,7 @@ fun CalendarScreen(
                     CalendarViewMode.AGENDA -> Unit
                 }
 
-                OutlinedTextField(
+                TextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChanged,
                     modifier = Modifier.fillMaxWidth(),
@@ -242,7 +243,8 @@ fun CalendarScreen(
                             }
                         }
                     } else null,
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.medium,
+                    colors = DailyMindFieldDefaults.flatColors()
                 )
 
                 Row(

@@ -38,8 +38,9 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldColors
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -59,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import com.dailymind.app.core.model.SourceReference
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.DailyMindTheme
+import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.PillShape
 import androidx.compose.ui.text.font.FontWeight
 
@@ -68,7 +70,9 @@ fun DailyMindCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    // HeroUI-style: white card with hairline border and soft shadow in light; plain zinc card in dark.
+    val border = DailyMindTheme.cardBorder
+    val shadow = DailyMindTheme.colors.cardShadow
     val shape = MaterialTheme.shapes.large
     val containerColor = DailyMindTheme.colors.cardSurface
 
@@ -78,7 +82,8 @@ fun DailyMindCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
-            border = border
+            border = border,
+            shadowElevation = shadow
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = DailyMindSpacing.md),
@@ -90,7 +95,8 @@ fun DailyMindCard(
             modifier = modifier.fillMaxWidth(),
             shape = shape,
             color = containerColor,
-            border = border
+            border = border,
+            shadowElevation = shadow
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = DailyMindSpacing.md),
@@ -126,9 +132,9 @@ fun DailyMindPrimaryButton(
         onClick = onClick,
         enabled = enabled && !isLoading,
         modifier = modifier
-            .defaultMinSize(minHeight = 52.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .scale(rememberPressScale(interactionSource)),
-        shape = PillShape,
+        shape = ButtonShape,
         interactionSource = interactionSource,
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,
@@ -170,9 +176,9 @@ fun DailyMindSecondaryButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
-            .defaultMinSize(minHeight = 52.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .scale(rememberPressScale(interactionSource)),
-        shape = PillShape,
+        shape = ButtonShape,
         interactionSource = interactionSource,
         colors = ButtonDefaults.filledTonalButtonColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -304,7 +310,7 @@ fun DailyMindTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        OutlinedTextField(
+        TextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
@@ -331,17 +337,33 @@ fun DailyMindTextField(
                 else -> null
             },
             shape = MaterialTheme.shapes.medium,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = MaterialTheme.colorScheme.primary,
-                unfocusedBorderColor = MaterialTheme.colorScheme.outline,
-                focusedContainerColor = DailyMindTheme.colors.cardSurface,
-                unfocusedContainerColor = DailyMindTheme.colors.cardSurface,
-                disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
-                focusedLabelColor = MaterialTheme.colorScheme.primary
-            ),
+            colors = DailyMindFieldDefaults.flatColors(),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions
+        )
+    }
+}
+
+/** HeroUI "flat" inputs: a soft filled field with no outline or underline. Use with [TextField]. */
+object DailyMindFieldDefaults {
+    @Composable
+    fun flatColors(): TextFieldColors {
+        val fill = MaterialTheme.colorScheme.surfaceContainer
+        val fillFocused = MaterialTheme.colorScheme.surfaceContainerHigh
+        return TextFieldDefaults.colors(
+            focusedContainerColor = fillFocused,
+            unfocusedContainerColor = fill,
+            disabledContainerColor = fill.copy(alpha = 0.6f),
+            errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            disabledIndicatorColor = Color.Transparent,
+            errorIndicatorColor = Color.Transparent,
+            focusedLabelColor = MaterialTheme.colorScheme.primary,
+            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
 }

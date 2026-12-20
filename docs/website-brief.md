@@ -139,13 +139,58 @@ URLs stable (for example /privacy, /terms, /delete-account, /support).
 - **Name:** DailyMind
 - **App icon:** white ring with a check mark and a small sparkle, on an indigo gradient
   (#6366F1 → #4338CA).
-- **Primary colour:** indigo #4F46E5. Light tint #E4E3FF.
-- **Dark theme backgrounds:** #0E1019 (page), #12152A and #272B3F (cards).
-- **Light theme backgrounds:** #F7F8FC (page), #FFFFFF (cards), borders #E6E8F2.
+- **Primary colour:** indigo #4F46E5 (light) / #6366F1 (dark). Light tint #E0E7FF.
+- **Dark theme:** #000000 page, #18181B cards, #27272A raised surfaces.
+- **Light theme:** #F7F7F8 page, #FFFFFF cards, borders #E4E4E7.
 - **Fonts:** Plus Jakarta Sans for headings, Inter for body text.
 - **Icons:** outline line icons (Lucide style), one stroke width.
-- **Shapes:** rounded cards and pill-shaped buttons.
+- **Shapes:** 16px rounded cards, 12px rounded buttons and inputs, pill-shaped chips.
 - **Voice:** calm, short and plain. One idea per sentence. No hype.
+
+## Tech and design system
+
+- **Stack:** Next.js (App Router) + **HeroUI v3** (`@heroui/react`, `@heroui/styles`) + Tailwind CSS v4.
+  Static pages are fine; no backend needed. HeroUI v3 is themed with CSS tokens, not the old v2
+  `heroui()` Tailwind plugin.
+- **Use HeroUI components:** Button, Card, Chip, Accordion (FAQ), Separator, Link.
+- **Theme (in `app/globals.css`, after the imports)**, matching the Android app:
+
+```css
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@layer theme {
+  :root {
+    --accent-foreground: var(--snow);
+    --radius: 4px;          /* buttons (3xl) = 12px, cards = 12px */
+    --field-radius: 12px;
+    --font-sans: var(--font-inter), system-ui, sans-serif;
+  }
+  :root, .light, [data-theme="light"] {
+    --accent: #4F46E5;
+    --background: #F7F7F8;
+    --foreground: #11181C;
+    --surface: #FFFFFF;
+    --muted: #71717A;
+    --border: #E4E4E7;
+  }
+  .dark, [data-theme="dark"] {
+    --accent: #6366F1;
+    --background: #000000;
+    --foreground: #ECEDEE;
+    --surface: #18181B;
+    --muted: #A1A1AA;
+    --border: #27272A;
+  }
+}
+```
+
+  - Light cards keep HeroUI's default hairline `--surface-shadow`; dark cards have none (also the default).
+  - `<body className="bg-background text-foreground">`; switch theme with `class="dark"` on `<html>`.
+- **Buttons:** `variant="primary"` for the main call to action, `variant="secondary"` for the rest.
+- **Fonts:** Plus Jakarta Sans for headings, Inter for body (`next/font/google`).
+- **Layout:** minimal, generous white space, max content width about 1100px, light and dark
+  mode following the visitor's system setting.
 
 ## Placeholders to fill in
 

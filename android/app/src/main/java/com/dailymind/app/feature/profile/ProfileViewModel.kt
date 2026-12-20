@@ -1,5 +1,9 @@
 package com.dailymind.app.feature.profile
 
+import com.dailymind.app.core.profile.WeekStats
+import com.dailymind.app.core.profile.WeekStatsCalculator
+import kotlinx.coroutines.flow.map
+import java.time.ZonedDateTime
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -33,7 +37,6 @@ import retrofit2.HttpException
 import javax.inject.Inject
 
 /** Demo numbers for the "Your week" row until real stats are computed. */
-data class WeekStats(val tasksDone: Int, val commitmentsKept: Int, val commitmentsTotal: Int, val dayStreak: Int)
 
 enum class ConnectableApp(val displayName: String, val brandColor: Color) {
     NOTION("Notion", Color(0xFF191919)),
@@ -62,7 +65,10 @@ class ProfileViewModel @Inject constructor(
         initialValue = AppSessionPreferences(isLoaded = false)
     )
 
-    val weekStats = WeekStats(tasksDone = 12, commitmentsKept = 8, commitmentsTotal = 9, dayStreak = 5)
+    /** Real stats from local tasks; recomputed whenever tasks change. */
+    val weekStats: StateFlow<WeekStats> = productivityRepository.observeTasks()
+        .map { rels -> WeekStatsCalculator.compute(rels.map { it.task }, ZonedDateTime.now()) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStats(0, 0, 0, 0))
 
     // No integration has a real OAuth flow yet, so every app reports "not connected".
     val connectedApps: List<ConnectedAppState> =

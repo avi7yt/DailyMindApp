@@ -351,7 +351,7 @@ fun DailyMindAppShell(
                     val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
                     ProfileScreen(
                         preferences = prefs,
-                        weekStats = profileViewModel.weekStats,
+                        weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
                         connectedApps = profileViewModel.connectedApps,
                         onEditProfileClick = {
                             navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }

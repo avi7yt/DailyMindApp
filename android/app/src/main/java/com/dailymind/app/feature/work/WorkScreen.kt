@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.work
 
+import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
+import androidx.compose.material3.TextField
 import com.dailymind.app.core.time.DueLabels
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -39,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -157,7 +158,7 @@ fun WorkScreen(
                     subtitle = "Tasks, subtasks, priorities, and manual reminders for ${uiState.role.displayName}."
                 )
 
-                OutlinedTextField(
+                TextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChanged,
                     modifier = Modifier.fillMaxWidth(),
@@ -171,7 +172,8 @@ fun WorkScreen(
                             }
                         }
                     } else null,
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.medium,
+                    colors = DailyMindFieldDefaults.flatColors()
                 )
 
                 Row(
@@ -635,13 +637,14 @@ private fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                OutlinedTextField(
+                TextField(
                     value = newSubtaskTitle,
                     onValueChange = { newSubtaskTitle = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     placeholder = { Text("Add subtask") },
-                    shape = MaterialTheme.shapes.small
+                    shape = MaterialTheme.shapes.medium,
+                    colors = DailyMindFieldDefaults.flatColors()
                 )
                 TextButton(
                     onClick = {

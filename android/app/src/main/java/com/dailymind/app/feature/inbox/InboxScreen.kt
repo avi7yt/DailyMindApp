@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.inbox
 
+import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -11,7 +14,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateFormat
 import android.text.format.DateUtils
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +35,6 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -167,7 +167,7 @@ private fun CaptureCard(
     val context = LocalContext.current
     InboxCard(modifier) {
         Column(Modifier.padding(DailyMindSpacing.md), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)) {
-            OutlinedTextField(
+            TextField(
                 value = state.draft,
                 onValueChange = onDraftChanged,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
@@ -176,9 +176,7 @@ private fun CaptureCard(
                 minLines = 3,
                 maxLines = 8,
                 shape = MaterialTheme.shapes.medium,
-                colors = OutlinedTextFieldDefaults.colors(
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
-                )
+                colors = DailyMindFieldDefaults.flatColors()
             )
             when {
                 state.aiPaused -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -358,7 +356,7 @@ private fun SuggestionRow(
                 Text("Edit")
             }
             Spacer(Modifier.size(DailyMindSpacing.xs))
-            FilledTonalButton(onClick = onApprove, enabled = !isBusy) {
+            FilledTonalButton(onClick = onApprove, enabled = !isBusy, shape = ButtonShape) {
                 if (isBusy) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
@@ -481,7 +479,8 @@ private fun InboxCard(modifier: Modifier = Modifier, content: @Composable () -> 
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = DailyMindTheme.colors.cardSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = DailyMindTheme.cardBorder,
+        shadowElevation = DailyMindTheme.colors.cardShadow,
         content = content
     )
 }

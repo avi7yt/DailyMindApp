@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.designsystem.theme.ButtonShape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -254,7 +255,9 @@ private fun QuickActionsRow(
         secondary.forEach { action ->
             FilledTonalIconButton(
                 onClick = { onAction(action) },
-                modifier = Modifier.size(52.dp),
+                // Same height and corner radius as the primary button beside it.
+                modifier = Modifier.size(48.dp),
+                shape = ButtonShape,
                 colors = IconButtonDefaults.filledTonalIconButtonColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     contentColor = MaterialTheme.colorScheme.onSurface

@@ -1,6 +1,5 @@
 package com.dailymind.app.designsystem.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,7 +58,8 @@ fun SettingsGroup(
             modifier = Modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.large,
             color = DailyMindTheme.colors.cardSurface,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            border = DailyMindTheme.cardBorder,
+            shadowElevation = DailyMindTheme.colors.cardShadow
         ) {
             Column(modifier = Modifier.padding(vertical = DailyMindSpacing.xxs), content = content)
         }

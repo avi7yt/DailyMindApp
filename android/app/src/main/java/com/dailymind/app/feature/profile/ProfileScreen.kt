@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.profile
 
+import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.core.profile.WeekStats
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -45,7 +47,7 @@ import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.CalendarDays
 import com.composables.icons.lucide.CircleCheckBig
 import com.composables.icons.lucide.Flame
-import com.composables.icons.lucide.Handshake
+import com.composables.icons.lucide.Clock
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mail
 import com.composables.icons.lucide.PencilLine
@@ -80,7 +82,7 @@ fun ProfileScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 SettingsSectionTitle("Your week", Modifier.weight(1f))
                 Text(
-                    "Sample",
+                    "Last 7 days",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(bottom = DailyMindSpacing.xs)
@@ -89,9 +91,10 @@ fun ProfileScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                 StatCard(Lucide.CircleCheckBig, "${weekStats.tasksDone}", "Tasks done", Modifier.weight(1f))
                 StatCard(
-                    Lucide.Handshake,
-                    "${weekStats.commitmentsKept}/${weekStats.commitmentsTotal}",
-                    "Kept",
+                    Lucide.Clock,
+                    // Nothing was due: a dash reads better than "0/0".
+                    if (weekStats.dueTotal == 0) "–" else "${weekStats.onTime}/${weekStats.dueTotal}",
+                    "On time",
                     Modifier.weight(1f)
                 )
                 StatCard(Lucide.Flame, "${weekStats.dayStreak}", "Day streak", Modifier.weight(1f))
@@ -161,6 +164,7 @@ private fun ProfileHeader(preferences: AppSessionPreferences, onEditProfileClick
         Spacer(Modifier.height(DailyMindSpacing.sm))
         OutlinedButton(
             onClick = onEditProfileClick,
+            shape = ButtonShape,
             contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = 6.dp),
             modifier = Modifier.height(36.dp)
         ) {
@@ -177,7 +181,8 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
         modifier = modifier,
         shape = MaterialTheme.shapes.large,
         color = DailyMindTheme.colors.cardSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        border = DailyMindTheme.cardBorder,
+        shadowElevation = DailyMindTheme.colors.cardShadow
     ) {
         Column(
             modifier = Modifier.padding(horizontal = DailyMindSpacing.sm, vertical = DailyMindSpacing.sm),
@@ -208,11 +213,11 @@ private fun ConnectedAppRow(state: ConnectedAppState, onClick: () -> Unit) {
         trailingContent = {
             StatusDot(state.isConnected)
             if (state.isConnected) {
-                OutlinedButton(onClick = onClick, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
+                OutlinedButton(onClick = onClick, shape = ButtonShape, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
                     Text("Manage", style = MaterialTheme.typography.labelLarge)
                 }
             } else {
-                FilledTonalButton(onClick = onClick, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
+                FilledTonalButton(onClick = onClick, shape = ButtonShape, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
                     Text("Connect", style = MaterialTheme.typography.labelLarge)
                 }
             }

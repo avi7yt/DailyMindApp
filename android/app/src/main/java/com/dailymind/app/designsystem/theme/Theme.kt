@@ -1,5 +1,6 @@
 package com.dailymind.app.designsystem.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -10,6 +11,8 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 enum class ThemeMode {
     SYSTEM,
@@ -103,7 +106,11 @@ data class DailyMindExtendedColors(
     val info: Color,
     val infoContainer: Color,
     /** Background for cards that should read as "raised" above the page. */
-    val cardSurface: Color
+    val cardSurface: Color,
+    /** Hairline card border. Light only; dark cards are separated by colour (Transparent). */
+    val cardBorder: Color,
+    /** Soft card shadow. Light only; shadows don't read on black. */
+    val cardShadow: Dp
 )
 
 private val LightExtendedColors = DailyMindExtendedColors(
@@ -113,7 +120,9 @@ private val LightExtendedColors = DailyMindExtendedColors(
     warningContainer = WarningContainerLight,
     info = InfoLight,
     infoContainer = InfoContainerLight,
-    cardSurface = LightSurfaceContainerLowest
+    cardSurface = LightSurfaceContainerLowest,
+    cardBorder = LightOutlineVariant,
+    cardShadow = 1.dp
 )
 
 private val DarkExtendedColors = DailyMindExtendedColors(
@@ -123,7 +132,9 @@ private val DarkExtendedColors = DailyMindExtendedColors(
     warningContainer = WarningContainerDark,
     info = InfoDark,
     infoContainer = InfoContainerDark,
-    cardSurface = DarkSurfaceContainerLow
+    cardSurface = DarkSurfaceContainerLow,
+    cardBorder = Color.Transparent,
+    cardShadow = 0.dp
 )
 
 val LocalDailyMindColors = staticCompositionLocalOf { LightExtendedColors }
@@ -133,6 +144,14 @@ object DailyMindTheme {
         @Composable
         @ReadOnlyComposable
         get() = LocalDailyMindColors.current
+
+    /** Border for card surfaces, or null where cards have none (dark theme). */
+    val cardBorder: BorderStroke?
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalDailyMindColors.current.cardBorder
+            .takeIf { it != Color.Transparent }
+            ?.let { BorderStroke(1.dp, it) }
 }
 
 /** Theme-aware success color (kept as a top-level accessor for existing call sites). */
