@@ -1,6 +1,7 @@
 package com.dailymind.app
 
 import android.content.Intent
+import com.dailymind.app.core.briefing.BriefingNotifications
 import com.dailymind.app.core.inbox.InboxNotifications
 import com.dailymind.app.core.inbox.SharedTextBus
 import javax.inject.Inject
@@ -137,6 +138,8 @@ class MainActivity : ComponentActivity() {
             if (text.isNotEmpty()) sharedTextBus.share(text.take(20_000))
         } else if (intent.getBooleanExtra(InboxNotifications.EXTRA_OPEN_INBOX, false)) {
             sharedTextBus.requestOpenInbox()
+        } else if (intent.getBooleanExtra(BriefingNotifications.EXTRA_OPEN_TODAY, false)) {
+            sharedTextBus.requestOpenToday()
         }
     }
 }

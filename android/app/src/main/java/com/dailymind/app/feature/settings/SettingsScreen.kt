@@ -107,6 +107,7 @@ fun SettingsScreen(
     onSignOut: () -> Unit,
     isDemoModeEnabled: Boolean,
     onToggleDemoMode: () -> Unit,
+    onSendTestBriefing: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -261,6 +262,12 @@ fun SettingsScreen(
                     title = "Sample data",
                     checked = isDemoModeEnabled,
                     onCheckedChange = { onToggleDemoMode() }
+                )
+                SettingsDivider()
+                SettingsRow(
+                    icon = Lucide.BellRing,
+                    title = "Send briefing now",
+                    onClick = onSendTestBriefing
                 )
             }
         }

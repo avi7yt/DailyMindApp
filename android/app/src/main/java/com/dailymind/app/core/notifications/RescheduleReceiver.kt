@@ -4,6 +4,7 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import com.dailymind.app.core.briefing.BriefingScheduler
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 
@@ -15,6 +16,7 @@ import javax.inject.Inject
 class RescheduleReceiver : BroadcastReceiver() {
 
     @Inject lateinit var scheduler: ReminderScheduler
+    @Inject lateinit var briefingScheduler: BriefingScheduler
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
@@ -23,7 +25,10 @@ class RescheduleReceiver : BroadcastReceiver() {
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED ->
-                goAsyncWithTimeout { scheduler.rescheduleAll() }
+                goAsyncWithTimeout {
+                    scheduler.rescheduleAll()
+                    briefingScheduler.rescheduleNow()
+                }
         }
     }
 }

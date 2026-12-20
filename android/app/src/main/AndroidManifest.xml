@@ -48,6 +48,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".core.briefing.BriefingAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".core.notifications.ReminderActionReceiver"
             android:exported="false" />
 

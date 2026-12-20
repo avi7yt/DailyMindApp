@@ -1,6 +1,8 @@
 package com.dailymind.app
 
 import android.app.Application
+import com.dailymind.app.core.briefing.BriefingNotifications
+import com.dailymind.app.core.briefing.BriefingScheduler
 import com.dailymind.app.core.notifications.ReminderNotifications
 import com.dailymind.app.core.notifications.ReminderScheduler
 import com.dailymind.app.core.sync.SyncScheduler
@@ -14,6 +16,7 @@ import javax.inject.Inject
 class DailyMindApplication : Application() {
 
     @Inject lateinit var reminderScheduler: ReminderScheduler
+    @Inject lateinit var briefingScheduler: BriefingScheduler
 
     /** Lives as long as the process; used for app-wide background work. */
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -22,7 +25,9 @@ class DailyMindApplication : Application() {
         super.onCreate()
         ReminderNotifications.createChannels(this)
         com.dailymind.app.core.inbox.InboxNotifications.createChannel(this)
+        BriefingNotifications.createChannel(this)
         reminderScheduler.start(appScope)
+        briefingScheduler.start(appScope)
         SyncScheduler.schedulePeriodic(this)
     }
 }

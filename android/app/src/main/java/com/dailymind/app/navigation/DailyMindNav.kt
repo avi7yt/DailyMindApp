@@ -61,6 +61,7 @@ import com.dailymind.app.feature.dashboard.DashboardScreen
 import com.dailymind.app.feature.dashboard.DashboardViewModel
 import com.dailymind.app.feature.inbox.InboxScreen
 import com.dailymind.app.feature.inbox.InboxViewModel
+import com.dailymind.app.core.briefing.BriefingScheduler
 import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.feature.settings.SettingsScreen
 import com.dailymind.app.feature.work.WorkScreen
@@ -153,6 +154,14 @@ fun DailyMindAppShell(
         if (openInboxRequested) {
             sharedTextBus.consumeOpenInbox()
             navigateTopLevel(DailyMindRoute.Inbox)
+        }
+    }
+    // A tap on the daily briefing notification lands on Today.
+    val openTodayRequested by sharedTextBus.openToday.collectAsStateWithLifecycle()
+    LaunchedEffect(openTodayRequested) {
+        if (openTodayRequested) {
+            sharedTextBus.consumeOpenToday()
+            navigateTopLevel(DailyMindRoute.Dashboard)
         }
     }
     val openProfile = {
@@ -368,6 +377,7 @@ fun DailyMindAppShell(
                     }
                 }
                 composable<DailyMindRoute.Settings> {
+                    val context = LocalContext.current
                     val profileViewModel: ProfileViewModel = hiltViewModel()
                     val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
                     val busy by profileViewModel.busy.collectAsStateWithLifecycle()
@@ -391,7 +401,8 @@ fun DailyMindAppShell(
                         },
                         onSignOut = onSignOut,
                         isDemoModeEnabled = workspaceUiState.isDemoModeEnabled,
-                        onToggleDemoMode = workspaceViewModel::toggleDemoMode
+                        onToggleDemoMode = workspaceViewModel::toggleDemoMode,
+                        onSendTestBriefing = { BriefingScheduler.sendTestNow(context) }
                     )
                 }
                 composable<DailyMindRoute.DataAccess> { DataAccessScreen() }

@@ -18,6 +18,18 @@ class SharedTextBus @Inject constructor() {
     private val _openInbox = MutableStateFlow(false)
     val openInbox: StateFlow<Boolean> = _openInbox.asStateFlow()
 
+    /** Set by a tap on the daily briefing notification. */
+    private val _openToday = MutableStateFlow(false)
+    val openToday: StateFlow<Boolean> = _openToday.asStateFlow()
+
+    fun requestOpenToday() {
+        _openToday.value = true
+    }
+
+    fun consumeOpenToday() {
+        _openToday.value = false
+    }
+
     fun share(text: String) {
         _sharedText.value = text
         _openInbox.value = true
