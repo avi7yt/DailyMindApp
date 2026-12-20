@@ -1,5 +1,9 @@
 package com.dailymind.app
 
+import android.content.Intent
+import com.dailymind.app.core.inbox.InboxNotifications
+import com.dailymind.app.core.inbox.SharedTextBus
+import javax.inject.Inject
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -33,9 +37,13 @@ class MainActivity : ComponentActivity() {
 
     private val authViewModel: AuthViewModel by viewModels()
 
+    @Inject lateinit var sharedTextBus: SharedTextBus
+
     override fun onCreate(savedInstanceState: Bundle?) {
         val splashScreen = installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Only on a fresh launch: after rotation the intent would otherwise be processed twice.
+        if (savedInstanceState == null) handleIncomingIntent(intent)
 
         splashScreen.setKeepOnScreenCondition {
             !authViewModel.sessionPreferences.value.isLoaded
@@ -106,19 +114,29 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         AskForNotificationPermissionOnce()
-                        DailyMindAppShell(
-                            sessionPreferences = sessionPrefs,
-                            onThemeModeSelected = authViewModel::setThemeMode,
-                            onRoleSelected = authViewModel::updateRole,
-                            onDashboardSectionsChanged = authViewModel::updateDashboardSections,
-                            onPreferredCategoriesChanged = authViewModel::updatePreferredCategories,
-                            onNotificationPreferencesChanged = authViewModel::updateNotificationPreferences,
-                            onDashboardConfigurationReset = authViewModel::resetDashboardConfiguration,
-                            onSignOut = authViewModel::signOut
-                        )
+                        DailyMindAppShell(sharedTextBus = sharedTextBus, onSignOut = authViewModel::signOut)
                     }
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    /** Text shared from another app goes to the Inbox for AI capture. */
+    private fun handleIncomingIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("text/") == true) {
+            val text = listOfNotNull(
+                intent.getStringExtra(Intent.EXTRA_SUBJECT),
+                intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+            ).joinToString("\n").trim()
+            if (text.isNotEmpty()) sharedTextBus.share(text.take(20_000))
+        } else if (intent.getBooleanExtra(InboxNotifications.EXTRA_OPEN_INBOX, false)) {
+            sharedTextBus.requestOpenInbox()
         }
     }
 }

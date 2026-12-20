@@ -42,17 +42,26 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.dailymind.app.R
-import com.dailymind.app.core.datastore.AppSessionPreferences
-import com.dailymind.app.core.profile.DashboardSection
-import com.dailymind.app.core.profile.InformationCategory
-import com.dailymind.app.core.profile.NotificationPreferences
-import com.dailymind.app.designsystem.theme.ThemeMode
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination
+import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.Lucide
+import com.dailymind.app.feature.profile.BusyAction
+import com.dailymind.app.feature.profile.EditProfileScreen
+import com.dailymind.app.feature.profile.ProfileScreen
+import com.dailymind.app.feature.profile.ProfileViewModel
+import com.dailymind.app.feature.settings.DataAccessScreen
+import com.dailymind.app.feature.settings.HelpScreen
 import com.dailymind.app.feature.assistant.AssistantScreen
 import com.dailymind.app.feature.calendar.CalendarScreen
 import com.dailymind.app.feature.calendar.CalendarViewModel
 import com.dailymind.app.feature.dashboard.DashboardScreen
 import com.dailymind.app.feature.dashboard.DashboardViewModel
 import com.dailymind.app.feature.inbox.InboxScreen
+import com.dailymind.app.feature.inbox.InboxViewModel
+import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.feature.settings.SettingsScreen
 import com.dailymind.app.feature.work.WorkScreen
 import com.dailymind.app.feature.work.WorkViewModel
@@ -67,6 +76,28 @@ sealed interface DailyMindRoute {
     @Serializable data object Inbox : DailyMindRoute
     @Serializable data object Assistant : DailyMindRoute
     @Serializable data object Settings : DailyMindRoute
+    @Serializable data object Profile : DailyMindRoute
+    @Serializable data object EditProfile : DailyMindRoute
+    @Serializable data object DataAccess : DailyMindRoute
+    @Serializable data object Help : DailyMindRoute
+}
+
+/** Screens pushed on top of a tab (they get a back arrow and are closed when switching tabs). */
+private val pushedRoutes = listOf(
+    DailyMindRoute.Profile::class,
+    DailyMindRoute.EditProfile::class,
+    DailyMindRoute.Settings::class,
+    DailyMindRoute.DataAccess::class,
+    DailyMindRoute.Help::class
+)
+
+private fun NavDestination.pushedTitle(): String? = when {
+    hasRoute(DailyMindRoute.Profile::class) -> "Profile"
+    hasRoute(DailyMindRoute.EditProfile::class) -> "Edit profile"
+    hasRoute(DailyMindRoute.Settings::class) -> "Settings"
+    hasRoute(DailyMindRoute.DataAccess::class) -> "What DailyMind reads"
+    hasRoute(DailyMindRoute.Help::class) -> "Help"
+    else -> null
 }
 
 enum class TopLevelDestination(
@@ -84,13 +115,7 @@ enum class TopLevelDestination(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DailyMindAppShell(
-    sessionPreferences: AppSessionPreferences,
-    onThemeModeSelected: (ThemeMode) -> Unit,
-    onRoleSelected: (String) -> Unit,
-    onDashboardSectionsChanged: (List<DashboardSection>) -> Unit,
-    onPreferredCategoriesChanged: (List<InformationCategory>) -> Unit,
-    onNotificationPreferencesChanged: (NotificationPreferences) -> Unit,
-    onDashboardConfigurationReset: () -> Unit,
+    sharedTextBus: SharedTextBus,
     onSignOut: () -> Unit
 ) {
     val navController = rememberNavController()
@@ -107,10 +132,12 @@ fun DailyMindAppShell(
     } ?: TopLevelDestination.TODAY
 
     val navigateTopLevel: (DailyMindRoute) -> Unit = { route ->
-        // Settings is a pushed screen, not a tab. Close it first; otherwise it gets saved into
-        // the tab's back stack (saveState) and restored straight away (restoreState), so tapping
-        // a tab — especially Today, the start destination — would just show Settings again.
-        navController.popBackStack(DailyMindRoute.Settings, inclusive = true)
+        // Profile/Settings are pushed screens, not tabs. Close them first; otherwise they get saved
+        // into the tab's back stack (saveState) and restored straight away (restoreState), so
+        // tapping a tab — especially Today, the start destination — would show them again.
+        while (navController.currentDestination?.let { d -> pushedRoutes.any { d.hasRoute(it) } } == true) {
+            if (!navController.popBackStack()) break
+        }
         navController.navigate(route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = true }
             launchSingleTop = true
@@ -120,7 +147,19 @@ fun DailyMindAppShell(
     val openSettings = {
         navController.navigate(DailyMindRoute.Settings) { launchSingleTop = true }
     }
+    // Text shared from another app (or a "New tasks found" tap) lands on the Inbox tab.
+    val openInboxRequested by sharedTextBus.openInbox.collectAsStateWithLifecycle()
+    LaunchedEffect(openInboxRequested) {
+        if (openInboxRequested) {
+            sharedTextBus.consumeOpenInbox()
+            navigateTopLevel(DailyMindRoute.Inbox)
+        }
+    }
+    val openProfile = {
+        navController.navigate(DailyMindRoute.Profile) { launchSingleTop = true }
+    }
     val isToday = currentDestination?.hasRoute(DailyMindRoute.Dashboard::class) == true
+    val pushedTitle = currentDestination?.pushedTitle()
 
     val navItemColors = NavigationSuiteDefaults.itemColors(
         navigationBarItemColors = NavigationBarItemDefaults.colors(
@@ -171,16 +210,19 @@ fun DailyMindAppShell(
                     TopAppBar(
                         title = {
                             Text(
-                                text = if (currentDestination?.hasRoute(DailyMindRoute.Settings::class) == true) {
-                                    stringResource(R.string.nav_settings)
-                                } else {
-                                    stringResource(currentTopLevel.labelRes)
-                                },
+                                text = pushedTitle ?: stringResource(currentTopLevel.labelRes),
                                 style = MaterialTheme.typography.titleLarge
                             )
                         },
+                        navigationIcon = {
+                            if (pushedTitle != null) {
+                                IconButton(onClick = { navController.popBackStack() }) {
+                                    Icon(Lucide.ArrowLeft, contentDescription = "Back")
+                                }
+                            }
+                        },
                         actions = {
-                            if (currentDestination?.hasRoute(DailyMindRoute.Settings::class) != true) {
+                            if (pushedTitle == null) {
                                 IconButton(onClick = openSettings) {
                                     Icon(
                                         Icons.Outlined.Settings,
@@ -225,7 +267,7 @@ fun DailyMindAppShell(
                         onAskAiClick = { navigateTopLevel(DailyMindRoute.Assistant) },
                         onOpenWorkClick = { navigateTopLevel(DailyMindRoute.Work) },
                         onOpenInboxClick = { navigateTopLevel(DailyMindRoute.Inbox) },
-                        onOpenSettingsClick = openSettings
+                        onOpenProfileClick = openProfile
                     )
                 }
                 composable<DailyMindRoute.Calendar> {
@@ -243,7 +285,6 @@ fun DailyMindAppShell(
                         onCategoryFilterChanged = calendarViewModel::onCategoryFilterChanged,
                         onCreateCategory = calendarViewModel::createCategory,
                         onSyncClick = calendarViewModel::syncCalendar,
-                        onToggleDemoMode = calendarViewModel::toggleDemoMode,
                         onCreateEvent = calendarViewModel::createEvent,
                         onUpdateEvent = calendarViewModel::updateEvent,
                         onDeleteEvent = calendarViewModel::deleteEvent,
@@ -263,7 +304,6 @@ fun DailyMindAppShell(
                         onFilterSelected = workViewModel::onFilterSelected,
                         onSortSelected = workViewModel::onSortSelected,
                         onSyncClick = workViewModel::syncTasks,
-                        onToggleDemoMode = workViewModel::toggleDemoMode,
                         onCreateTask = workViewModel::createTask,
                         onUpdateTask = workViewModel::updateTask,
                         onToggleTaskCompleted = workViewModel::toggleTaskCompleted,
@@ -277,30 +317,95 @@ fun DailyMindAppShell(
                     )
                 }
                 composable<DailyMindRoute.Inbox> {
+                    val inboxViewModel: InboxViewModel = hiltViewModel()
+                    val inboxState by inboxViewModel.state.collectAsStateWithLifecycle()
+                    val context = LocalContext.current
+                    LaunchedEffect(inboxViewModel) {
+                        inboxViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                    }
                     InboxScreen(
-                        uiState = workspaceUiState,
-                        onToggleDemoMode = workspaceViewModel::toggleDemoMode
+                        state = inboxState,
+                        onDraftChanged = inboxViewModel::onDraftChanged,
+                        onCapture = { inboxViewModel.capture() },
+                        onApprove = inboxViewModel::approve,
+                        onDismiss = inboxViewModel::dismiss,
+                        onRetry = inboxViewModel::retry,
+                        onDelete = inboxViewModel::delete,
+                        onResumeAi = inboxViewModel::resumeAi
                     )
                 }
                 composable<DailyMindRoute.Assistant> {
-                    AssistantScreen(
-                        uiState = workspaceUiState,
+                    AssistantScreen(uiState = workspaceUiState)
+                }
+                composable<DailyMindRoute.Profile> {
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    ProfileScreen(
+                        preferences = prefs,
+                        weekStats = profileViewModel.weekStats,
+                        connectedApps = profileViewModel.connectedApps,
+                        onEditProfileClick = {
+                            navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
+                        },
+                        onOpenSettingsClick = openSettings
+                    )
+                }
+                composable<DailyMindRoute.EditProfile> {
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
+                    ProfileMessagesToasts(profileViewModel)
+                    if (prefs.isLoaded) {
+                        EditProfileScreen(
+                            preferences = prefs,
+                            isSaving = busy == BusyAction.SAVING,
+                            onSave = { name, role, photo, removePhoto ->
+                                profileViewModel.saveProfile(name, role, photo, removePhoto) {
+                                    navController.popBackStack()
+                                }
+                            }
+                        )
+                    }
+                }
+                composable<DailyMindRoute.Settings> {
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
+                    ProfileMessagesToasts(profileViewModel)
+                    SettingsScreen(
+                        preferences = prefs,
+                        isExporting = busy == BusyAction.EXPORTING,
+                        isDeleting = busy == BusyAction.DELETING,
+                        onThemeModeSelected = profileViewModel::setThemeMode,
+                        onWorkHoursChanged = profileViewModel::setWorkHours,
+                        onBriefingTimeChanged = profileViewModel::setBriefingTime,
+                        onNotificationsChanged = profileViewModel::updateNotifications,
+                        onAiPausedChanged = profileViewModel::setAiPaused,
+                        onExportData = profileViewModel::exportData,
+                        onDeleteAccount = profileViewModel::deleteAccount,
+                        onOpenDataAccess = {
+                            navController.navigate(DailyMindRoute.DataAccess) { launchSingleTop = true }
+                        },
+                        onOpenHelp = {
+                            navController.navigate(DailyMindRoute.Help) { launchSingleTop = true }
+                        },
+                        onSignOut = onSignOut,
+                        isDemoModeEnabled = workspaceUiState.isDemoModeEnabled,
                         onToggleDemoMode = workspaceViewModel::toggleDemoMode
                     )
                 }
-                composable<DailyMindRoute.Settings> {
-                    SettingsScreen(
-                        sessionPreferences = sessionPreferences,
-                        onThemeModeSelected = onThemeModeSelected,
-                        onRoleSelected = onRoleSelected,
-                        onDashboardSectionsChanged = onDashboardSectionsChanged,
-                        onPreferredCategoriesChanged = onPreferredCategoriesChanged,
-                        onNotificationPreferencesChanged = onNotificationPreferencesChanged,
-                        onDashboardConfigurationReset = onDashboardConfigurationReset,
-                        onSignOut = onSignOut
-                    )
-                }
+                composable<DailyMindRoute.DataAccess> { DataAccessScreen() }
+                composable<DailyMindRoute.Help> { HelpScreen() }
             }
         }
+    }
+}
+
+/** Shows the profile view model's one-off messages (export done, delete failed, ...) as toasts. */
+@Composable
+private fun ProfileMessagesToasts(viewModel: ProfileViewModel) {
+    val context = LocalContext.current
+    LaunchedEffect(viewModel) {
+        viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 }

@@ -1,0 +1,165 @@
+package com.dailymind.app.feature.profile
+
+import android.content.Context
+import android.net.Uri
+import android.util.Log
+import androidx.compose.ui.graphics.Color
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.dailymind.app.core.auth.GoogleSignInClient
+import com.dailymind.app.core.datastore.AppPreferencesRepository
+import com.dailymind.app.core.datastore.AppSessionPreferences
+import com.dailymind.app.core.datastore.AuthTokenStore
+import com.dailymind.app.core.network.DailyMindApiService
+import com.dailymind.app.core.network.UpdateProfileRequest
+import com.dailymind.app.core.profile.DataExporter
+import com.dailymind.app.core.profile.NotificationPreferences
+import com.dailymind.app.core.profile.ProfilePhotoStore
+import com.dailymind.app.data.repository.ProductivityRepository
+import com.dailymind.app.designsystem.theme.ThemeMode
+import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import retrofit2.HttpException
+import javax.inject.Inject
+
+/** Demo numbers for the "Your week" row until real stats are computed. */
+data class WeekStats(val tasksDone: Int, val commitmentsKept: Int, val commitmentsTotal: Int, val dayStreak: Int)
+
+enum class ConnectableApp(val displayName: String, val brandColor: Color) {
+    NOTION("Notion", Color(0xFF191919)),
+    GOOGLE_CALENDAR("Google Calendar", Color(0xFF4285F4)),
+    GMAIL("Gmail", Color(0xFFEA4335))
+}
+
+data class ConnectedAppState(val app: ConnectableApp, val isConnected: Boolean)
+
+enum class BusyAction { SAVING, EXPORTING, DELETING }
+
+@HiltViewModel
+class ProfileViewModel @Inject constructor(
+    @ApplicationContext private val appContext: Context,
+    private val preferencesRepository: AppPreferencesRepository,
+    private val apiService: DailyMindApiService,
+    private val authTokenStore: AuthTokenStore,
+    private val productivityRepository: ProductivityRepository,
+    private val photoStore: ProfilePhotoStore,
+    private val dataExporter: DataExporter
+) : ViewModel() {
+
+    val preferences: StateFlow<AppSessionPreferences> = preferencesRepository.preferencesFlow.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000),
+        initialValue = AppSessionPreferences(isLoaded = false)
+    )
+
+    val weekStats = WeekStats(tasksDone = 12, commitmentsKept = 8, commitmentsTotal = 9, dayStreak = 5)
+
+    // No integration has a real OAuth flow yet, so every app reports "not connected".
+    val connectedApps: List<ConnectedAppState> =
+        ConnectableApp.entries.map { ConnectedAppState(it, isConnected = false) }
+
+    private val _busy = MutableStateFlow<BusyAction?>(null)
+    val busy: StateFlow<BusyAction?> = _busy.asStateFlow()
+
+    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
+    val messages: SharedFlow<String> = _messages.asSharedFlow()
+
+    fun saveProfile(
+        fullName: String,
+        roleTag: String,
+        newPhoto: Uri?,
+        removePhoto: Boolean,
+        onSaved: () -> Unit
+    ) {
+        if (_busy.value != null) return
+        viewModelScope.launch {
+            _busy.value = BusyAction.SAVING
+            val current = preferencesRepository.preferencesFlow.first()
+            val photoPath = when {
+                newPhoto != null -> runCatching { photoStore.importPhoto(newPhoto) }
+                    .onFailure { Log.w(TAG, "Photo import failed", it) }
+                    .getOrElse {
+                        _messages.tryEmit("Couldn't use that photo")
+                        current.photoPath
+                    }
+                removePhoto -> "".also { photoStore.deleteAll() }
+                else -> current.photoPath
+            }
+            preferencesRepository.saveProfileBasics(fullName, photoPath)
+            if (roleTag != current.roleTag) preferencesRepository.setRole(roleTag)
+            _busy.value = null
+            onSaved()
+            // Best effort: the local copy is the source of truth for the app.
+            runCatching { apiService.updateProfile(UpdateProfileRequest(fullName = fullName.trim(), roleTag = roleTag)) }
+        }
+    }
+
+    fun setThemeMode(mode: ThemeMode) = launch { preferencesRepository.setThemeMode(mode) }
+
+    fun setWorkHours(startMinutes: Int, endMinutes: Int) =
+        launch { preferencesRepository.setWorkHours(startMinutes, endMinutes) }
+
+    fun setBriefingTime(minutes: Int) = launch { preferencesRepository.setBriefingTime(minutes) }
+
+    fun setAiPaused(paused: Boolean) = launch { preferencesRepository.setAiPaused(paused) }
+
+    fun updateNotifications(transform: (NotificationPreferences) -> NotificationPreferences) = launch {
+        val current = preferencesRepository.preferencesFlow.first().notificationPreferences
+        preferencesRepository.updateNotificationPreferences(transform(current))
+    }
+
+    fun exportData(target: Uri) {
+        if (_busy.value != null) return
+        viewModelScope.launch {
+            _busy.value = BusyAction.EXPORTING
+            runCatching { dataExporter.exportTo(target) }
+                .onSuccess { _messages.tryEmit("Data exported") }
+                .onFailure {
+                    Log.w(TAG, "Export failed", it)
+                    _messages.tryEmit("Export failed")
+                }
+            _busy.value = null
+        }
+    }
+
+    /** Deletes the account on the server, then wipes this device and returns to sign-in. */
+    fun deleteAccount() {
+        if (_busy.value != null) return
+        viewModelScope.launch {
+            _busy.value = BusyAction.DELETING
+            val result = runCatching { apiService.deleteAccount() }
+            val deleted = result.isSuccess ||
+                (result.exceptionOrNull() as? HttpException)?.code() == 404 // already gone
+            if (!deleted) {
+                Log.w(TAG, "Account deletion failed", result.exceptionOrNull())
+                _messages.tryEmit("Couldn't delete account. Check your connection.")
+                _busy.value = null
+                return@launch
+            }
+            GoogleSignInClient.clearCredentialState(appContext)
+            authTokenStore.clear()
+            productivityRepository.clearLocalUserData()
+            photoStore.deleteAll()
+            preferencesRepository.signOut()
+            // The app shell switches to the sign-in screen once isSignedIn turns false.
+        }
+    }
+
+    private fun launch(block: suspend () -> Unit) {
+        viewModelScope.launch { block() }
+    }
+
+    private companion object {
+        const val TAG = "DailyMindProfile"
+    }
+}

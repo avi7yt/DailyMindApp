@@ -28,6 +28,9 @@ const { mockPrisma } = vi.hoisted(() => ({
       findUnique: vi.fn(),
       create: vi.fn(),
     },
+    user: {
+      deleteMany: vi.fn(),
+    },
   },
 }));
 
@@ -127,5 +130,23 @@ describe('Core REST API Auth, Validation & User Isolation', () => {
 
     expect(res.status).toBe(404);
     expect(mockPrisma.reminder.create).not.toHaveBeenCalled();
+  });
+
+  it('DELETE /users/me deletes only the authenticated user', async () => {
+    mockPrisma.user.deleteMany.mockResolvedValue({ count: 1 });
+    const res = await request(app)
+      .delete('/api/v1/users/me')
+      .set('Authorization', `Bearer ${userAToken}`);
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({ deleted: true });
+    expect(mockPrisma.user.deleteMany).toHaveBeenCalledWith({
+      where: { id: '11111111-1111-4111-8111-111111111111' },
+    });
+  });
+
+  it('DELETE /users/me requires authentication', async () => {
+    const res = await request(app).delete('/api/v1/users/me');
+    expect(res.status).toBe(401);
+    expect(mockPrisma.user.deleteMany).not.toHaveBeenCalled();
   });
 });

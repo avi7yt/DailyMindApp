@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notification small icon: the launcher mark cropped to fill a 24dp status-bar glyph. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="52"
+    android:viewportHeight="52">
+    <group android:translateX="-29" android:translateY="-27">
+        <path
+            android:pathData="M54,33 A21,21 0 1,0 75,54"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M44.5,54.5 L51,61 L63.5,48"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+        <path
+            android:pathData="M70,29 Q71.2,36.8 79,38 Q71.2,39.2 70,47 Q68.8,39.2 61,38 Q68.8,36.8 70,29 Z"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

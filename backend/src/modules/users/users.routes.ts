@@ -103,3 +103,17 @@ usersRouter.patch(
     sendSuccess(res, updated);
   }
 );
+
+/**
+ * Permanently deletes the signed-in account. Every user-owned table cascades on the user row
+ * (profile, preferences, sessions, tasks, events, reminders, inbox, AI data); audit logs keep
+ * their rows with userId set to null.
+ */
+usersRouter.delete('/me', async (req, res) => {
+  const userId = req.auth!.userId;
+  const { count } = await prisma.user.deleteMany({ where: { id: userId } });
+  if (count === 0) {
+    throw Errors.notFound('User');
+  }
+  sendSuccess(res, { deleted: true });
+});

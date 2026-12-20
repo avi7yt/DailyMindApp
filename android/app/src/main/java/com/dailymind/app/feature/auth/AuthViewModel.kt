@@ -19,6 +19,7 @@ import com.dailymind.app.core.network.UpdateProfileRequest
 import com.dailymind.app.core.profile.DashboardSection
 import com.dailymind.app.core.profile.InformationCategory
 import com.dailymind.app.core.profile.NotificationPreferences
+import com.dailymind.app.core.profile.ProfilePhotoStore
 import com.dailymind.app.data.repository.ProductivityRepository
 import com.dailymind.app.designsystem.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -60,7 +61,8 @@ class AuthViewModel @Inject constructor(
     private val authTokenStore: AuthTokenStore,
     private val apiService: DailyMindApiService,
     private val productivityRepository: ProductivityRepository,
-    private val sessionManager: SessionManager
+    private val sessionManager: SessionManager,
+    private val profilePhotoStore: ProfilePhotoStore
 ) : ViewModel() {
 
     val sessionPreferences: StateFlow<AppSessionPreferences> =
@@ -361,6 +363,7 @@ class AuthViewModel @Inject constructor(
             GoogleSignInClient.clearCredentialState(appContext)
             authTokenStore.clear()
             productivityRepository.clearLocalUserData()
+            profilePhotoStore.deleteAll()
             preferencesRepository.signOut()
         }
     }

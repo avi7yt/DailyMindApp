@@ -248,3 +248,55 @@ data class DeleteResultDto(
     val id: String,
     val deleted: Boolean
 )
+
+// ---- Inbox / AI capture ----
+
+@Serializable
+data class CaptureRequest(
+    val text: String,
+    val sourceType: String = "PASTE",
+    val sourceLabel: String? = null,
+    val timezone: String? = null
+)
+
+@Serializable
+data class InboxStatusDto(val aiEnabled: Boolean = false)
+
+@Serializable
+data class InboxItemDto(
+    val id: String,
+    val sourceType: String = "PASTE",
+    val rawContent: String? = null,
+    val sourceLabel: String? = null,
+    val processingStatus: String = "PENDING",
+    val reviewStatus: String = "PENDING_REVIEW",
+    val errorMessage: String? = null,
+    val submittedAt: String,
+    val extractions: List<ExtractionDto> = emptyList()
+)
+
+@Serializable
+data class ExtractionDto(
+    val id: String,
+    val inboxItemId: String,
+    val kind: String,
+    val title: String,
+    val description: String? = null,
+    val suggestedDate: String? = null,
+    val suggestedEndDate: String? = null,
+    val isAllDay: Boolean = false,
+    val timezone: String = "Asia/Kolkata",
+    val priority: String = "MEDIUM",
+    val confidenceScore: Double = 1.0,
+    val isAmbiguous: Boolean = false,
+    val ambiguityReason: String? = null,
+    val hasConflict: Boolean = false,
+    val possibleDuplicateOfId: String? = null,
+    val reviewStatus: String = "PENDING_REVIEW"
+)
+
+@Serializable
+data class ReviewExtractionRequest(
+    val reviewStatus: String,
+    val approvedTargetId: String? = null
+)

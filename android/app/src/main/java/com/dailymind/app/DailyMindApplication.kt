@@ -21,6 +21,7 @@ class DailyMindApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         ReminderNotifications.createChannels(this)
+        com.dailymind.app.core.inbox.InboxNotifications.createChannel(this)
         reminderScheduler.start(appScope)
         SyncScheduler.schedulePeriodic(this)
     }

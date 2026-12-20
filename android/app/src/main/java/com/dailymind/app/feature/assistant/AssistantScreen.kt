@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material3.AssistChip
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,7 +37,6 @@ import com.dailymind.app.feature.workspace.WorkspaceUiState
 @Composable
 fun AssistantScreen(
     uiState: WorkspaceUiState,
-    onToggleDemoMode: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedPrompt by remember(uiState.role) { mutableStateOf<String?>(null) }
@@ -62,13 +60,6 @@ fun AssistantScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 DailyMindStatusChip(label = "Authorized context only")
-                if (uiState.isDebugBuild) {
-                    FilterChip(
-                        selected = uiState.isDemoModeEnabled,
-                        onClick = onToggleDemoMode,
-                        label = { Text(if (uiState.isDemoModeEnabled) "Demo on" else "Demo") }
-                    )
-                }
             }
 
             DailyMindSectionHeader(

@@ -21,6 +21,33 @@ interface DailyMindApiService {
     @POST("auth/logout")
     suspend fun logout(): ApiEnvelope<Map<String, Boolean>>
 
+    @GET("inbox/status")
+    suspend fun getInboxStatus(): ApiEnvelope<InboxStatusDto>
+
+    @GET("inbox")
+    suspend fun getInbox(): ApiEnvelope<List<InboxItemDto>>
+
+    /** Runs AI extraction on the server; can take a while. */
+    @LongRunning
+    @POST("inbox")
+    suspend fun captureToInbox(@Body request: CaptureRequest): ApiEnvelope<InboxItemDto>
+
+    @LongRunning
+    @POST("inbox/{id}/retry")
+    suspend fun retryInboxItem(@Path("id") id: String): ApiEnvelope<InboxItemDto>
+
+    @PATCH("inbox/extractions/{id}")
+    suspend fun reviewExtraction(
+        @Path("id") id: String,
+        @Body request: ReviewExtractionRequest
+    ): ApiEnvelope<ExtractionDto>
+
+    @DELETE("inbox/{id}")
+    suspend fun deleteInboxItem(@Path("id") id: String): ApiEnvelope<Map<String, Boolean>>
+
+    @DELETE("users/me")
+    suspend fun deleteAccount(): ApiEnvelope<Map<String, Boolean>>
+
     @PATCH("users/me")
     suspend fun updateProfile(@Body request: UpdateProfileRequest): ApiEnvelope<UserDto>
 
@@ -97,3 +124,8 @@ interface DailyMindApiService {
     @DELETE("reminders/{id}")
     suspend fun deleteReminder(@Path("id") id: String): ApiEnvelope<DeleteResultDto>
 }
+
+/** Marks a call that may take up to ~90 s (AI work); see the timeout interceptor in NetworkModule. */
+@Target(AnnotationTarget.FUNCTION)
+@Retention(AnnotationRetention.RUNTIME)
+annotation class LongRunning

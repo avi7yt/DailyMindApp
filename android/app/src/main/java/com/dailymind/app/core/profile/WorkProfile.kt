@@ -95,7 +95,8 @@ enum class SupportedIntegration(
 data class NotificationPreferences(
     val dailyBriefingEnabled: Boolean = true,
     val deadlineAlertsEnabled: Boolean = true,
-    val hideSensitiveLockScreen: Boolean = false
+    val hideSensitiveLockScreen: Boolean = false,
+    val newTasksFoundEnabled: Boolean = true
 )
 
 /**

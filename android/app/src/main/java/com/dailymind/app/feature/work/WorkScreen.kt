@@ -97,7 +97,6 @@ fun WorkScreen(
     onFilterSelected: (TaskFilterOption) -> Unit,
     onSortSelected: (TaskSortOption) -> Unit,
     onSyncClick: () -> Unit,
-    onToggleDemoMode: () -> Unit,
     onCreateTask: (String, String?, TaskPriorityEntity, TaskStatusEntity, Long?, String?, String, List<String>, List<NewReminderDraft>) -> Unit,
     onUpdateTask: (String, String, String?, TaskPriorityEntity, TaskStatusEntity, Long?, String?, String) -> Unit,
     onToggleTaskCompleted: (TaskEntity) -> Unit,
@@ -146,13 +145,6 @@ fun WorkScreen(
                 ) {
                     DailyMindStatusChip(label = uiState.role.focusLabel)
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (uiState.isDebugBuild) {
-                            FilterChip(
-                                selected = uiState.isDemoModeEnabled,
-                                onClick = onToggleDemoMode,
-                                label = { Text(if (uiState.isDemoModeEnabled) "Demo on" else "Demo") }
-                            )
-                        }
                         IconButton(onClick = onSyncClick) {
                             Icon(Icons.Outlined.Sync, contentDescription = "Sync tasks")
                         }

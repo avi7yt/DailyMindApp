@@ -82,6 +82,61 @@ export const openApiSpec = {
         summary: 'Update authenticated profile and preferences',
         responses: { '200': { description: 'Updated user profile & preferences' } },
       },
+      delete: {
+        tags: ['Users'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Permanently delete the authenticated account and all its data',
+        responses: { '200': { description: 'Account deleted' }, '404': { description: 'User not found' } },
+      },
+    },
+    '/inbox': {
+      get: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'List recent inbox captures with their AI suggestions',
+        responses: { '200': { description: 'Inbox items' } },
+      },
+      post: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Capture pasted/shared text and extract suggested tasks and events with AI',
+        responses: {
+          '201': { description: 'Inbox item with suggestions (processingStatus FAILED carries errorMessage)' },
+          '503': { description: 'AI capture not configured' },
+        },
+      },
+    },
+    '/inbox/status': {
+      get: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Whether AI capture is available',
+        responses: { '200': { description: '{ aiEnabled }' } },
+      },
+    },
+    '/inbox/{id}/retry': {
+      post: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Re-run extraction for a capture',
+        responses: { '200': { description: 'Inbox item with suggestions' } },
+      },
+    },
+    '/inbox/{id}': {
+      delete: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Delete a capture and its suggestions',
+        responses: { '200': { description: 'Deleted' } },
+      },
+    },
+    '/inbox/extractions/{id}': {
+      patch: {
+        tags: ['Inbox'],
+        security: [{ bearerAuth: [] }],
+        summary: 'Approve, dismiss or save a suggestion for later',
+        responses: { '200': { description: 'Updated suggestion' } },
+      },
     },
     '/tasks': {
       get: {

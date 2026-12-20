@@ -137,6 +137,13 @@ object NetworkModule {
             .connectTimeout(10, TimeUnit.SECONDS)
             .readTimeout(20, TimeUnit.SECONDS)
             .writeTimeout(20, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                // AI endpoints run a model call server-side; give them a longer read timeout.
+                val longRunning = chain.request().tag(retrofit2.Invocation::class.java)
+                    ?.method()?.isAnnotationPresent(LongRunning::class.java) == true
+                if (longRunning) chain.withReadTimeout(90, TimeUnit.SECONDS).proceed(chain.request())
+                else chain.proceed(chain.request())
+            }
             .addInterceptor(authHeaderInterceptor)
             .addInterceptor(logging)
             .authenticator(tokenRefreshAuthenticator)

@@ -19,18 +19,24 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AddTask
 import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Science
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import com.dailymind.app.designsystem.component.ProfileAvatar
+import androidx.compose.material.icons.outlined.WbSunny
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.dailymind.app.core.model.IntegrationConnectionState
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.foundation.layout.PaddingValues
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
@@ -59,7 +65,6 @@ import com.dailymind.app.core.model.WorkItem
 import com.dailymind.app.core.model.WorkUrgency
 import com.dailymind.app.core.profile.DashboardSection
 import com.dailymind.app.designsystem.component.DailyMindCard
-import com.dailymind.app.designsystem.component.DailyMindEmptyState
 import com.dailymind.app.designsystem.component.DailyMindSkeletonCard
 import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
@@ -67,6 +72,7 @@ import com.dailymind.app.designsystem.component.SourceDetailDialog
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.SemanticWarning
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
     uiState: DashboardUiState,
@@ -78,12 +84,17 @@ fun DashboardScreen(
     onAskAiClick: () -> Unit,
     onOpenWorkClick: () -> Unit,
     onOpenInboxClick: () -> Unit,
-    onOpenSettingsClick: () -> Unit,
+    onOpenProfileClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedSourceItem by remember { mutableStateOf<SelectedSourcePayload?>(null) }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(
+        isRefreshing = uiState.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isWideScreen = maxWidth >= 720.dp
 
         Column(
@@ -101,9 +112,7 @@ fun DashboardScreen(
             ) {
                 DashboardHeader(
                     uiState = uiState,
-                    onRefresh = onRefresh,
-                    onToggleDemoMode = onToggleDemoMode,
-                    onOpenSettingsClick = onOpenSettingsClick
+                    onProfileClick = onOpenProfileClick
                 )
 
                 if (uiState.isShowingDemoData) {
@@ -132,12 +141,13 @@ fun DashboardScreen(
                         onOpenWorkClick = onOpenWorkClick,
                         onOpenInboxClick = onOpenInboxClick,
                         onAskAiClick = onAskAiClick,
-                        onOpenSettingsClick = onOpenSettingsClick
+                        onOpenProfileClick = onOpenProfileClick
                     )
                 }
                 Spacer(modifier = Modifier.height(DailyMindSpacing.sm))
             }
         }
+    }
     }
 
     selectedSourceItem?.let { payload ->
@@ -153,49 +163,44 @@ fun DashboardScreen(
 @Composable
 private fun DashboardHeader(
     uiState: DashboardUiState,
-    onRefresh: () -> Unit,
-    onToggleDemoMode: () -> Unit,
-    onOpenSettingsClick: () -> Unit
+    onProfileClick: () -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = DailyMindSpacing.xs),
+        verticalAlignment = Alignment.Top
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
         ) {
             Text(
                 text = uiState.formattedDate,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (uiState.isDebugBuild) {
-                    FilterChip(
-                        selected = uiState.isDemoModeEnabled,
-                        onClick = onToggleDemoMode,
-                        label = { Text(if (uiState.isDemoModeEnabled) "Demo on" else "Demo") }
-                    )
-                }
-                IconButton(onClick = onRefresh) {
-                    Icon(Icons.Outlined.Refresh, contentDescription = "Refresh Today")
-                }
-                IconButton(onClick = onOpenSettingsClick) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Open settings")
-                }
+            Text(
+                text = "${uiState.greeting}, ${uiState.userName}",
+                style = MaterialTheme.typography.headlineLarge,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            if (!uiState.isLoading) {
+                Text(
+                    text = uiState.daySummary,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
-        Text(
-            text = "${uiState.greeting}, ${uiState.userName}",
-            style = MaterialTheme.typography.headlineLarge,
-            color = MaterialTheme.colorScheme.onBackground
+        Spacer(Modifier.width(DailyMindSpacing.sm))
+        ProfileAvatar(
+            initials = uiState.userInitials,
+            photoPath = uiState.userPhotoPath,
+            size = 44.dp,
+            contentDescription = "Profile",
+            onClick = onProfileClick
         )
-        if (!uiState.isLoading) {
-            Text(
-                text = uiState.daySummary,
-                style = MaterialTheme.typography.bodyLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
     }
 }
 
@@ -276,19 +281,15 @@ private fun DashboardContent(
     onOpenWorkClick: () -> Unit,
     onOpenInboxClick: () -> Unit,
     onAskAiClick: () -> Unit,
-    onOpenSettingsClick: () -> Unit
+    onOpenProfileClick: () -> Unit
 ) {
+    // Only show the apps card once something is actually connected; the full list lives in Settings.
+    val hasConnectedApps = uiState.integrations.any { it.state != IntegrationConnectionState.NOT_CONNECTED }
+
     if (!uiState.hasWorkContent) {
-        if (DashboardSection.BRIEFING in uiState.configuration.visibleSections) {
-            uiState.briefing?.let { BriefingCard(it, onAskAiClick) }
-        }
-        DailyMindEmptyState(
-            icon = Icons.Outlined.CalendarMonth,
-            title = "Your day is clear",
-            description = "Capture information, add work, or connect an approved application when integration setup becomes available."
-        )
-        if (DashboardSection.INTEGRATIONS in uiState.configuration.visibleSections) {
-            IntegrationsSection(uiState.integrations, onOpenSettingsClick)
+        TodayEmptyState()
+        if (hasConnectedApps && DashboardSection.INTEGRATIONS in uiState.configuration.visibleSections) {
+            IntegrationsSection(uiState.integrations, onOpenProfileClick)
         }
         return
     }
@@ -307,7 +308,8 @@ private fun DashboardContent(
                 onItemClick = onItemClick,
                 onOpenInboxClick = onOpenInboxClick
             )
-            DashboardSection.INTEGRATIONS -> IntegrationsSection(uiState.integrations, onOpenSettingsClick)
+            DashboardSection.INTEGRATIONS ->
+                if (hasConnectedApps) IntegrationsSection(uiState.integrations, onOpenProfileClick)
         }
     }
 
@@ -343,6 +345,45 @@ private fun DashboardContent(
                 secondaryColumnSections.forEach { renderSection(it) }
             }
         }
+    }
+}
+
+/** Quiet, card-less empty state for a day with nothing scheduled. */
+@Composable
+private fun TodayEmptyState() {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = DailyMindSpacing.xxl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier.size(56.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    Icons.Outlined.WbSunny,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp)
+                )
+            }
+        }
+        Spacer(Modifier.height(DailyMindSpacing.xxs))
+        Text(
+            "Your day is clear",
+            style = MaterialTheme.typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Text(
+            "Add a task or event and it will show up here.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
     }
 }
 
@@ -665,7 +706,7 @@ private fun RecentInformationSection(
 @Composable
 private fun IntegrationsSection(
     integrations: List<IntegrationItem>,
-    onOpenSettingsClick: () -> Unit
+    onOpenProfileClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val visible = if (expanded) integrations else integrations.take(3)
@@ -683,7 +724,7 @@ private fun IntegrationsSection(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            TextButton(onClick = onOpenSettingsClick) { Text("Manage") }
+            TextButton(onClick = onOpenProfileClick) { Text("Manage") }
         }
         Spacer(Modifier.height(DailyMindSpacing.xs))
         visible.forEach { integration ->

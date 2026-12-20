@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.designsystem.component.initialsFor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailymind.app.BuildConfig
@@ -52,9 +53,15 @@ data class DashboardBriefing(
 )
 
 data class DashboardUiState(
+    /** First load only (shows skeletons). */
     val isLoading: Boolean = false,
+    /** Pull-to-refresh sync in progress (content stays visible). */
+    val isRefreshing: Boolean = false,
     val greeting: String = "Good morning",
     val userName: String = "",
+    /** Up to two initials for the profile avatar, e.g. "RK". */
+    val userInitials: String = "",
+    val userPhotoPath: String = "",
     val formattedDate: String = "",
     val timezone: String = "Asia/Kolkata",
     val institution: String = "",
@@ -150,9 +157,11 @@ class DashboardViewModel @Inject constructor(
         val configuration = preferences.dashboardConfiguration
 
         val base = DashboardUiState(
-            isLoading = refreshing,
+            isRefreshing = refreshing,
             greeting = greetingForHour(now.hour),
             userName = preferences.fullName.trim().substringBefore(" ").ifBlank { "there" },
+            userInitials = initialsFor(preferences.fullName, preferences.email),
+            userPhotoPath = preferences.photoPath,
             formattedDate = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
             timezone = zone.id,
             institution = preferences.institution,

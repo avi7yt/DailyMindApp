@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.dailymind.app.MainActivity
+import com.dailymind.app.R
 import com.dailymind.app.core.database.ReminderEntity
 import com.dailymind.app.core.database.ReminderTargetTypeEntity
 
@@ -79,13 +80,13 @@ object ReminderNotifications {
         )
 
         val publicVersion = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_dailymind)
             .setContentTitle("DailyMind reminder")
             .setContentText(if (isTask) "You have a task reminder" else "You have an event reminder")
             .build()
 
         val notification = NotificationCompat.Builder(context, CHANNEL_REMINDERS)
-            .setSmallIcon(android.R.drawable.ic_popup_reminder)
+            .setSmallIcon(R.drawable.ic_stat_dailymind)
             .setContentTitle(reminder.title)
             .setContentText(detail)
             .setCategory(if (isTask) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_EVENT)

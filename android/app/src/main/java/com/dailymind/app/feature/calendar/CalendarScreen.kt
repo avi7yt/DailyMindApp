@@ -113,7 +113,6 @@ fun CalendarScreen(
     onCategoryFilterChanged: (String?) -> Unit,
     onCreateCategory: (String) -> Unit,
     onSyncClick: () -> Unit,
-    onToggleDemoMode: () -> Unit,
     onCreateEvent: (String, String?, String?, Long, Long, Boolean, String, EventCategoryEntity?, String?, List<NewReminderDraft>) -> Unit,
     onUpdateEvent: (String, String, String?, String?, Long, Long, Boolean, String, EventCategoryEntity?, String?) -> Unit,
     onDeleteEvent: (String) -> Unit,
@@ -160,13 +159,6 @@ fun CalendarScreen(
                 ) {
                     DailyMindStatusChip(label = "Unified timeline · ${uiState.timezone}")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (uiState.isDebugBuild) {
-                            FilterChip(
-                                selected = uiState.isDemoModeEnabled,
-                                onClick = onToggleDemoMode,
-                                label = { Text(if (uiState.isDemoModeEnabled) "Demo on" else "Demo") }
-                            )
-                        }
                         IconButton(onClick = onSyncClick) {
                             Icon(Icons.Outlined.Sync, contentDescription = "Sync calendar")
                         }

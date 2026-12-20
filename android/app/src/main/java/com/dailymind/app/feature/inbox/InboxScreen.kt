@@ -1,212 +1,477 @@
 package com.dailymind.app.feature.inbox
 
-import androidx.compose.foundation.horizontalScroll
+import android.content.ClipboardManager
+import android.content.Context
+import android.text.format.DateFormat
+import android.text.format.DateUtils
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.dailymind.app.core.model.CapturedInboxItem
-import com.dailymind.app.core.model.InboxReviewState
-import com.dailymind.app.designsystem.component.DailyMindCard
-import com.dailymind.app.designsystem.component.DailyMindEmptyState
-import com.dailymind.app.designsystem.component.DailyMindSectionHeader
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
-import com.dailymind.app.designsystem.component.SelectedSourcePayload
-import com.dailymind.app.designsystem.component.SourceDetailDialog
-import com.dailymind.app.designsystem.component.SourceMetadataLine
+import com.composables.icons.lucide.AlarmClock
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.CircleCheck
+import com.composables.icons.lucide.ClipboardPaste
+import com.composables.icons.lucide.Flag
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.Share2
+import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.TriangleAlert
+import com.composables.icons.lucide.WifiOff
+import com.dailymind.app.core.inbox.SuggestionKind
+import com.dailymind.app.core.inbox.endMs
+import com.dailymind.app.core.inbox.kindEnum
+import com.dailymind.app.core.inbox.startMs
+import com.dailymind.app.core.inbox.submittedAtMs
+import com.dailymind.app.core.network.ExtractionDto
+import com.dailymind.app.core.network.InboxItemDto
+import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
+import com.dailymind.app.designsystem.component.LineIconSize
+import com.dailymind.app.designsystem.component.SettingsSectionTitle
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
-import com.dailymind.app.designsystem.theme.SemanticSuccess
-import com.dailymind.app.designsystem.theme.SemanticWarning
-import com.dailymind.app.feature.workspace.WorkspaceUiState
-
-private enum class InboxFilter(val label: String) {
-    ALL("All"),
-    PENDING("Needs review"),
-    APPROVED("Approved"),
-    SAVED("Saved")
-}
+import com.dailymind.app.designsystem.theme.DailyMindTheme
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 @Composable
 fun InboxScreen(
-    uiState: WorkspaceUiState,
-    onToggleDemoMode: () -> Unit,
+    state: InboxUiState,
+    onDraftChanged: (String) -> Unit,
+    onCapture: () -> Unit,
+    onApprove: (ExtractionDto) -> Unit,
+    onDismiss: (ExtractionDto) -> Unit,
+    onRetry: (InboxItemDto) -> Unit,
+    onDelete: (InboxItemDto) -> Unit,
+    onResumeAi: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedFilter by remember { mutableStateOf(InboxFilter.ALL) }
-    var selectedItem by remember { mutableStateOf<SelectedSourcePayload?>(null) }
+    val toReview = state.toReview
+    val earlier = state.earlier
 
-    val filtered = remember(uiState.inboxItems, selectedFilter) {
-        when (selectedFilter) {
-            InboxFilter.ALL -> uiState.inboxItems
-            InboxFilter.PENDING -> uiState.inboxItems.filter { it.reviewState == InboxReviewState.PENDING_REVIEW }
-            InboxFilter.APPROVED -> uiState.inboxItems.filter { it.reviewState == InboxReviewState.APPROVED }
-            InboxFilter.SAVED -> uiState.inboxItems.filter { it.reviewState == InboxReviewState.SAVED_FOR_LATER }
-        }
-    }
-
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 840.dp),
-            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DailyMindStatusChip(label = "Captured & reviewed")
-                if (uiState.isDebugBuild) {
-                    FilterChip(
-                        selected = uiState.isDemoModeEnabled,
-                        onClick = onToggleDemoMode,
-                        label = { Text(if (uiState.isDemoModeEnabled) "Demo on" else "Demo") }
-                    )
-                }
+        item(key = "capture") {
+            CaptureCard(state, onDraftChanged, onCapture, onResumeAi, Modifier.widthIn(max = 640.dp))
+        }
+
+        if (state.isOffline) {
+            item(key = "offline") {
+                NoticeRow(Lucide.WifiOff, "Offline. Captures need a connection.", Modifier.widthIn(max = 640.dp))
             }
+        }
 
-            DailyMindSectionHeader(
-                title = "Inbox",
-                subtitle = "Information you explicitly paste, share, upload, or sync from authorized apps appears here for review before changing your schedule."
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
-            ) {
-                InboxFilter.entries.forEach { filter ->
-                    FilterChip(
-                        selected = selectedFilter == filter,
-                        onClick = { selectedFilter = filter },
-                        label = { Text(filter.label) }
-                    )
-                }
-            }
-
-            if (filtered.isEmpty()) {
-                DailyMindEmptyState(
-                    icon = Icons.Outlined.Inbox,
-                    title = "Your Inbox is empty",
-                    description = "DailyMind never monitors private messages automatically. Text, share intents, PDFs, and authorized source updates will appear here in Phase 5."
+        if (toReview.isNotEmpty()) {
+            item(key = "review-title") { SectionTitle("To review") }
+            items(toReview, key = { it.id }) { item ->
+                ReviewGroup(
+                    item = item,
+                    busyIds = state.busyIds,
+                    onApprove = onApprove,
+                    onDismiss = onDismiss,
+                    onRetry = onRetry,
+                    onDelete = onDelete,
+                    modifier = Modifier.widthIn(max = 640.dp)
                 )
-            } else {
-                DailyMindCard {
-                    filtered.forEachIndexed { index, item ->
-                        InboxRow(
-                            item = item,
-                            onClick = {
-                                selectedItem = SelectedSourcePayload(
-                                    title = item.title,
-                                    detail = "${item.summary}\n\nSuggested action (${item.confidencePercent}% confidence): ${item.extractedAction}",
-                                    source = item.source
-                                )
-                            }
-                        )
-                        if (index < filtered.lastIndex) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        }
+            }
+        } else if (!state.isLoading && !state.isCapturing && state.items.isEmpty()) {
+            item(key = "hint") { EmptyHint(Modifier.widthIn(max = 640.dp)) }
+        }
+
+        if (earlier.isNotEmpty()) {
+            item(key = "earlier-title") { SectionTitle("Earlier") }
+            items(earlier.take(20), key = { "e-" + it.id }) { item ->
+                EarlierRow(item, isBusy = item.id in state.busyIds, onDelete = { onDelete(item) }, Modifier.widthIn(max = 640.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Box(Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
+        SettingsSectionTitle(text, Modifier.padding(top = DailyMindSpacing.xs))
+    }
+}
+
+@Composable
+private fun CaptureCard(
+    state: InboxUiState,
+    onDraftChanged: (String) -> Unit,
+    onCapture: () -> Unit,
+    onResumeAi: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    InboxCard(modifier) {
+        Column(Modifier.padding(DailyMindSpacing.md), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)) {
+            OutlinedTextField(
+                value = state.draft,
+                onValueChange = onDraftChanged,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
+                placeholder = { Text("Paste a message, email or notice") },
+                enabled = !state.isCapturing,
+                minLines = 3,
+                maxLines = 8,
+                shape = MaterialTheme.shapes.medium,
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant
+                )
+            )
+            when {
+                state.aiPaused -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Lucide.Pause, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Spacer(Modifier.size(DailyMindSpacing.xs))
+                    Text(
+                        "AI is paused",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = onResumeAi) { Text("Turn on") }
+                }
+                state.aiAvailable == false -> Text(
+                    "AI capture isn't set up on the server yet.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { clipboardText(context)?.let { onDraftChanged(it) } },
+                        enabled = !state.isCapturing
+                    ) {
+                        Icon(Lucide.ClipboardPaste, null, Modifier.size(18.dp))
+                        Spacer(Modifier.size(DailyMindSpacing.xs))
+                        Text("Paste")
+                    }
+                    Spacer(Modifier.weight(1f))
+                    DailyMindPrimaryButton(
+                        text = if (state.isCapturing) "Reading…" else "Find tasks",
+                        icon = Lucide.Sparkles,
+                        onClick = onCapture,
+                        enabled = state.draft.isNotBlank() && !state.isCapturing,
+                        isLoading = state.isCapturing
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReviewGroup(
+    item: InboxItemDto,
+    busyIds: Set<String>,
+    onApprove: (ExtractionDto) -> Unit,
+    onDismiss: (ExtractionDto) -> Unit,
+    onRetry: (InboxItemDto) -> Unit,
+    onDelete: (InboxItemDto) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    InboxCard(modifier) {
+        Column {
+            SourceHeader(item, isBusy = item.id in busyIds, onDelete = { onDelete(item) })
+            if (item.processingStatus == "FAILED") {
+                Row(
+                    Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xs, bottom = DailyMindSpacing.sm),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Lucide.TriangleAlert, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.size(DailyMindSpacing.xs))
+                    Text(
+                        item.errorMessage ?: "Couldn't read that.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TextButton(onClick = { onRetry(item) }, enabled = item.id !in busyIds) {
+                        Icon(Lucide.RefreshCw, null, Modifier.size(16.dp))
+                        Spacer(Modifier.size(DailyMindSpacing.xxs))
+                        Text("Retry")
                     }
                 }
             }
-            Spacer(Modifier.height(DailyMindSpacing.sm))
+            item.extractions.filter { it.reviewStatus == "PENDING_REVIEW" }.forEach { extraction ->
+                SuggestionRow(
+                    extraction = extraction,
+                    isBusy = extraction.id in busyIds,
+                    onApprove = { onApprove(extraction) },
+                    onDismiss = { onDismiss(extraction) }
+                )
+            }
         }
     }
+}
 
-    selectedItem?.let { payload ->
-        SourceDetailDialog(
-            payload = payload,
-            onDismiss = { selectedItem = null }
+@Composable
+private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Unit) {
+    Row(
+        Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs, top = DailyMindSpacing.xxs),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            if (item.sourceType == "SHARE_INTENT") Lucide.Share2 else Lucide.ClipboardPaste,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Spacer(Modifier.size(DailyMindSpacing.xs))
+        Text(
+            "“${item.rawContent.orEmpty().replace('\n', ' ').trim()}”",
+            style = MaterialTheme.typography.bodySmall,
+            fontStyle = FontStyle.Italic,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            relativeTime(item.submittedAtMs),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(horizontal = DailyMindSpacing.xs)
+        )
+        IconButton(onClick = onDelete, enabled = !isBusy) {
+            Icon(Lucide.Trash2, "Delete capture", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SuggestionRow(extraction: ExtractionDto, isBusy: Boolean, onApprove: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    Column(Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.md, bottom = DailyMindSpacing.md)) {
+        Row(verticalAlignment = Alignment.Top) {
+            KindTile(extraction.kindEnum)
+            Spacer(Modifier.size(DailyMindSpacing.sm))
+            Column(Modifier.weight(1f)) {
+                Text(extraction.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    whenText(context, extraction),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                extraction.description?.let {
+                    Text(
+                        it,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                val flags = flagsFor(extraction)
+                if (flags.isNotEmpty()) {
+                    FlowRow(
+                        modifier = Modifier.padding(top = DailyMindSpacing.xs),
+                        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
+                        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
+                    ) { flags.forEach { FlagChip(it) } }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = DailyMindSpacing.xs), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = onDismiss, enabled = !isBusy) { Text("Dismiss") }
+            Spacer(Modifier.size(DailyMindSpacing.xs))
+            FilledTonalButton(onClick = onApprove, enabled = !isBusy) {
+                if (isBusy) {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                } else {
+                    Text("Add")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KindTile(kind: SuggestionKind) {
+    val icon: ImageVector = when (kind) {
+        SuggestionKind.EVENT -> Lucide.CalendarDays
+        SuggestionKind.DEADLINE -> Lucide.Flag
+        SuggestionKind.REMINDER -> Lucide.AlarmClock
+        SuggestionKind.TASK -> Lucide.CircleCheck
+    }
+    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(36.dp)) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = kind.label, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(LineIconSize))
+        }
+    }
+}
+
+private val SuggestionKind.label: String
+    get() = when (this) {
+        SuggestionKind.TASK -> "Task"
+        SuggestionKind.EVENT -> "Event"
+        SuggestionKind.DEADLINE -> "Deadline"
+        SuggestionKind.REMINDER -> "Reminder"
+    }
+
+private data class SuggestionFlag(val text: String, val warning: Boolean)
+
+private fun flagsFor(e: ExtractionDto): List<SuggestionFlag> = buildList {
+    if (e.isAmbiguous) add(SuggestionFlag(e.ambiguityReason?.let { "Check: $it" } ?: "Check the details", warning = true))
+    if (e.hasConflict) add(SuggestionFlag("Overlaps an event", warning = true))
+    if (e.possibleDuplicateOfId != null) add(SuggestionFlag("Already in your tasks", warning = false))
+    if (e.confidenceScore < 0.6 && !e.isAmbiguous) add(SuggestionFlag("Not sure", warning = false))
+}
+
+@Composable
+private fun FlagChip(flag: SuggestionFlag) {
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = if (flag.warning) DailyMindTheme.colors.warningContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+    ) {
+        Text(
+            flag.text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (flag.warning) DailyMindTheme.colors.warning else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).widthIn(max = 240.dp)
         )
     }
 }
 
 @Composable
-private fun InboxRow(
-    item: CapturedInboxItem,
-    onClick: () -> Unit
-) {
-    val stateColor = when (item.reviewState) {
-        InboxReviewState.PENDING_REVIEW -> SemanticWarning
-        InboxReviewState.APPROVED -> SemanticSuccess
-        InboxReviewState.SAVED_FOR_LATER -> MaterialTheme.colorScheme.primary
+private fun EarlierRow(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    val added = item.extractions.count { it.reviewStatus == "APPROVED" }
+    val status = when {
+        item.extractions.isEmpty() -> "Nothing found"
+        added == 0 -> "Dismissed"
+        added == 1 -> "1 added"
+        else -> "$added added"
     }
-
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.small, color = Color.Transparent) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = DailyMindSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+    InboxCard(modifier) {
+        Row(Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(vertical = DailyMindSpacing.sm)) {
                 Text(
-                    text = item.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f)
+                    item.rawContent.orEmpty().replace('\n', ' ').trim(),
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                DailyMindStatusChip(
-                    label = item.reviewState.label,
-                    containerColor = stateColor.copy(alpha = 0.14f),
-                    contentColor = stateColor
-                )
-            }
-            Text(
-                text = item.summary,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Text(
-                text = "Suggested: ${item.extractedAction}",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                SourceMetadataLine(item.source, modifier = Modifier.weight(1f))
                 Text(
-                    text = item.timeLabel,
-                    style = MaterialTheme.typography.labelMedium,
+                    "$status · ${relativeTime(item.submittedAtMs)}",
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+            IconButton(onClick = onDelete, enabled = !isBusy) {
+                Icon(Lucide.Trash2, "Delete capture", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
+    }
+}
+
+@Composable
+private fun EmptyHint(modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = DailyMindSpacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+    ) {
+        Icon(Lucide.Share2, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("Share to DailyMind from any app", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Or paste text above. You review every suggestion.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+@Composable
+private fun NoticeRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.size(DailyMindSpacing.xs))
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun InboxCard(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = DailyMindTheme.colors.cardSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        content = content
+    )
+}
+
+private fun clipboardText(context: Context): String? {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
+    val clip = clipboard.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
+}
+
+private fun relativeTime(epochMs: Long): String =
+    DateUtils.getRelativeTimeSpanString(epochMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+
+/** "Tue 22 Dec · 10:00 – 11:00", "Due Thu 24 Dec", "Task · No date". Shown in the device's timezone. */
+private fun whenText(context: Context, e: ExtractionDto): String {
+    val start = e.startMs ?: return "${e.kindEnum.label} · No date"
+    val zone = ZoneId.systemDefault()
+    val day = DateTimeFormatter.ofPattern("EEE d MMM", Locale.getDefault())
+    val time = DateTimeFormatter.ofPattern(if (DateFormat.is24HourFormat(context)) "H:mm" else "h:mm a", Locale.getDefault())
+    val startAt = Instant.ofEpochMilli(start).atZone(zone)
+    return when (e.kindEnum) {
+        SuggestionKind.EVENT -> {
+            if (e.isAllDay) {
+                "${day.format(startAt)} · All day"
+            } else {
+                val end = e.endMs?.let { Instant.ofEpochMilli(it).atZone(zone) }
+                val range = if (end != null) "${time.format(startAt)} – ${time.format(end)}" else time.format(startAt)
+                "${day.format(startAt)} · $range"
+            }
+        }
+        SuggestionKind.REMINDER -> "Remind ${day.format(startAt)}, ${time.format(startAt)}"
+        else -> if (e.isAllDay) "Due ${day.format(startAt)}" else "Due ${day.format(startAt)}, ${time.format(startAt)}"
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dailymind.app.core.profile.DashboardConfiguration
@@ -41,8 +42,21 @@ data class AppSessionPreferences(
     val timezone: String = "Asia/Kolkata",
     val dashboardSectionOrder: String = "",
     val preferredCategoriesRaw: String = "",
-    val notificationPreferences: NotificationPreferences = NotificationPreferences()
+    val notificationPreferences: NotificationPreferences = NotificationPreferences(),
+    /** Absolute path of the locally stored profile photo, or blank for initials. */
+    val photoPath: String = "",
+    /** Minutes after midnight. */
+    val workStartMinutes: Int = DEFAULT_WORK_START,
+    val workEndMinutes: Int = DEFAULT_WORK_END,
+    val briefingMinutes: Int = DEFAULT_BRIEFING,
+    val aiPaused: Boolean = false
 ) {
+    companion object {
+        const val DEFAULT_WORK_START = 9 * 60
+        const val DEFAULT_WORK_END = 18 * 60
+        const val DEFAULT_BRIEFING = 8 * 60
+    }
+
     val role: UserRole
         get() = UserRole.fromTag(roleTag)
 
@@ -83,6 +97,12 @@ class AppPreferencesRepository @Inject constructor(
         val NOTIF_DAILY_BRIEFING = booleanPreferencesKey("notif_daily_briefing")
         val NOTIF_DEADLINE_ALERTS = booleanPreferencesKey("notif_deadline_alerts")
         val NOTIF_HIDE_LOCK_SCREEN = booleanPreferencesKey("notif_hide_lock_screen")
+        val NOTIF_NEW_TASKS = booleanPreferencesKey("notif_new_tasks")
+        val PHOTO_PATH = stringPreferencesKey("photo_path")
+        val WORK_START = intPreferencesKey("work_start_minutes")
+        val WORK_END = intPreferencesKey("work_end_minutes")
+        val BRIEFING_TIME = intPreferencesKey("briefing_minutes")
+        val AI_PAUSED = booleanPreferencesKey("ai_paused")
     }
 
     val preferencesFlow: Flow<AppSessionPreferences> = dataStore.data.map { prefs ->
@@ -106,8 +126,14 @@ class AppPreferencesRepository @Inject constructor(
             notificationPreferences = NotificationPreferences(
                 dailyBriefingEnabled = prefs[Keys.NOTIF_DAILY_BRIEFING] ?: true,
                 deadlineAlertsEnabled = prefs[Keys.NOTIF_DEADLINE_ALERTS] ?: true,
-                hideSensitiveLockScreen = prefs[Keys.NOTIF_HIDE_LOCK_SCREEN] ?: false
-            )
+                hideSensitiveLockScreen = prefs[Keys.NOTIF_HIDE_LOCK_SCREEN] ?: false,
+                newTasksFoundEnabled = prefs[Keys.NOTIF_NEW_TASKS] ?: true
+            ),
+            photoPath = prefs[Keys.PHOTO_PATH] ?: "",
+            workStartMinutes = prefs[Keys.WORK_START] ?: AppSessionPreferences.DEFAULT_WORK_START,
+            workEndMinutes = prefs[Keys.WORK_END] ?: AppSessionPreferences.DEFAULT_WORK_END,
+            briefingMinutes = prefs[Keys.BRIEFING_TIME] ?: AppSessionPreferences.DEFAULT_BRIEFING,
+            aiPaused = prefs[Keys.AI_PAUSED] ?: false
         )
     }
 
@@ -175,7 +201,31 @@ class AppPreferencesRepository @Inject constructor(
             prefs[Keys.NOTIF_DAILY_BRIEFING] = updated.dailyBriefingEnabled
             prefs[Keys.NOTIF_DEADLINE_ALERTS] = updated.deadlineAlertsEnabled
             prefs[Keys.NOTIF_HIDE_LOCK_SCREEN] = updated.hideSensitiveLockScreen
+            prefs[Keys.NOTIF_NEW_TASKS] = updated.newTasksFoundEnabled
         }
+    }
+
+    /** Name and photo only; role changes go through [setRole] so dashboard defaults refresh. */
+    suspend fun saveProfileBasics(fullName: String, photoPath: String) {
+        dataStore.edit { prefs ->
+            prefs[Keys.FULL_NAME] = fullName.trim()
+            if (photoPath.isBlank()) prefs.remove(Keys.PHOTO_PATH) else prefs[Keys.PHOTO_PATH] = photoPath
+        }
+    }
+
+    suspend fun setWorkHours(startMinutes: Int, endMinutes: Int) {
+        dataStore.edit { prefs ->
+            prefs[Keys.WORK_START] = startMinutes
+            prefs[Keys.WORK_END] = endMinutes
+        }
+    }
+
+    suspend fun setBriefingTime(minutes: Int) {
+        dataStore.edit { prefs -> prefs[Keys.BRIEFING_TIME] = minutes }
+    }
+
+    suspend fun setAiPaused(paused: Boolean) {
+        dataStore.edit { prefs -> prefs[Keys.AI_PAUSED] = paused }
     }
 
     suspend fun resetDashboardConfiguration() {
@@ -199,6 +249,7 @@ class AppPreferencesRepository @Inject constructor(
             prefs.remove(Keys.INSTITUTION)
             prefs.remove(Keys.DASHBOARD_SECTION_ORDER)
             prefs.remove(Keys.PREFERRED_CATEGORIES)
+            prefs.remove(Keys.PHOTO_PATH)
         }
     }
 }
