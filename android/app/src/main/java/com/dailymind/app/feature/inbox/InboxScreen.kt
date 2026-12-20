@@ -1,5 +1,12 @@
 package com.dailymind.app.feature.inbox
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
+import com.composables.icons.lucide.Pencil
 import android.content.ClipboardManager
 import android.content.Context
 import android.text.format.DateFormat
@@ -84,6 +91,20 @@ fun InboxScreen(
 ) {
     val toReview = state.toReview
     val earlier = state.earlier
+    var editingId by rememberSaveable { mutableStateOf<String?>(null) }
+    val editing = editingId?.let { id ->
+        toReview.firstNotNullOfOrNull { item -> item.extractions.firstOrNull { it.id == id && it.reviewStatus == "PENDING_REVIEW" } }
+    }
+    if (editing != null) {
+        EditSuggestionSheet(
+            extraction = editing,
+            onDismissRequest = { editingId = null },
+            onAdd = { edited ->
+                editingId = null
+                onApprove(edited)
+            }
+        )
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
@@ -109,6 +130,7 @@ fun InboxScreen(
                     busyIds = state.busyIds,
                     onApprove = onApprove,
                     onDismiss = onDismiss,
+                    onEdit = { editingId = it.id },
                     onRetry = onRetry,
                     onDelete = onDelete,
                     modifier = Modifier.widthIn(max = 640.dp)
@@ -204,6 +226,7 @@ private fun ReviewGroup(
     busyIds: Set<String>,
     onApprove: (ExtractionDto) -> Unit,
     onDismiss: (ExtractionDto) -> Unit,
+    onEdit: (ExtractionDto) -> Unit,
     onRetry: (InboxItemDto) -> Unit,
     onDelete: (InboxItemDto) -> Unit,
     modifier: Modifier = Modifier
@@ -236,7 +259,8 @@ private fun ReviewGroup(
                     extraction = extraction,
                     isBusy = extraction.id in busyIds,
                     onApprove = { onApprove(extraction) },
-                    onDismiss = { onDismiss(extraction) }
+                    onDismiss = { onDismiss(extraction) },
+                    onEdit = { onEdit(extraction) }
                 )
             }
         }
@@ -279,10 +303,22 @@ private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Un
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SuggestionRow(extraction: ExtractionDto, isBusy: Boolean, onApprove: () -> Unit, onDismiss: () -> Unit) {
+private fun SuggestionRow(
+    extraction: ExtractionDto,
+    isBusy: Boolean,
+    onApprove: () -> Unit,
+    onDismiss: () -> Unit,
+    onEdit: () -> Unit
+) {
     val context = LocalContext.current
     Column(Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.md, bottom = DailyMindSpacing.md)) {
-        Row(verticalAlignment = Alignment.Top) {
+        // Tapping the suggestion opens the editor.
+        Row(
+            verticalAlignment = Alignment.Top,
+            modifier = Modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(enabled = !isBusy, onClickLabel = "Edit", onClick = onEdit)
+        ) {
             KindTile(extraction.kindEnum)
             Spacer(Modifier.size(DailyMindSpacing.sm))
             Column(Modifier.weight(1f)) {
@@ -294,7 +330,8 @@ private fun SuggestionRow(extraction: ExtractionDto, isBusy: Boolean, onApprove:
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                extraction.description?.let {
+                // Skip notes that only repeat the title.
+                extraction.description?.takeUnless { it.trim().equals(extraction.title.trim(), ignoreCase = true) }?.let {
                     Text(
                         it,
                         style = MaterialTheme.typography.bodySmall,
@@ -315,6 +352,11 @@ private fun SuggestionRow(extraction: ExtractionDto, isBusy: Boolean, onApprove:
         }
         Row(Modifier.fillMaxWidth().padding(top = DailyMindSpacing.xs), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = onDismiss, enabled = !isBusy) { Text("Dismiss") }
+            TextButton(onClick = onEdit, enabled = !isBusy) {
+                Icon(Lucide.Pencil, null, Modifier.size(16.dp))
+                Spacer(Modifier.size(DailyMindSpacing.xxs))
+                Text("Edit")
+            }
             Spacer(Modifier.size(DailyMindSpacing.xs))
             FilledTonalButton(onClick = onApprove, enabled = !isBusy) {
                 if (isBusy) {
@@ -342,7 +384,7 @@ private fun KindTile(kind: SuggestionKind) {
     }
 }
 
-private val SuggestionKind.label: String
+internal val SuggestionKind.label: String
     get() = when (this) {
         SuggestionKind.TASK -> "Task"
         SuggestionKind.EVENT -> "Event"

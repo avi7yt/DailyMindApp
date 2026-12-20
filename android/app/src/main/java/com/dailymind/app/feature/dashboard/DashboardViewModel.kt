@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.core.time.DueLabels
 import com.dailymind.app.designsystem.component.initialsFor
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -176,7 +177,8 @@ class DashboardViewModel @Inject constructor(
         }
         val todayEvents = events.filter { rel ->
             val startDate = Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
-            val endDate = Instant.ofEpochMilli(rel.event.endsAtEpochMs).atZone(zone).toLocalDate()
+            // Ends are exclusive: an all-day event ending at the next midnight doesn't cover that day.
+            val endDate = Instant.ofEpochMilli(maxOf(rel.event.startsAtEpochMs, rel.event.endsAtEpochMs - 1)).atZone(zone).toLocalDate()
             !today.isBefore(startDate) && !today.isAfter(endDate)
         }
 
@@ -185,10 +187,11 @@ class DashboardViewModel @Inject constructor(
             val mappedSchedule = mapLocalEvents(todayEvents, zone)
             val overdueCount = mappedPriorities.count { it.urgency == WorkUrgency.OVERDUE }
             val todayCount = mappedPriorities.count { it.urgency == WorkUrgency.TODAY }
+            val upcomingCount = mappedPriorities.count { it.urgency == WorkUrgency.UPCOMING }
 
             return base.copy(
                 briefing = DashboardBriefing(
-                    headline = buildLiveHeadline(overdueCount, todayCount, mappedSchedule.size),
+                    headline = buildLiveHeadline(overdueCount, todayCount, mappedSchedule.size, upcomingCount),
                     summary = buildLiveSummary(mappedPriorities.firstOrNull(), mappedSchedule.firstOrNull()),
                     isAiGenerated = false,
                     explanation = "Computed locally from your saved tasks and today's calendar in Room (${zone.id})."
@@ -224,7 +227,6 @@ class DashboardViewModel @Inject constructor(
         today: LocalDate,
         nowMs: Long
     ): List<WorkItem> {
-        val dateFmt = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
         return tasks.map { rel ->
             val task = rel.task
             val dueMs = task.dueAtEpochMs
@@ -234,7 +236,7 @@ class DashboardViewModel @Inject constructor(
                 else -> WorkUrgency.UPCOMING
             }
             val dueLabel = dueMs?.let {
-                val formatted = Instant.ofEpochMilli(it).atZone(zone).format(dateFmt)
+                val formatted = DueLabels.format(it, zone, today)
                 if (urgency == WorkUrgency.OVERDUE) "Overdue · $formatted" else "Due $formatted"
             } ?: "No due date"
 
@@ -291,12 +293,16 @@ class DashboardViewModel @Inject constructor(
         }
     }
 
-    private fun buildLiveHeadline(overdue: Int, dueToday: Int, eventsToday: Int): String = when {
-        overdue > 0 -> "$overdue overdue item(s) need your attention"
-        dueToday > 0 && eventsToday > 0 -> "$dueToday task(s) due and $eventsToday event(s) today"
-        eventsToday > 0 -> "$eventsToday event(s) scheduled today"
-        else -> "$dueToday upcoming task(s) on your list"
+    private fun buildLiveHeadline(overdue: Int, dueToday: Int, eventsToday: Int, upcoming: Int): String = when {
+        overdue > 0 -> if (overdue == 1) "1 overdue task needs your attention" else "$overdue overdue tasks need your attention"
+        dueToday > 0 && eventsToday > 0 -> "${plural(dueToday, "task")} due and ${plural(eventsToday, "event")} today"
+        dueToday > 0 -> "${plural(dueToday, "task")} due today"
+        eventsToday > 0 -> "${plural(eventsToday, "event")} today"
+        upcoming > 0 -> "Nothing due today · ${plural(upcoming, "task")} coming up"
+        else -> "Nothing due today"
     }
+
+    private fun plural(count: Int, noun: String) = if (count == 1) "1 $noun" else "$count ${noun}s"
 
     private fun buildLiveSummary(topTask: WorkItem?, nextEvent: CalendarScheduleItem?): String = buildString {
         if (topTask != null) {

@@ -1,5 +1,6 @@
 package com.dailymind.app.core.notifications
 
+import com.dailymind.app.core.time.DueLabels
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -47,7 +48,7 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 // Don't nag about work that is already finished or deleted.
                 skip = task == null || task.deletedAtEpochMs != null ||
                     task.status == TaskStatusEntity.COMPLETED || task.status == TaskStatusEntity.CANCELLED
-                detail = task?.dueAtEpochMs?.let { "Due ${formatTime(it, zone)}" }
+                detail = task?.dueAtEpochMs?.let { "Due ${DueLabels.format(it, zone)}" }
             } else if (reminder.eventId != null) {
                 val event = dao.getEventWithReminders(reminder.eventId)?.event
                 skip = event == null || event.deletedAtEpochMs != null

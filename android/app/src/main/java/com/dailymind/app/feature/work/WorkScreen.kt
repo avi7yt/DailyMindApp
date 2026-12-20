@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.work
 
+import com.dailymind.app.core.time.DueLabels
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -363,8 +364,7 @@ private fun RoomTaskRow(
     }
 
     val dueLabel = task.dueAtEpochMs?.let { ms ->
-        val dt = Instant.ofEpochMilli(ms).atZone(zone)
-        val formatted = dt.format(DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH))
+        val formatted = DueLabels.format(ms, zone)
         if (isOverdue) "Overdue · $formatted" else "Due $formatted"
     } ?: "No due date"
 

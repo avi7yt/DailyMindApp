@@ -385,7 +385,7 @@ internal fun formatTime(minutesOfDay: Int, is24h: Boolean): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimePickerDialog(
+internal fun TimePickerDialog(
     title: String,
     initialMinutes: Int,
     is24h: Boolean,
