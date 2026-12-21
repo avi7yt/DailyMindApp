@@ -25,6 +25,9 @@ export interface ProviderRequest {
   user: string;
   /** Validates the provider's JSON. */
   schema: z.ZodType;
+  /** Gemini's OpenAPI-style mirror of `schema`. Defaults to the inbox extraction shape. */
+  geminiSchema?: Record<string, unknown>;
+  temperature?: number;
 }
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -146,7 +149,10 @@ async function callGemini(request: ProviderRequest): Promise<unknown> {
   throw lastError;
 }
 
-async function callGeminiModel(modelName: string, { system, user, schema }: ProviderRequest): Promise<unknown> {
+async function callGeminiModel(
+  modelName: string,
+  { system, user, schema, geminiSchema, temperature }: ProviderRequest,
+): Promise<unknown> {
   const model = encodeURIComponent(modelName);
   const data = await postJson(
     'gemini',
@@ -157,8 +163,8 @@ async function callGeminiModel(modelName: string, { system, user, schema }: Prov
       contents: [{ role: 'user', parts: [{ text: user }] }],
       generationConfig: {
         responseMimeType: 'application/json',
-        responseSchema: geminiResponseSchema,
-        temperature: 0.2,
+        responseSchema: geminiSchema ?? geminiResponseSchema,
+        temperature: temperature ?? 0.2,
         maxOutputTokens: 8192,
       },
     },

@@ -312,3 +312,38 @@ data class GoogleCalendarStatusDto(
 
 @Serializable
 data class ConnectGoogleCalendarRequest(val serverAuthCode: String)
+
+@Serializable
+data class ChatTurnDto(val role: String, val text: String)
+
+@Serializable
+data class AssistantAskRequest(
+    val message: String,
+    val history: List<ChatTurnDto>,
+    val timezone: String
+)
+
+@Serializable
+data class AssistantReplyDto(
+    val reply: String,
+    val actions: List<AssistantActionDto> = emptyList()
+)
+
+/** A change the assistant proposes. Nothing happens until the user taps Apply. */
+@Serializable
+data class AssistantActionDto(
+    val id: String,
+    /** CREATE_TASK, CREATE_EVENT, UPDATE_TASK, UPDATE_EVENT or COMPLETE_TASK. */
+    val type: String,
+    val summary: String,
+    val targetId: String? = null,
+    val targetTitle: String? = null,
+    /** New title (creates), or a rename (updates); null means unchanged. */
+    val title: String? = null,
+    val priority: String? = null,
+    /** Tasks: due time. In UPDATE_TASK, null means unchanged. */
+    val dueAt: String? = null,
+    val startsAt: String? = null,
+    val endsAt: String? = null,
+    val isAllDay: Boolean? = null
+)

@@ -45,6 +45,14 @@ interface DailyMindApiService {
     @DELETE("inbox/{id}")
     suspend fun deleteInboxItem(@Path("id") id: String): ApiEnvelope<Map<String, Boolean>>
 
+    // Assistant: answers from the user's own items; proposed changes are applied on the device.
+    @GET("assistant/status")
+    suspend fun getAssistantStatus(): ApiEnvelope<InboxStatusDto>
+
+    @LongRunning
+    @POST("assistant/ask")
+    suspend fun askAssistant(@Body request: AssistantAskRequest): ApiEnvelope<AssistantReplyDto>
+
     // Google Calendar two-way sync (runs on the server)
     @GET("integrations/google-calendar")
     suspend fun getGoogleCalendarStatus(): ApiEnvelope<GoogleCalendarStatusDto>

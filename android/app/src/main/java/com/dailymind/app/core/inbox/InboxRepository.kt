@@ -90,7 +90,7 @@ class InboxRepository @Inject constructor(
                 category = null,
                 recurrenceRule = null,
                 reminders = listOfNotNull(
-                    eventReminder(start, extraction.isAllDay, nowMs)
+                    DefaultReminders.forEvent(start, extraction.isAllDay, nowMs)
                 )
             )
         } else {
@@ -104,7 +104,14 @@ class InboxRepository @Inject constructor(
                 category = null,
                 tags = emptyList(),
                 subtaskTitles = emptyList(),
-                reminders = listOfNotNull(taskReminder(extraction, start, nowMs))
+                reminders = listOfNotNull(
+                    DefaultReminders.forTask(
+                        due = start,
+                        dateOnly = extraction.isAllDay,
+                        isReminder = extraction.kindEnum == SuggestionKind.REMINDER,
+                        nowMs = nowMs
+                    )
+                )
             )
         }
         SyncScheduler.syncSoon(context)
@@ -115,27 +122,4 @@ class InboxRepository @Inject constructor(
         return createdId
     }
 
-    private fun eventReminder(start: Long, allDay: Boolean, nowMs: Long): NewReminderDraft? {
-        // All-day events (e.g. an exam day): 09:00 the day before. Timed events: 30 minutes before.
-        val at = if (allDay) start + NINE_AM_OFFSET_MS - DAY_MS else start - 30 * MINUTE_MS
-        return if (at > nowMs) NewReminderDraft(remindAtEpochMs = at, minutesBefore = if (allDay) null else 30) else null
-    }
-
-    private fun taskReminder(extraction: ExtractionDto, due: Long?, nowMs: Long): NewReminderDraft? {
-        if (due == null) return null
-        val at = when {
-            extraction.kindEnum == SuggestionKind.REMINDER -> due
-            // Date-only due dates are stored as 23:59 local; remind at 09:00 that morning.
-            extraction.isAllDay -> due - (END_OF_DAY_OFFSET_MS - NINE_AM_OFFSET_MS)
-            else -> due - 60 * MINUTE_MS
-        }
-        return if (at > nowMs) NewReminderDraft(remindAtEpochMs = at) else null
-    }
-
-    private companion object {
-        const val MINUTE_MS = 60_000L
-        const val DAY_MS = 24 * 60 * MINUTE_MS
-        const val NINE_AM_OFFSET_MS = 9 * 60 * MINUTE_MS
-        const val END_OF_DAY_OFFSET_MS = (23 * 60 + 59) * MINUTE_MS
-    }
 }

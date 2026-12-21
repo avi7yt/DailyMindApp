@@ -9,6 +9,7 @@ import { env } from './config/env.js';
 import { logger } from './config/logger.js';
 import { openApiSpec } from './config/openapi.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { assistantRouter } from './modules/assistant/assistant.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
 import { inboxRouter } from './modules/inbox/inbox.routes.js';
@@ -82,6 +83,7 @@ export function createApp() {
   apiRouter.use('/reminders', remindersRouter);
   apiRouter.use('/inbox', inboxRouter);
   apiRouter.use('/integrations', integrationsRouter);
+  apiRouter.use('/assistant', assistantRouter);
 
   apiRouter.use('/docs', swaggerUi.serve, swaggerUi.setup(openApiSpec));
   apiRouter.get('/openapi.json', (_req, res) => sendSuccess(res, openApiSpec));

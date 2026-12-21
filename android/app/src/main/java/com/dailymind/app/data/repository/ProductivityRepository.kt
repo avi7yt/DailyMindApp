@@ -254,6 +254,34 @@ class ProductivityRepository @Inject constructor(
         toggleTaskCompleted(task)
     }
 
+    suspend fun findTask(taskId: String): TaskWithRelations? =
+        dao.getTaskWithRelations(taskId)?.takeIf { it.task.deletedAtEpochMs == null }
+
+    suspend fun findEvent(eventId: String): EventWithReminders? =
+        dao.getEventWithReminders(eventId)?.takeIf { it.event.deletedAtEpochMs == null }
+
+    /**
+     * Moves an item's upcoming reminders by [deltaMs] after the item itself moved.
+     * Reminders that already fired are left alone. Pushed on the next sync.
+     */
+    suspend fun shiftReminders(reminders: List<ReminderEntity>, deltaMs: Long) {
+        if (deltaMs == 0L) return
+        val nowMs = System.currentTimeMillis()
+        reminders
+            .filter { it.deletedAtEpochMs == null && (it.status == ReminderStatusEntity.SCHEDULED || it.status == ReminderStatusEntity.SNOOZED) }
+            .forEach { reminder ->
+                dao.upsertReminder(
+                    reminder.copy(
+                        remindAtEpochMs = reminder.remindAtEpochMs + deltaMs,
+                        snoozedUntilEpochMs = null,
+                        status = ReminderStatusEntity.SCHEDULED,
+                        syncState = if (reminder.syncState == SyncState.PENDING_CREATE) SyncState.PENDING_CREATE else SyncState.PENDING_UPDATE,
+                        updatedAtEpochMs = nowMs
+                    )
+                )
+            }
+    }
+
     /** True when the app holds backend tokens (i.e. the user is signed in to the server). */
     fun hasBackendSession(): Boolean = hasRemoteToken()
 

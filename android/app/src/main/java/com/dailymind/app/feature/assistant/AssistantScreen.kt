@@ -1,135 +1,418 @@
 package com.dailymind.app.feature.assistant
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material3.AssistChip
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.findRootCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.ArrowUp
+import com.composables.icons.lucide.CalendarCheck
+import com.composables.icons.lucide.CalendarClock
+import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.CircleCheckBig
+import com.composables.icons.lucide.ListPlus
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Pause
+import com.composables.icons.lucide.Pencil
+import com.composables.icons.lucide.RotateCcw
+import com.composables.icons.lucide.Sparkles
 import com.dailymind.app.designsystem.component.DailyMindCard
-import com.dailymind.app.designsystem.component.DailyMindEmptyState
-import com.dailymind.app.designsystem.component.DailyMindSectionHeader
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
+import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
+import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
-import com.dailymind.app.feature.workspace.WorkspaceUiState
+import com.dailymind.app.designsystem.theme.DailyMindTheme
 
-@OptIn(ExperimentalLayoutApi::class)
+private val SUGGESTIONS = listOf(
+    "What's due this week?",
+    "Plan my day",
+    "Am I free tomorrow afternoon?",
+    "Kal ka plan batao"
+)
+
 @Composable
 fun AssistantScreen(
-    uiState: WorkspaceUiState,
+    state: AssistantUiState,
+    onAsk: (String) -> Unit,
+    onApply: (messageId: String, actionId: String) -> Unit,
+    onApplyAll: (messageId: String) -> Unit,
+    onDismiss: (messageId: String, actionId: String) -> Unit,
+    onRetry: (ChatMessage) -> Unit,
+    onClear: () -> Unit,
+    onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var selectedPrompt by remember(uiState.role) { mutableStateOf<String?>(null) }
+    var input by rememberSaveable { mutableStateOf("") }
+    val listState = rememberLazyListState()
+    val send = {
+        if (input.isNotBlank()) {
+            onAsk(input)
+            input = ""
+        }
+    }
+
+    // Keep the newest message in view.
+    LaunchedEffect(state.messages.size, state.isThinking) {
+        val last = state.messages.size + (if (state.isThinking) 1 else 0)
+        if (last > 0) listState.animateScrollToItem(last)
+    }
+
+    // The screen already sits above the bottom navigation bar, so only lift it by the part of the
+    // keyboard that reaches higher than its own bottom edge (plain imePadding() would add both).
+    val density = LocalDensity.current
+    val keyboardHeight = WindowInsets.ime.getBottom(density)
+    var spaceBelowScreen by remember { mutableIntStateOf(0) }
+    val keyboardLift = with(density) { (keyboardHeight - spaceBelowScreen).coerceAtLeast(0).toDp() }
 
     Column(
-        modifier = modifier
+        modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .widthIn(max = 840.dp),
-            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                DailyMindStatusChip(label = "Authorized context only")
+            .onGloballyPositioned { coords ->
+                val windowHeight = coords.findRootCoordinates().size.height
+                spaceBelowScreen = (windowHeight - coords.boundsInRoot().bottom).toInt().coerceAtLeast(0)
             }
-
-            DailyMindSectionHeader(
-                title = "Assistant",
-                subtitle = "Ask natural-language questions grounded strictly in your ${uiState.role.focusLabel.lowercase()} and authorized sources."
-            )
-
-            DailyMindCard {
-                Text(
-                    text = "Suggested for ${uiState.role.displayName}",
-                    style = MaterialTheme.typography.titleMedium
+            .padding(bottom = keyboardLift)
+    ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            if (state.messages.isEmpty() && !state.isThinking) {
+                AssistantIntro(
+                    enabled = !state.aiPaused && state.signedIn,
+                    onSuggestion = onAsk,
+                    modifier = Modifier.widthIn(max = 640.dp)
                 )
-                Spacer(Modifier.height(DailyMindSpacing.xs))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().widthIn(max = 720.dp),
+                    contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+                    verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
                 ) {
-                    uiState.assistantPrompts.forEach { prompt ->
-                        AssistChip(
-                            onClick = { selectedPrompt = prompt },
-                            label = { Text(prompt) }
-                        )
+                    item(key = "clear") {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            TextButton(onClick = onClear, enabled = !state.isThinking) {
+                                Icon(Lucide.RotateCcw, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("New chat")
+                            }
+                        }
+                    }
+                    items(state.messages, key = { it.id }) { message ->
+                        if (message.fromUser) {
+                            UserBubble(message.text)
+                        } else {
+                            AssistantMessage(
+                                message = message,
+                                onApply = { actionId -> onApply(message.id, actionId) },
+                                onApplyAll = { onApplyAll(message.id) },
+                                onDismiss = { actionId -> onDismiss(message.id, actionId) },
+                                onRetry = { onRetry(message) }
+                            )
+                        }
+                    }
+                    if (state.isThinking) {
+                        item(key = "thinking") { ThinkingDots() }
                     }
                 }
             }
+        }
 
-            if (selectedPrompt != null) {
-                DailyMindCard {
-                    DailyMindStatusChip(
-                        label = if (uiState.isDemoModeEnabled) "Demo response" else "Backend AI pending",
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Spacer(Modifier.height(DailyMindSpacing.xs))
-                    Text(
-                        text = selectedPrompt.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium
-                    )
-                    Spacer(Modifier.height(DailyMindSpacing.xs))
-                    Text(
-                        text = if (uiState.isDemoModeEnabled) {
-                            buildDemoAssistantReply(uiState)
-                        } else {
-                            "No personal data is available yet, and Cloud AI assistant calls require your explicit consent and Phase 5 backend endpoints. DailyMind never fabricates answers."
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            } else {
-                DailyMindEmptyState(
-                    icon = Icons.Outlined.AutoAwesome,
-                    title = "Ready when your context is",
-                    description = "Tap any prompt above to preview how the assistant responds using only authorized data."
-                )
-            }
-            Spacer(Modifier.height(DailyMindSpacing.sm))
+        when {
+            !state.signedIn -> NoticeBar("Sign in to use the assistant.", null, null)
+            state.aiPaused -> NoticeBar("AI is paused. The assistant is off until you turn AI back on.", "Settings", onOpenSettings)
+            else -> InputBar(
+                value = input,
+                onValueChange = { input = it.take(2000) },
+                onSend = send,
+                sending = state.isThinking
+            )
         }
     }
 }
 
-private fun buildDemoAssistantReply(uiState: WorkspaceUiState): String {
-    val topWork = uiState.workItems.firstOrNull()
-    val nextEvent = uiState.scheduleItems.firstOrNull()
-    return buildString {
-        if (topWork != null) {
-            append("Top priority: ${topWork.title} (${topWork.dueLabel} · ${topWork.source?.application ?: "DailyMind"}). ")
+@Composable
+private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(56.dp)) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Lucide.Sparkles, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
+            }
         }
-        if (nextEvent != null) {
-            append("Next on your calendar: ${nextEvent.title} at ${nextEvent.timeLabel}.")
+        Spacer(Modifier.height(DailyMindSpacing.md))
+        Text("Ask about your day", style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(DailyMindSpacing.xs))
+        Text(
+            "Answers come only from your tasks and calendar. Changes wait for your OK.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(DailyMindSpacing.lg))
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+            SUGGESTIONS.forEach { suggestion ->
+                Surface(
+                    shape = ButtonShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = enabled) { onSuggestion(suggestion) }
+                        .alpha(if (enabled) 1f else 0.5f)
+                ) {
+                    Text(
+                        suggestion,
+                        style = MaterialTheme.typography.bodyLarge,
+                        modifier = Modifier.padding(horizontal = DailyMindSpacing.md, vertical = 14.dp)
+                    )
+                }
+            }
         }
-    }.ifBlank { "No items in the current demo view." }
+    }
+}
+
+@Composable
+private fun UserBubble(text: String) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        Surface(
+            color = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp),
+            modifier = Modifier.widthIn(max = 300.dp)
+        ) {
+            Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        }
+    }
+}
+
+@Composable
+private fun AssistantMessage(
+    message: ChatMessage,
+    onApply: (String) -> Unit,
+    onApplyAll: () -> Unit,
+    onDismiss: (String) -> Unit,
+    onRetry: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        Surface(
+            color = if (message.isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            contentColor = if (message.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 18.dp),
+            modifier = Modifier.widthIn(max = 320.dp).semantics { liveRegion = LiveRegionMode.Polite }
+        ) {
+            Text(message.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        }
+        if (message.retryText != null) {
+            TextButton(onClick = onRetry) { Text("Try again") }
+        }
+        message.actions.forEach { card ->
+            ActionCardView(card, onApply = { onApply(card.action.id) }, onDismiss = { onDismiss(card.action.id) })
+        }
+        if (message.actions.count { it.state == ActionState.PENDING } > 1) {
+            TextButton(onClick = onApplyAll) { Text("Apply all") }
+        }
+    }
+}
+
+@Composable
+private fun ActionCardView(card: ActionCard, onApply: () -> Unit, onDismiss: () -> Unit) {
+    DailyMindCard(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                actionIcon(card.action.type),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(20.dp)
+            )
+            Spacer(Modifier.width(DailyMindSpacing.sm))
+            Text(
+                card.action.summary,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (card.state == ActionState.DISMISSED) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Spacer(Modifier.height(DailyMindSpacing.sm))
+        when (card.state) {
+            ActionState.PENDING, ActionState.APPLYING, ActionState.FAILED -> {
+                card.error?.let {
+                    Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    Spacer(Modifier.height(DailyMindSpacing.xs))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs), verticalAlignment = Alignment.CenterVertically) {
+                    Button(
+                        onClick = onApply,
+                        enabled = card.state != ActionState.APPLYING,
+                        shape = ButtonShape,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
+                        modifier = Modifier.height(36.dp)
+                    ) { Text(if (card.state == ActionState.FAILED) "Retry" else "Apply") }
+                    if (card.state == ActionState.PENDING) {
+                        TextButton(onClick = onDismiss, modifier = Modifier.height(36.dp)) { Text("Dismiss") }
+                    }
+                }
+            }
+            ActionState.APPLIED -> StatusLine(Lucide.Check, "Done", DailyMindTheme.colors.success)
+            ActionState.DISMISSED -> StatusLine(null, "Dismissed", MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+@Composable
+private fun StatusLine(icon: ImageVector?, text: String, color: androidx.compose.ui.graphics.Color) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, style = MaterialTheme.typography.labelLarge, color = color)
+    }
+}
+
+private fun actionIcon(type: String): ImageVector = when (type) {
+    "CREATE_TASK" -> Lucide.ListPlus
+    "CREATE_EVENT" -> Lucide.CalendarPlus
+    "UPDATE_EVENT" -> Lucide.CalendarClock
+    "COMPLETE_TASK" -> Lucide.CircleCheckBig
+    "UPDATE_TASK" -> Lucide.Pencil
+    else -> Lucide.CalendarCheck
+}
+
+@Composable
+private fun ThinkingDots() {
+    val transition = rememberInfiniteTransition(label = "thinking")
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier.semantics { contentDescription = "Assistant is thinking" }
+    ) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { i ->
+                val alpha by transition.animateFloat(
+                    initialValue = 0.25f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(tween(600, delayMillis = i * 150), RepeatMode.Reverse),
+                    label = "dot$i"
+                )
+                Box(
+                    Modifier
+                        .size(7.dp)
+                        .alpha(alpha)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () -> Unit, sending: Boolean) {
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xs),
+            verticalAlignment = Alignment.Bottom,
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+        ) {
+            TextField(
+                value = value,
+                onValueChange = onValueChange,
+                placeholder = { Text("Ask or tell DailyMind…") },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(24.dp),
+                colors = DailyMindFieldDefaults.flatColors(),
+                maxLines = 5,
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (!sending) onSend() })
+            )
+            FilledIconButton(
+                onClick = onSend,
+                enabled = value.isNotBlank() && !sending,
+                shape = CircleShape,
+                colors = IconButtonDefaults.filledIconButtonColors(),
+                modifier = Modifier.size(52.dp)
+            ) {
+                Icon(Lucide.ArrowUp, contentDescription = "Send")
+            }
+        }
+    }
+}
+
+@Composable
+private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)?) {
+    AnimatedVisibility(visible = true, enter = fadeIn()) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier.padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Lucide.Pause, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(DailyMindSpacing.sm))
+                Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                if (actionLabel != null && onAction != null) {
+                    TextButton(onClick = onAction) { Text(actionLabel) }
+                }
+            }
+        }
+    }
 }

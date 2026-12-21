@@ -57,6 +57,7 @@ import com.dailymind.app.feature.profile.ProfileViewModel
 import com.dailymind.app.feature.settings.DataAccessScreen
 import com.dailymind.app.feature.settings.HelpScreen
 import com.dailymind.app.feature.assistant.AssistantScreen
+import com.dailymind.app.feature.assistant.AssistantViewModel
 import com.dailymind.app.feature.calendar.CalendarScreen
 import com.dailymind.app.feature.calendar.CalendarViewModel
 import com.dailymind.app.feature.dashboard.DashboardScreen
@@ -346,7 +347,18 @@ fun DailyMindAppShell(
                     )
                 }
                 composable<DailyMindRoute.Assistant> {
-                    AssistantScreen(uiState = workspaceUiState)
+                    val assistantViewModel: AssistantViewModel = hiltViewModel()
+                    val assistantState by assistantViewModel.state.collectAsStateWithLifecycle()
+                    AssistantScreen(
+                        state = assistantState,
+                        onAsk = assistantViewModel::ask,
+                        onApply = assistantViewModel::apply,
+                        onApplyAll = assistantViewModel::applyAll,
+                        onDismiss = assistantViewModel::dismiss,
+                        onRetry = assistantViewModel::retry,
+                        onClear = assistantViewModel::clearChat,
+                        onOpenSettings = openSettings
+                    )
                 }
                 composable<DailyMindRoute.Profile> {
                     val profileViewModel: ProfileViewModel = hiltViewModel()

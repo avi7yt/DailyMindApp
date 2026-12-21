@@ -75,10 +75,17 @@ The user picks a role at setup; the app adapts its wording and defaults:
   tasks, the next thing coming up, overdue count and suggestions waiting in the Inbox.
 - Works offline. Tap to open Today.
 
-### 7. Works offline, syncs across devices
+### 7. Assistant
+- Ask about your own tasks and calendar in plain words: "What's due this week?", "Plan my day",
+  "Am I free tomorrow afternoon?". Works in English, Hindi and Hinglish.
+- Ask for changes ("move the report to Friday 5 PM", "add a task to call mom tomorrow"): the
+  assistant proposes them and nothing changes until you tap Apply.
+- Answers come only from your own items; it doesn't make things up or browse the web.
+
+### 8. Works offline, syncs across devices
 - Everything is saved on the phone first and syncs to your account when online.
 
-### 8. Profile and settings
+### 9. Profile and settings
 - Profile photo (stays on the phone), name and role.
 - Light, dark or system theme. Work hours. Briefing time.
 - Notification switches, including "Hide on lock screen".
@@ -87,7 +94,6 @@ The user picks a role at setup; the app adapts its wording and defaults:
 
 ## Coming later (do not advertise as available)
 
-- AI Assistant chat about your tasks and schedule (only a preview today).
 - Connecting Gmail and Notion.
 - iPhone app.
 
@@ -111,7 +117,9 @@ Write the policy from these facts only. Have it reviewed before launch.
 - **What DailyMind does not do:** it never reads WhatsApp, Gmail, SMS or other apps on its own.
   It only sees text you choose to paste or share into it.
 - **AI processing:** text you submit to AI capture is sent to Google's Gemini API to extract the
-  suggestions. [During testing this uses Gemini's free tier, under which Google may use submitted
+  suggestions. When you ask the Assistant a question, your question, the recent chat, and a list of
+  your tasks (open, plus those completed in the last 7 days) and events (last 7 days to next 30 days)
+  are sent to the Gemini API to answer it. Assistant chats are not stored on our server. [During testing this uses Gemini's free tier, under which Google may use submitted
   content to improve its products. State this clearly, or switch to a paid plan before launch and
   update this line.]
 - **Where data is stored:** application server on Render (Singapore region); database on Neon
