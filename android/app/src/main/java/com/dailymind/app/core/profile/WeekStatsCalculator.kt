@@ -14,7 +14,11 @@ data class WeekStats(
     val onTime: Int,
     val dueTotal: Int,
     /** Consecutive days, up to today, with at least one task completed. Today not counted against it yet. */
-    val dayStreak: Int
+    val dayStreak: Int,
+    /** Tasks completed on each of the last 7 days, oldest first; the last entry is today. */
+    val doneByDay: List<Int> = List(7) { 0 },
+    /** Tasks completed in the 7 days before this window, for a "vs last week" comparison. */
+    val previousWeekDone: Int = 0
 )
 
 object WeekStatsCalculator {
@@ -47,6 +51,21 @@ object WeekStatsCalculator {
             day = day.minusDays(1)
         }
 
-        return WeekStats(tasksDone = tasksDone, onTime = onTime, dueTotal = due.size, dayStreak = streak)
+        val doneDates = completed
+            .filter { it.completedAtEpochMs!! <= nowMs }
+            .map { Instant.ofEpochMilli(it.completedAtEpochMs!!).atZone(zone).toLocalDate() }
+        val doneByDay = (6 downTo 0).map { back -> doneDates.count { it == today.minusDays(back.toLong()) } }
+        val previousStart = today.minusDays(13)
+        val previousEnd = today.minusDays(7)
+        val previousWeekDone = doneDates.count { !it.isBefore(previousStart) && !it.isAfter(previousEnd) }
+
+        return WeekStats(
+            tasksDone = tasksDone,
+            onTime = onTime,
+            dueTotal = due.size,
+            dayStreak = streak,
+            doneByDay = doneByDay,
+            previousWeekDone = previousWeekDone
+        )
     }
 }

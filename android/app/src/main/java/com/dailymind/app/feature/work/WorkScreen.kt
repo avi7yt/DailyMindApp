@@ -1,7 +1,24 @@
 package com.dailymind.app.feature.work
 
+import com.dailymind.app.designsystem.component.keepHorizontalScroll
+import com.dailymind.app.designsystem.component.LocalBottomBarInset
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.AlarmClock
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.composables.icons.lucide.ArrowUpDown
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ListTodo
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
+import com.dailymind.app.designsystem.component.Postmark
+import com.dailymind.app.designsystem.theme.DailyMindTheme
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import com.dailymind.app.core.time.DueLabels
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,11 +39,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.AlertDialog
@@ -34,8 +47,12 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.dailymind.app.designsystem.component.DailyMindListCard
+import com.dailymind.app.designsystem.component.DailyMindSearchField
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -79,6 +96,7 @@ import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
 import com.dailymind.app.designsystem.component.SourceMetadataLine
+import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.SemanticSuccess
 import com.dailymind.app.designsystem.theme.SemanticWarning
@@ -90,6 +108,7 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WorkScreen(
     uiState: WorkUiState,
@@ -113,6 +132,7 @@ fun WorkScreen(
 ) {
     var showCreateSheet by remember { mutableStateOf(false) }
     var editingTaskId by remember { mutableStateOf<String?>(null) }
+    var sortMenuOpen by remember { mutableStateOf(false) }
     var selectedDemoItem by remember { mutableStateOf<SelectedSourcePayload?>(null) }
 
     val activeEditingTask = remember(uiState.tasks, editingTaskId) {
@@ -126,64 +146,40 @@ fun WorkScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(
+        isRefreshing = uiState.isSyncing,
+        onRefresh = onSyncClick,
+        modifier = modifier.fillMaxSize()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+                .padding(horizontal = DailyMindSpacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 840.dp),
+                    .widthIn(max = 840.dp)
+                    .padding(top = DailyMindSpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DailyMindStatusChip(label = uiState.role.focusLabel)
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onSyncClick) {
-                            Icon(Icons.Outlined.Sync, contentDescription = "Sync tasks")
-                        }
-                    }
-                }
-
-                DailyMindSectionHeader(
-                    title = "Work",
-                    subtitle = "Tasks, subtasks, priorities, and manual reminders for ${uiState.role.displayName}."
-                )
-
-                TextField(
+                DailyMindSearchField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Search tasks, categories, or tags") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = if (uiState.searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onSearchQueryChanged("") }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear search")
-                            }
-                        }
-                    } else null,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = DailyMindFieldDefaults.flatColors()
+                    placeholder = "Search tasks"
                 )
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .keepHorizontalScroll()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
                 ) {
                     TaskFilterOption.entries.forEach { option ->
-                        FilterChip(
+                        DailyMindFilterChip(
                             selected = uiState.selectedFilter == option,
                             onClick = { onFilterSelected(option) },
                             label = { Text(option.label) }
@@ -194,37 +190,55 @@ fun WorkScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
+                        .height(40.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Sort:",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = when (val n = uiState.tasks.size) {
+                            0 -> "Tasks"
+                            1 -> "1 task"
+                            else -> "$n tasks"
+                        },
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.weight(1f)
                     )
-                    TaskSortOption.entries.forEach { sort ->
-                        FilterChip(
-                            selected = uiState.selectedSort == sort,
-                            onClick = { onSortSelected(sort) },
-                            label = { Text(sort.label) }
-                        )
+                    Box {
+                        TextButton(onClick = { sortMenuOpen = true }) {
+                            Icon(Lucide.ArrowUpDown, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(uiState.selectedSort.label)
+                        }
+                        DropdownMenu(
+                            expanded = sortMenuOpen,
+                            onDismissRequest = { sortMenuOpen = false },
+                            containerColor = DailyMindTheme.colors.cardSurface,
+                            border = DailyMindTheme.cardBorder,
+                            shape = ButtonShape
+                        ) {
+                            TaskSortOption.entries.forEach { sort ->
+                                DropdownMenuItem(
+                                    text = { Text(sort.label) },
+                                    trailingIcon = if (uiState.selectedSort == sort) {
+                                        { Icon(Lucide.Check, contentDescription = null, modifier = Modifier.size(16.dp)) }
+                                    } else null,
+                                    onClick = {
+                                        onSortSelected(sort)
+                                        sortMenuOpen = false
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
 
                 if (uiState.tasks.isNotEmpty()) {
-                    DailyMindCard {
-                        uiState.tasks.forEachIndexed { index, relation ->
-                            RoomTaskRow(
-                                relation = relation,
-                                timezone = uiState.timezone,
-                                onToggleComplete = { onToggleTaskCompleted(relation.task) },
-                                onClick = { editingTaskId = relation.task.id }
-                            )
-                            if (index < uiState.tasks.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            }
-                        }
+                    DailyMindListCard(uiState.tasks) { relation ->
+                        TaskSlip(
+                            relation = relation,
+                            timezone = uiState.timezone,
+                            onToggleComplete = { onToggleTaskCompleted(relation.task) },
+                            onClick = { editingTaskId = relation.task.id }
+                        )
                     }
                 } else if (uiState.demoItems.isNotEmpty()) {
                     DailyMindCard {
@@ -263,20 +277,28 @@ fun WorkScreen(
                             }
                         }
                     }
+                } else if (uiState.searchQuery.isNotBlank() || uiState.selectedFilter != TaskFilterOption.ALL) {
+                    DailyMindEmptyState(
+                        icon = Lucide.Search,
+                        title = "No matching tasks",
+                        description = "Try another search or filter.",
+                        actionLabel = "Show all tasks",
+                        onAction = {
+                            onSearchQueryChanged("")
+                            onFilterSelected(TaskFilterOption.ALL)
+                        }
+                    )
                 } else {
                     DailyMindEmptyState(
-                        icon = Icons.Outlined.CheckCircle,
+                        icon = Lucide.ListTodo,
                         title = "No tasks yet",
-                        description = "Tap + to create a task with subtasks, due date, tags, and custom reminders—even offline."
-                    )
-                    DailyMindSecondaryButton(
-                        text = "Open Inbox",
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onOpenInboxClick
+                        description = "Tap + to add a task with a due date, subtasks and reminders. Works offline.",
+                        actionLabel = "Open Inbox",
+                        onAction = onOpenInboxClick
                     )
                 }
 
-                Spacer(Modifier.height(76.dp))
+                Spacer(Modifier.height(76.dp + LocalBottomBarInset.current))
             }
         }
 
@@ -284,11 +306,14 @@ fun WorkScreen(
             onClick = { showCreateSheet = true },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = MaterialTheme.shapes.large,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(DailyMindSpacing.md)
+                .padding(bottom = LocalBottomBarInset.current)
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Create task")
+            Icon(Lucide.Plus, contentDescription = "Create task")
         }
     }
 
@@ -343,8 +368,12 @@ fun WorkScreen(
     }
 }
 
+/**
+ * A task row: checkbox, title, one meta line, and the due time stamped as a postmark.
+ * Overdue and urgent work stamps in post-box red; finished work drops the stamp.
+ */
 @Composable
-private fun RoomTaskRow(
+private fun TaskSlip(
     relation: TaskWithRelations,
     timezone: String,
     onToggleComplete: () -> Unit,
@@ -355,28 +384,34 @@ private fun RoomTaskRow(
     val zone = remember(timezone) {
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of("Asia/Kolkata") }
     }
-    val nowMs = System.currentTimeMillis()
-    val isOverdue = !isDone && task.dueAtEpochMs != null && task.dueAtEpochMs < nowMs
-
-    val priorityColor = when {
-        isDone -> SemanticSuccess
-        isOverdue || task.priority == TaskPriorityEntity.URGENT -> MaterialTheme.colorScheme.error
-        task.priority == TaskPriorityEntity.HIGH -> SemanticWarning
-        else -> MaterialTheme.colorScheme.primary
-    }
-
-    val dueLabel = task.dueAtEpochMs?.let { ms ->
-        val formatted = DueLabels.format(ms, zone)
-        if (isOverdue) "Overdue · $formatted" else "Due $formatted"
-    } ?: "No due date"
-
+    val isOverdue = !isDone && task.dueAtEpochMs != null && task.dueAtEpochMs < System.currentTimeMillis()
+    val urgent = isOverdue || task.priority == TaskPriorityEntity.URGENT
     val completedSubtasks = relation.subtasks.count { it.isCompleted }
 
-    Surface(onClick = onClick, color = Color.Transparent, shape = MaterialTheme.shapes.small) {
+    val meta = listOfNotNull(
+        if (isOverdue) "Overdue" else null,
+        if (task.dueAtEpochMs == null && !isDone) "No due date" else null,
+        when (task.priority) {
+            TaskPriorityEntity.URGENT -> "Urgent"
+            TaskPriorityEntity.HIGH -> "High priority"
+            TaskPriorityEntity.LOW -> "Low priority"
+            else -> null
+        },
+        task.category?.takeIf(String::isNotBlank),
+        relation.subtasks.takeIf { it.isNotEmpty() }?.let { "$completedSubtasks/${it.size} subtasks" },
+        relation.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" }
+    ).joinToString(" · ")
+
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = DailyMindSpacing.xs),
+                .heightIn(min = 64.dp)
+                .padding(start = 4.dp, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
@@ -392,42 +427,31 @@ private fun RoomTaskRow(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (isDone) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
+                    color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = buildString {
-                        append(dueLabel)
-                        task.category?.let { append(" · $it") }
-                        if (relation.subtasks.isNotEmpty()) {
-                            append(" · $completedSubtasks/${relation.subtasks.size} subtasks")
-                        }
-                        if (relation.reminders.isNotEmpty()) {
-                            append(" · ${relation.reminders.size} reminder(s)")
-                        }
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                if (meta.isNotEmpty()) {
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (task.syncState != SyncState.SYNCED) {
                     Text(
-                        text = "Saved offline (pending sync)",
+                        text = "Not synced yet",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            Spacer(Modifier.width(DailyMindSpacing.xs))
-            DailyMindStatusChip(
-                label = task.priority.name.lowercase().replaceFirstChar { it.uppercase() },
-                containerColor = priorityColor.copy(alpha = 0.14f),
-                contentColor = priorityColor
-            )
+            if (!isDone && task.dueAtEpochMs != null) {
+                Spacer(Modifier.width(DailyMindSpacing.sm))
+                Postmark(epochMs = task.dueAtEpochMs, urgent = urgent, zone = zone)
+            }
         }
     }
 }
@@ -495,7 +519,7 @@ private fun TaskEditorSheet(
                 if (existing != null) {
                     IconButton(onClick = onDelete) {
                         Icon(
-                            Icons.Outlined.DeleteOutline,
+                            Lucide.Trash2,
                             contentDescription = "Delete task",
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -524,7 +548,7 @@ private fun TaskEditorSheet(
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
             ) {
                 TaskPriorityEntity.entries.forEach { p ->
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = priority == p,
                         onClick = { priority = p },
                         label = { Text(p.name.lowercase().replaceFirstChar { it.uppercase() }) }
@@ -538,7 +562,7 @@ private fun TaskEditorSheet(
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
             ) {
                 TaskStatusEntity.entries.forEach { s ->
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = status == s,
                         onClick = { status = s },
                         label = {
@@ -576,7 +600,7 @@ private fun TaskEditorSheet(
                         TextButton(onClick = { dueAtMs = null }) { Text("Clear") }
                     }
                     TextButton(onClick = { showDueDatePicker = true }) {
-                        Icon(Icons.Outlined.Event, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Icon(Lucide.CalendarDays, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Pick")
                     }
@@ -615,7 +639,7 @@ private fun TaskEditorSheet(
                             modifier = Modifier.weight(1f)
                         )
                         IconButton(onClick = { onDeleteSubtask(st.id) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Delete subtask", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Delete subtask", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -627,7 +651,7 @@ private fun TaskEditorSheet(
                     ) {
                         Text("• $stTitle", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                         IconButton(onClick = { draftSubtasks.removeAt(idx) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Remove subtask", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Remove subtask", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -637,14 +661,14 @@ private fun TaskEditorSheet(
                 horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                TextField(
+                OutlinedTextField(
                     value = newSubtaskTitle,
                     onValueChange = { newSubtaskTitle = it },
                     modifier = Modifier.weight(1f),
                     singleLine = true,
                     placeholder = { Text("Add subtask") },
                     shape = MaterialTheme.shapes.medium,
-                    colors = DailyMindFieldDefaults.flatColors()
+                    colors = DailyMindFieldDefaults.outlinedColors()
                 )
                 TextButton(
                     onClick = {
@@ -665,7 +689,7 @@ private fun TaskEditorSheet(
             ) {
                 Text("Reminders", style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { showReminderDatePicker = true }) {
-                    Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.AlarmClock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add reminder")
                 }
@@ -683,7 +707,7 @@ private fun TaskEditorSheet(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         IconButton(onClick = { onDeleteReminder(rem) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Delete reminder", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Delete reminder", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -700,7 +724,7 @@ private fun TaskEditorSheet(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         IconButton(onClick = { draftReminders.removeAt(idx) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Remove reminder", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Remove reminder", modifier = Modifier.size(18.dp))
                         }
                     }
                 }

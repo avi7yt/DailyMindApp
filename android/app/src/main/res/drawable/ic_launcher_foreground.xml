@@ -1,28 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DailyMind mark: an open "done" ring with a check, and a spark (the assistant) in the gap.
+<!-- DailyMind mark: a postmark (double ring, slightly turned) stamped with a check.
      Drawn inside the adaptive-icon safe zone (centre 66dp of 108dp). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Ring: 270° arc from the top, around the left and bottom, ending at the right -->
-    <path
-        android:pathData="M54,33 A21,21 0 1,0 75,54"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:fillColor="#00000000" />
-    <!-- Check -->
-    <path
-        android:pathData="M44.5,54.5 L51,61 L63.5,48"
-        android:strokeColor="#FFFFFF"
-        android:strokeWidth="6"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:fillColor="#00000000" />
-    <!-- Spark -->
-    <path
-        android:pathData="M70,29 Q71.2,36.8 79,38 Q71.2,39.2 70,47 Q68.8,39.2 61,38 Q68.8,36.8 70,29 Z"
-        android:fillColor="#FFFFFF" />
+    <group android:rotation="-8" android:pivotX="54" android:pivotY="54">
+        <!-- Outer ring -->
+        <path
+            android:pathData="M54,31.5 A22.5,22.5 0 1,1 53.99,31.5 Z"
+            android:strokeColor="#1E2B5C"
+            android:strokeWidth="4"
+            android:fillColor="#00000000" />
+        <!-- Inner ring -->
+        <path
+            android:pathData="M54,37.5 A16.5,16.5 0 1,1 53.99,37.5 Z"
+            android:strokeColor="#1E2B5C"
+            android:strokeWidth="1.6"
+            android:fillColor="#00000000" />
+        <!-- Check -->
+        <path
+            android:pathData="M46,54.5 L51.5,60 L62.5,48.5"
+            android:strokeColor="#1E2B5C"
+            android:strokeWidth="4.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:fillColor="#00000000" />
+    </group>
 </vector>

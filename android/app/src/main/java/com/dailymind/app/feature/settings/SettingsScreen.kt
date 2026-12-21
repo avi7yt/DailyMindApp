@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.settings
 
+import com.dailymind.app.feature.profile.ConnectedAppState
+import com.dailymind.app.feature.profile.ConnectedAppsGroup
 import android.app.AlarmManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -108,6 +110,11 @@ fun SettingsScreen(
     isDemoModeEnabled: Boolean,
     onToggleDemoMode: () -> Unit,
     onSendTestBriefing: () -> Unit = {},
+    connectedApps: List<ConnectedAppState> = emptyList(),
+    calendarBusy: Boolean = false,
+    onConnectGoogleCalendar: () -> Unit = {},
+    onSyncGoogleCalendar: () -> Unit = {},
+    onDisconnectGoogleCalendar: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -142,6 +149,16 @@ fun SettingsScreen(
                 title = "Theme",
                 value = preferences.themeMode.label,
                 onClick = { dialog = SettingsDialog.Theme }
+            )
+        }
+
+        if (connectedApps.isNotEmpty()) {
+            ConnectedAppsGroup(
+                connectedApps = connectedApps,
+                calendarBusy = calendarBusy,
+                onConnectGoogleCalendar = onConnectGoogleCalendar,
+                onSyncGoogleCalendar = onSyncGoogleCalendar,
+                onDisconnectGoogleCalendar = onDisconnectGoogleCalendar
             )
         }
 

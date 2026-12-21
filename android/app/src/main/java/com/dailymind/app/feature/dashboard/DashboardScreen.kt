@@ -1,53 +1,56 @@
 package com.dailymind.app.feature.dashboard
 
-import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.designsystem.component.LocalBottomBarInset
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.VerticalDivider
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import com.dailymind.app.core.profile.WeekStats
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
+import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AddTask
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Science
-import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Schedule
-import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
-import com.dailymind.app.designsystem.component.ProfileAvatar
-import androidx.compose.material.icons.outlined.WbSunny
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
-import com.dailymind.app.core.model.IntegrationConnectionState
-import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.foundation.layout.PaddingValues
-import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import com.composables.icons.lucide.ChevronRight
+import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,21 +60,37 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.CalendarPlus
+import com.composables.icons.lucide.ClipboardPaste
+import com.composables.icons.lucide.FlaskConical
+import com.composables.icons.lucide.Info
+import com.composables.icons.lucide.ListPlus
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.MessagesSquare
+import com.composables.icons.lucide.Sun
 import com.dailymind.app.core.model.CalendarScheduleItem
 import com.dailymind.app.core.model.CapturedInboxItem
+import com.dailymind.app.core.model.IntegrationConnectionState
 import com.dailymind.app.core.model.IntegrationItem
 import com.dailymind.app.core.model.WorkItem
 import com.dailymind.app.core.model.WorkUrgency
 import com.dailymind.app.core.profile.DashboardSection
 import com.dailymind.app.designsystem.component.DailyMindCard
+import com.dailymind.app.designsystem.component.DailyMindIconTile
+import com.dailymind.app.designsystem.component.DailyMindListCard
+import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSkeletonCard
 import com.dailymind.app.designsystem.component.DailyMindStatusChip
+import com.dailymind.app.designsystem.component.Postmark
+import com.dailymind.app.designsystem.component.ProfileAvatar
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
+import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
-import com.dailymind.app.designsystem.theme.SemanticWarning
+import com.dailymind.app.designsystem.theme.DailyMindTheme
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,60 +114,67 @@ fun DashboardScreen(
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isWideScreen = maxWidth >= 720.dp
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isWideScreen = maxWidth >= 720.dp
+            val contentWidth = if (isWideScreen) 1040.dp else 640.dp
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
             Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .widthIn(max = if (isWideScreen) 1040.dp else 640.dp),
-                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                DashboardHeader(
-                    uiState = uiState,
-                    onProfileClick = onOpenProfileClick
-                )
-
-                if (uiState.isShowingDemoData) {
-                    DemoDataBanner(onTurnOff = onToggleDemoMode)
-                }
-
-                QuickActionsRow(
-                    actions = uiState.quickActions,
-                    onAction = { action ->
-                        when (action.type) {
-                            DashboardQuickActionType.ADD_INFORMATION -> onAddInfoClick()
-                            DashboardQuickActionType.CREATE_TASK -> onCreateTaskClick()
-                            DashboardQuickActionType.CREATE_EVENT -> onCreateEventClick()
-                            DashboardQuickActionType.ASK_ASSISTANT -> onAskAiClick()
+                // The date is the title.
+                Column(
+                    modifier = Modifier
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .widthIn(max = contentWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = DailyMindSpacing.md)
+                        .padding(top = DailyMindSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
+                ) {
+                    DashboardHeader(uiState = uiState, onProfileClick = onOpenProfileClick)
+                    QuickActionsRow(
+                        actions = uiState.quickActions,
+                        onAction = { action ->
+                            when (action.type) {
+                                DashboardQuickActionType.ADD_INFORMATION -> onAddInfoClick()
+                                DashboardQuickActionType.CREATE_TASK -> onCreateTaskClick()
+                                DashboardQuickActionType.CREATE_EVENT -> onCreateEventClick()
+                                DashboardQuickActionType.ASK_ASSISTANT -> onAskAiClick()
+                            }
                         }
-                    }
-                )
-
-                if (uiState.isLoading) {
-                    DashboardSkeletonLayout(isWideScreen = isWideScreen)
-                } else {
-                    DashboardContent(
-                        uiState = uiState,
-                        isWideScreen = isWideScreen,
-                        onItemClick = { selectedSourceItem = it },
-                        onOpenWorkClick = onOpenWorkClick,
-                        onOpenInboxClick = onOpenInboxClick,
-                        onAskAiClick = onAskAiClick,
-                        onOpenProfileClick = onOpenProfileClick
                     )
                 }
-                Spacer(modifier = Modifier.height(DailyMindSpacing.sm))
+
+                Column(
+                    modifier = Modifier
+                        .widthIn(max = contentWidth)
+                        .fillMaxWidth()
+                        .padding(horizontal = DailyMindSpacing.md)
+                        .padding(top = DailyMindSpacing.lg, bottom = DailyMindSpacing.xl + LocalBottomBarInset.current),
+                    verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.lg)
+                ) {
+                    if (uiState.isShowingDemoData) {
+                        DemoDataBanner(onTurnOff = onToggleDemoMode)
+                    }
+                    if (uiState.isLoading) {
+                        DashboardSkeletonLayout(isWideScreen = isWideScreen)
+                    } else {
+                        DashboardContent(
+                            uiState = uiState,
+                            isWideScreen = isWideScreen,
+                            onItemClick = { selectedSourceItem = it },
+                            onOpenWorkClick = onOpenWorkClick,
+                            onOpenInboxClick = onOpenInboxClick,
+                            onAskAiClick = onAskAiClick,
+                            onOpenProfileClick = onOpenProfileClick
+                        )
+                    }
+                }
             }
         }
-    }
     }
 
     selectedSourceItem?.let { payload ->
@@ -166,29 +192,22 @@ private fun DashboardHeader(
     uiState: DashboardUiState,
     onProfileClick: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = DailyMindSpacing.xs),
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
-        ) {
+    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = uiState.formattedDate,
-                style = MaterialTheme.typography.labelLarge,
+                text = uiState.weekdayLabel,
+                style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                text = "${uiState.greeting}, ${uiState.userName}",
-                style = MaterialTheme.typography.headlineLarge,
-                color = MaterialTheme.colorScheme.onBackground
+                text = uiState.dateTitle,
+                style = MaterialTheme.typography.displaySmall,
+                color = MaterialTheme.colorScheme.onSurface
             )
             if (!uiState.isLoading) {
+                Spacer(Modifier.height(DailyMindSpacing.xxs))
                 Text(
-                    text = uiState.daySummary,
+                    text = uiState.briefing?.headline ?: uiState.daySummary,
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -198,7 +217,7 @@ private fun DashboardHeader(
         ProfileAvatar(
             initials = uiState.userInitials,
             photoPath = uiState.userPhotoPath,
-            size = 44.dp,
+            size = 40.dp,
             contentDescription = "Profile",
             onClick = onProfileClick
         )
@@ -210,7 +229,7 @@ private fun DemoDataBanner(onTurnOff: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh
+        color = MaterialTheme.colorScheme.surfaceVariant
     ) {
         Row(
             modifier = Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs),
@@ -218,7 +237,7 @@ private fun DemoDataBanner(onTurnOff: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
             Icon(
-                Icons.Outlined.Science,
+                Lucide.FlaskConical,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(18.dp)
@@ -253,27 +272,27 @@ private fun QuickActionsRow(
             modifier = Modifier.weight(1f)
         )
         secondary.forEach { action ->
-            FilledTonalIconButton(
+            OutlinedIconButton(
                 onClick = { onAction(action) },
-                // Same height and corner radius as the primary button beside it.
                 modifier = Modifier.size(48.dp),
                 shape = ButtonShape,
-                colors = IconButtonDefaults.filledTonalIconButtonColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = IconButtonDefaults.outlinedIconButtonColors(
+                    containerColor = DailyMindTheme.colors.cardSurface,
                     contentColor = MaterialTheme.colorScheme.onSurface
                 )
             ) {
-                Icon(actionIcon(action.type), contentDescription = action.label)
+                Icon(actionIcon(action.type), contentDescription = action.label, modifier = Modifier.size(20.dp))
             }
         }
     }
 }
 
 private fun actionIcon(type: DashboardQuickActionType): ImageVector = when (type) {
-    DashboardQuickActionType.ADD_INFORMATION -> Icons.Outlined.Inbox
-    DashboardQuickActionType.CREATE_TASK -> Icons.Outlined.AddTask
-    DashboardQuickActionType.CREATE_EVENT -> Icons.Outlined.Event
-    DashboardQuickActionType.ASK_ASSISTANT -> Icons.Outlined.AutoAwesome
+    DashboardQuickActionType.ADD_INFORMATION -> Lucide.ClipboardPaste
+    DashboardQuickActionType.CREATE_TASK -> Lucide.ListPlus
+    DashboardQuickActionType.CREATE_EVENT -> Lucide.CalendarPlus
+    DashboardQuickActionType.ASK_ASSISTANT -> Lucide.MessagesSquare
 }
 
 @Composable
@@ -286,14 +305,18 @@ private fun DashboardContent(
     onAskAiClick: () -> Unit,
     onOpenProfileClick: () -> Unit
 ) {
-    // Only show the apps card once something is actually connected; the full list lives in Settings.
-    val hasConnectedApps = uiState.integrations.any { it.state != IntegrationConnectionState.NOT_CONNECTED }
+    // Week stats lead the page whenever there is any task history; connected apps live in Settings.
+    uiState.weekStats?.let { stats ->
+        WeekStatsSection(
+            stats = stats,
+            overdue = uiState.priorities.count { it.urgency == WorkUrgency.OVERDUE },
+            today = uiState.today,
+            onOpenWorkClick = onOpenWorkClick
+        )
+    }
 
     if (!uiState.hasWorkContent) {
         TodayEmptyState()
-        if (hasConnectedApps && DashboardSection.INTEGRATIONS in uiState.configuration.visibleSections) {
-            IntegrationsSection(uiState.integrations, onOpenProfileClick)
-        }
         return
     }
 
@@ -311,17 +334,15 @@ private fun DashboardContent(
                 onItemClick = onItemClick,
                 onOpenInboxClick = onOpenInboxClick
             )
-            DashboardSection.INTEGRATIONS ->
-                if (hasConnectedApps) IntegrationsSection(uiState.integrations, onOpenProfileClick)
+            // Connected apps are managed in Settings, not on Today.
+            DashboardSection.INTEGRATIONS -> Unit
         }
     }
 
     if (!isWideScreen) {
-        uiState.configuration.sectionOrder.forEach { section ->
-            renderSection(section)
-        }
+        uiState.configuration.sectionOrder.forEach { section -> renderSection(section) }
     } else {
-        // Primary intelligence (Briefing, Priorities, Recent info) left; Schedule & Apps right
+        // Briefing, priorities and recent information on the left; schedule and apps on the right.
         val primaryColumnSections = uiState.configuration.sectionOrder.filter {
             it == DashboardSection.BRIEFING ||
                 it == DashboardSection.PRIORITIES ||
@@ -332,21 +353,93 @@ private fun DashboardContent(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.lg),
             verticalAlignment = Alignment.Top
         ) {
             Column(
                 modifier = Modifier.weight(1.2f),
-                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
+                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.lg)
             ) {
                 primaryColumnSections.forEach { renderSection(it) }
             }
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
+                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.lg)
             ) {
                 secondaryColumnSections.forEach { renderSection(it) }
             }
+        }
+    }
+}
+
+/** A titled group: heading with an optional action, then its card. */
+@Composable
+private fun SlipSection(
+    title: String,
+    trailing: @Composable (() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            trailing?.invoke()
+        }
+        content()
+    }
+}
+
+/** One row in a list card: title, meta line and an optional postmark. */
+@Composable
+private fun Slip(
+    title: String,
+    meta: String,
+    onClick: () -> Unit,
+    metaIsAlert: Boolean = false,
+    trailing: @Composable (() -> Unit)? = null
+) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 64.dp)
+                .padding(start = DailyMindSpacing.md, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (meta.isNotBlank()) {
+                    Text(
+                        meta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (metaIsAlert) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            trailing?.invoke()
         }
     }
 }
@@ -357,24 +450,11 @@ private fun TodayEmptyState() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = DailyMindSpacing.xxl),
+            .padding(vertical = DailyMindSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            modifier = Modifier.size(56.dp)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    Icons.Outlined.WbSunny,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-        }
+        DailyMindIconTile(Lucide.Sun)
         Spacer(Modifier.height(DailyMindSpacing.xxs))
         Text(
             "Your day is clear",
@@ -382,7 +462,7 @@ private fun TodayEmptyState() {
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            "Add a task or event and it will show up here.",
+            "Paste a message or add a task, and it shows up here.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -397,80 +477,67 @@ private fun BriefingCard(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hasExplanation = !briefing.explanation.isNullOrBlank()
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .animateContentSize(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
-    ) {
-        Column(
-            modifier = Modifier.padding(
-                start = 18.dp,
-                end = DailyMindSpacing.xxs,
-                top = DailyMindSpacing.xxs,
-                bottom = DailyMindSpacing.xxs
-            ),
-            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
-            ) {
-                Icon(
-                    Icons.Outlined.AutoAwesome,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = if (briefing.isAiGenerated) "AI daily briefing" else "Workspace status",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.weight(1f)
-                )
-                if (briefing.isAiGenerated) {
-                    DailyMindStatusChip(label = "AI suggestion")
-                }
-                if (hasExplanation) {
-                    IconButton(onClick = { expanded = !expanded }) {
-                        Icon(
-                            Icons.Outlined.Info,
-                            contentDescription = if (expanded) "Hide explanation" else "Why am I seeing this?",
-                            tint = if (expanded) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp)
-                        )
-                    }
-                } else {
-                    Spacer(Modifier.height(48.dp))
-                }
-            }
-            Column(
-                modifier = Modifier.padding(end = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
-            ) {
-                Text(briefing.headline, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    briefing.summary,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                AnimatedVisibility(visible = expanded && hasExplanation) {
-                    Text(
-                        briefing.explanation.orEmpty(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = DailyMindSpacing.xxs)
+    SlipSection(
+        title = "Daily briefing",
+        trailing = {
+            if (briefing.isAiGenerated) DailyMindStatusChip(label = "AI suggestion")
+            if (hasExplanation) {
+                IconButton(onClick = { expanded = !expanded }) {
+                    Icon(
+                        Lucide.Info,
+                        contentDescription = if (expanded) "Hide explanation" else "Why am I seeing this?",
+                        tint = if (expanded) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
                     )
                 }
             }
-            TextButton(
-                onClick = onAskAiClick,
-                contentPadding = PaddingValues(horizontal = 0.dp, vertical = 8.dp)
-            ) {
-                Text("Ask Assistant")
+        }
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
+            shape = MaterialTheme.shapes.medium,
+            color = DailyMindTheme.colors.cardSurface,
+            border = DailyMindTheme.cardBorder
+        ) {
+            Column {
+                Column(Modifier.padding(DailyMindSpacing.md)) {
+                    Text(
+                        briefing.summary,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    AnimatedVisibility(visible = expanded && hasExplanation) {
+                        Text(
+                            briefing.explanation.orEmpty(),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = DailyMindSpacing.xs)
+                        )
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = onAskAiClick)
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = DailyMindSpacing.md),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Ask Assistant",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        Lucide.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
@@ -483,24 +550,28 @@ private fun PrioritiesSection(
     onOpenWorkClick: () -> Unit
 ) {
     if (priorities.isEmpty()) return
-    val visibleItems = priorities.take(3)
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "Priorities",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f)
-            )
-            TextButton(onClick = onOpenWorkClick) { Text("View work") }
-        }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        visibleItems.forEachIndexed { index, task ->
-            PriorityItem(
-                task = task,
+    SlipSection(
+        title = "Priorities",
+        trailing = { TextButton(onClick = onOpenWorkClick) { Text("View work") } }
+    ) {
+        DailyMindListCard(priorities.take(3)) { task ->
+            val urgent = task.urgency == WorkUrgency.OVERDUE || task.priorityLabel == "Urgent"
+            // The postmark carries the due date, so the meta line only adds priority and status.
+            val meta = listOfNotNull(
+                if (task.urgency == WorkUrgency.OVERDUE) "Overdue" else null,
+                when (task.priorityLabel) {
+                    "Urgent" -> "Urgent"
+                    "High" -> "High priority"
+                    "Low" -> "Low priority"
+                    else -> null
+                },
+                task.statusLabel.takeIf { it == "In progress" },
+                task.dueLabel.takeIf { task.dueAtEpochMs == null }
+            ).joinToString(" · ")
+            Slip(
+                title = task.title,
+                meta = meta,
+                metaIsAlert = task.urgency == WorkUrgency.OVERDUE,
                 onClick = {
                     onItemClick(
                         SelectedSourcePayload(
@@ -509,70 +580,9 @@ private fun PrioritiesSection(
                             source = task.source
                         )
                     )
-                }
-            )
-            if (index < visibleItems.lastIndex) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PriorityItem(task: WorkItem, onClick: () -> Unit) {
-    val accent = when (task.urgency) {
-        WorkUrgency.OVERDUE -> MaterialTheme.colorScheme.error
-        WorkUrgency.TODAY -> SemanticWarning
-        WorkUrgency.UPCOMING -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    // The badge already conveys urgency, so the status is only shown when it adds information.
-    val meta = listOfNotNull(
-        task.dueLabel,
-        task.statusLabel.takeIf { it == "In progress" }
-    ).joinToString(" · ")
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.small, color = Color.Transparent) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = DailyMindSpacing.sm),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
-        ) {
-            Icon(
-                imageVector = if (task.urgency == WorkUrgency.OVERDUE || task.isProjectRisk) {
-                    Icons.Outlined.WarningAmber
-                } else {
-                    Icons.Outlined.TaskAlt
                 },
-                contentDescription = null,
-                tint = accent,
-                modifier = Modifier.size(20.dp)
+                trailing = task.dueAtEpochMs?.let { due -> { Postmark(epochMs = due, urgent = urgent) } }
             )
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    task.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    meta,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (task.urgency == WorkUrgency.OVERDUE) MaterialTheme.colorScheme.error
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            if (task.urgency == WorkUrgency.UPCOMING) {
-                DailyMindStatusChip(label = task.priorityLabel)
-            } else {
-                DailyMindStatusChip(
-                    label = task.priorityLabel,
-                    containerColor = accent.copy(alpha = 0.14f),
-                    contentColor = accent
-                )
-            }
         }
     }
 }
@@ -583,19 +593,24 @@ private fun ScheduleSection(
     onItemClick: (SelectedSourcePayload) -> Unit
 ) {
     if (events.isEmpty()) return
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Today's schedule", style = MaterialTheme.typography.titleMedium)
-            DailyMindStatusChip(label = events.size.toString())
+    SlipSection(
+        title = "Today's schedule",
+        trailing = {
+            Text(
+                events.size.toString(),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        events.forEachIndexed { index, event ->
-            ScheduleItem(
-                event = event,
+    ) {
+        DailyMindListCard(events) { event ->
+            Slip(
+                title = event.title,
+                meta = listOfNotNull(
+                    event.timeLabel.takeIf { event.startsAtEpochMs == null || event.isAllDay },
+                    event.location?.takeIf(String::isNotBlank),
+                    event.category
+                ).joinToString(" · "),
                 onClick = {
                     onItemClick(
                         SelectedSourcePayload(
@@ -604,43 +619,10 @@ private fun ScheduleSection(
                             source = event.source
                         )
                     )
+                },
+                trailing = event.startsAtEpochMs?.takeIf { !event.isAllDay }?.let { start ->
+                    { Postmark(epochMs = start, dateOnly = false) }
                 }
-            )
-            if (index < events.lastIndex) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ScheduleItem(event: CalendarScheduleItem, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.small, color = Color.Transparent) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = DailyMindSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    event.title,
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.width(DailyMindSpacing.xs))
-                DailyMindStatusChip(label = event.category)
-            }
-            MetadataRow(
-                Icons.Outlined.Schedule,
-                listOfNotNull(event.timeLabel, event.location?.takeIf(String::isNotBlank))
-                    .joinToString(" · ")
             )
         }
     }
@@ -653,137 +635,170 @@ private fun RecentInformationSection(
     onOpenInboxClick: () -> Unit
 ) {
     if (information.isEmpty()) return
-    val visible = information.take(3)
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Recent information", style = MaterialTheme.typography.titleMedium)
-            TextButton(onClick = onOpenInboxClick) { Text("Open Inbox") }
-        }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        visible.forEachIndexed { index, item ->
-            Surface(
+    SlipSection(
+        title = "Recent information",
+        trailing = { TextButton(onClick = onOpenInboxClick) { Text("Open Inbox") } }
+    ) {
+        DailyMindListCard(information.take(3)) { item ->
+            Slip(
+                title = item.title,
+                meta = listOfNotNull(item.source.application, item.timeLabel).joinToString(" · "),
                 onClick = {
                     onItemClick(
-                        SelectedSourcePayload(
-                            title = item.title,
-                            detail = item.summary,
-                            source = item.source
-                        )
-                    )
-                },
-                shape = MaterialTheme.shapes.small,
-                color = Color.Transparent
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = DailyMindSpacing.sm),
-                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                ) {
-                    Text(
-                        item.title,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        listOfNotNull(item.source.application, item.timeLabel).joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        SelectedSourcePayload(title = item.title, detail = item.summary, source = item.source)
                     )
                 }
-            }
-            if (index < visible.lastIndex) {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            }
+            )
         }
     }
 }
 
+/**
+ * "This week": four figures in one card (done, on time, streak, overdue), then how many tasks
+ * were finished on each of the last 7 days. Overdue is the only figure that can turn red.
+ */
 @Composable
-private fun IntegrationsSection(
-    integrations: List<IntegrationItem>,
-    onOpenProfileClick: () -> Unit
+private fun WeekStatsSection(
+    stats: WeekStats,
+    overdue: Int,
+    today: LocalDate,
+    onOpenWorkClick: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    val visible = if (expanded) integrations else integrations.take(3)
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text("Connected applications", style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "Only approved connections appear here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TextButton(onClick = onOpenProfileClick) { Text("Manage") }
+    SlipSection(
+        title = "This week",
+        trailing = {
+            Text(
+                "Last 7 days",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        visible.forEach { integration ->
+    ) {
+        DailyMindCard(onClick = onOpenWorkClick) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = DailyMindSpacing.xs),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .height(IntrinsicSize.Min)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(integration.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        integration.detail,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(DailyMindSpacing.xs))
-                DailyMindStatusChip(
-                    label = integration.state.label,
-                    containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                StatCell(stats.tasksDone.toString(), "Done", Modifier.weight(1f))
+                StatDivider()
+                StatCell(
+                    // Nothing was due: a dash reads better than "0/0".
+                    if (stats.dueTotal == 0) "–" else "${stats.onTime}/${stats.dueTotal}",
+                    "On time",
+                    Modifier.weight(1f)
+                )
+                StatDivider()
+                StatCell(stats.dayStreak.toString(), "Day streak", Modifier.weight(1f))
+                StatDivider()
+                StatCell(
+                    overdue.toString(),
+                    "Overdue",
+                    Modifier.weight(1f),
+                    valueColor = if (overdue > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
                 )
             }
-        }
-        if (integrations.size > 3) {
-            TextButton(onClick = { expanded = !expanded }) {
-                Text(if (expanded) "Show less" else "Show all applications")
-            }
+            Spacer(Modifier.height(DailyMindSpacing.md))
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Spacer(Modifier.height(DailyMindSpacing.md))
+            DoneByDayStrip(stats.doneByDay, today)
+            Spacer(Modifier.height(DailyMindSpacing.sm))
+            Text(
+                weekComparison(stats.tasksDone, stats.previousWeekDone),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
 @Composable
-private fun MetadataRow(icon: ImageVector, label: String) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+private fun StatCell(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+    valueColor: Color = MaterialTheme.colorScheme.onSurface
+) {
+    Column(
+        modifier = modifier.padding(horizontal = DailyMindSpacing.xxs),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(
-            icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(15.dp)
-        )
+        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)
         Text(
             label,
-            style = MaterialTheme.typography.bodyMedium,
+            style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            textAlign = TextAlign.Center,
+            maxLines = 2
         )
     }
+}
+
+@Composable
+private fun StatDivider() {
+    VerticalDivider(
+        modifier = Modifier.fillMaxHeight().padding(vertical = DailyMindSpacing.xxs),
+        color = MaterialTheme.colorScheme.outlineVariant
+    )
+}
+
+/** Seven columns, oldest day first; today's bar is ink, the rest are muted. */
+@Composable
+private fun DoneByDayStrip(doneByDay: List<Int>, today: LocalDate) {
+    val max = (doneByDay.maxOrNull() ?: 0).coerceAtLeast(1)
+    val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
+    val spoken = days.zip(doneByDay).joinToString(", ") { (day, count) ->
+        "${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} $count"
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) { contentDescription = "Tasks done per day: $spoken" },
+        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
+        verticalAlignment = Alignment.Bottom
+    ) {
+        days.zip(doneByDay).forEachIndexed { index, (day, count) ->
+            val isToday = index == days.lastIndex
+            Column(
+                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    if (count > 0) count.toString() else "",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(2.dp))
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(if (count == 0) 2.dp else 40.dp * count / max)
+                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
+                        .background(
+                            when {
+                                count == 0 -> MaterialTheme.colorScheme.outlineVariant
+                                isToday -> MaterialTheme.colorScheme.primary
+                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
+                            }
+                        )
+                )
+                Spacer(Modifier.height(DailyMindSpacing.xxs))
+                Text(
+                    day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
+                    color = if (isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+private fun weekComparison(done: Int, previous: Int): String = when {
+    done == 0 && previous == 0 -> "Nothing finished in the last two weeks yet"
+    done > previous -> "${done - previous} more than the week before"
+    done < previous -> "${previous - done} fewer than the week before"
+    else -> "Same as the week before"
 }
 
 @Composable
@@ -797,7 +812,7 @@ private fun DashboardSkeletonLayout(isWideScreen: Boolean) {
     } else {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.lg)
         ) {
             Column(
                 modifier = Modifier.weight(1.2f),

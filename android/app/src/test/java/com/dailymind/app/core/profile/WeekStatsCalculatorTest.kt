@@ -45,4 +45,23 @@ class WeekStatsCalculatorTest {
         val broken = WeekStatsCalculator.compute(listOf(task(null, at(19, 10))), now)
         assertEquals(0, broken.dayStreak)
     }
+
+    @Test
+    fun `splits completions by day and counts the week before`() {
+        val stats = WeekStatsCalculator.compute(
+            listOf(
+                task(null, at(21, 9)),
+                task(null, at(21, 11)),
+                task(null, at(19, 12)),
+                task(null, at(15, 0, 1)),   // first day of the window
+                task(null, at(14, 23)),     // previous week
+                task(null, at(8, 10)),      // previous week, first day
+                task(null, at(7, 10)),      // older: not counted
+            ),
+            now
+        )
+        assertEquals(listOf(1, 0, 0, 0, 1, 0, 2), stats.doneByDay)
+        assertEquals(4, stats.tasksDone)
+        assertEquals(2, stats.previousWeekDone)
+    }
 }

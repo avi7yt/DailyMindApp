@@ -322,7 +322,9 @@ class AuthViewModel @Inject constructor(
             nameErr = "Please enter at least 2 characters for your name"
             hasError = true
         }
-        if (cleanTimezone.isBlank() || !cleanTimezone.contains("/")) {
+        if (cleanTimezone.isBlank() || !cleanTimezone.contains("/") ||
+            runCatching { java.time.ZoneId.of(cleanTimezone) }.isFailure
+        ) {
             tzErr = "Use an IANA timezone like Asia/Kolkata"
             hasError = true
         }

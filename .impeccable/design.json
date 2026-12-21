@@ -1,0 +1,640 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-21T20:49:43.038649+00:00",
+  "title": "Design System: DailyMind",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Postmark Ink",
+        "canonical": "#1E2B5C",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "on-ink": {
+        "role": "primary",
+        "displayName": "On Ink",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "letter-blue": {
+        "role": "primary-container",
+        "displayName": "Letter Blue",
+        "canonical": "#DCE8F2",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "shell-blue": {
+        "role": "neutral",
+        "displayName": "Shell Blue",
+        "canonical": "#DFE9F2",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "page": {
+        "role": "neutral",
+        "displayName": "Page",
+        "canonical": "#F3F6F9",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "slip": {
+        "role": "neutral",
+        "displayName": "Slip",
+        "canonical": "#FCFDFE",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text Ink",
+        "canonical": "#172347",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "ink-muted": {
+        "role": "secondary",
+        "displayName": "Muted Ink",
+        "canonical": "#4A5888",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#D5DFEA",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "canonical": "#8592B4",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "postbox-red": {
+        "role": "tertiary",
+        "displayName": "Post-box Red",
+        "canonical": "#C8102E",
+        "tonalRamp": [
+          "#3A0610",
+          "#6E0717",
+          "#A00C25",
+          "#C8102E",
+          "#E2525F",
+          "#FF8A8F",
+          "#FBE3E6",
+          "#FFF3F4"
+        ]
+      },
+      "postbox-red-container": {
+        "role": "tertiary-container",
+        "displayName": "Post-box Red Container",
+        "canonical": "#FBE3E6",
+        "tonalRamp": [
+          "#3A0610",
+          "#6E0717",
+          "#A00C25",
+          "#C8102E",
+          "#E2525F",
+          "#FF8A8F",
+          "#FBE3E6",
+          "#FFF3F4"
+        ]
+      },
+      "error": {
+        "role": "error",
+        "displayName": "Error",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "#410E0B",
+          "#6B140F",
+          "#8C1D14",
+          "#B3261E",
+          "#DC5A50",
+          "#FFB4AB",
+          "#FBE3E1",
+          "#FFF5F4"
+        ]
+      },
+      "success": {
+        "role": "status",
+        "displayName": "Success",
+        "canonical": "#1F7A4D",
+        "tonalRamp": [
+          "#0B2A1B",
+          "#17402C",
+          "#1A5E3C",
+          "#1F7A4D",
+          "#4FA67A",
+          "#7FD3A5",
+          "#DDF1E6",
+          "#F1FAF5"
+        ]
+      },
+      "warning": {
+        "role": "status",
+        "displayName": "Warning",
+        "canonical": "#9A5B00",
+        "tonalRamp": [
+          "#2E1B00",
+          "#4A3305",
+          "#73450A",
+          "#9A5B00",
+          "#C98A2A",
+          "#F5C36B",
+          "#FBEED3",
+          "#FEF8EC"
+        ]
+      },
+      "info": {
+        "role": "status",
+        "displayName": "Info",
+        "canonical": "#1F5FA6",
+        "tonalRamp": [
+          "#0B2140",
+          "#173356",
+          "#1A4A80",
+          "#1F5FA6",
+          "#5C92CF",
+          "#9CC3F0",
+          "#DCE8F5",
+          "#F1F6FC"
+        ]
+      },
+      "ink-dark": {
+        "role": "primary",
+        "displayName": "Postmark Ink (dark)",
+        "canonical": "#C9D8F0",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "on-ink-dark": {
+        "role": "primary",
+        "displayName": "On Ink (dark)",
+        "canonical": "#12204A",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "letter-blue-dark": {
+        "role": "primary-container",
+        "displayName": "Letter Blue (dark)",
+        "canonical": "#22325C",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "shell-blue-dark": {
+        "role": "neutral",
+        "displayName": "Shell Blue (dark)",
+        "canonical": "#15213A",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "page-dark": {
+        "role": "neutral",
+        "displayName": "Page (dark)",
+        "canonical": "#0C1424",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "slip-dark": {
+        "role": "neutral",
+        "displayName": "Slip (dark)",
+        "canonical": "#111B2E",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "text-dark": {
+        "role": "neutral",
+        "displayName": "Text Ink (dark)",
+        "canonical": "#E6ECF5",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "ink-muted-dark": {
+        "role": "secondary",
+        "displayName": "Muted Ink (dark)",
+        "canonical": "#A3B1CF",
+        "tonalRamp": [
+          "#0E1530",
+          "#1E2B5C",
+          "#34437A",
+          "#4A5888",
+          "#8592B4",
+          "#C9D8F0",
+          "#DCE8F2",
+          "#EEF3F8"
+        ]
+      },
+      "hairline-dark": {
+        "role": "neutral",
+        "displayName": "Hairline (dark)",
+        "canonical": "#223150",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "outline-dark": {
+        "role": "neutral",
+        "displayName": "Outline (dark)",
+        "canonical": "#5D6C90",
+        "tonalRamp": [
+          "#0C1424",
+          "#15213A",
+          "#22325C",
+          "#5D6C90",
+          "#CBD9E7",
+          "#DFE9F2",
+          "#F3F6F9",
+          "#FCFDFE"
+        ]
+      },
+      "postbox-red-dark": {
+        "role": "tertiary",
+        "displayName": "Post-box Red (dark)",
+        "canonical": "#FF8A8F",
+        "tonalRamp": [
+          "#3A0610",
+          "#6E0717",
+          "#A00C25",
+          "#C8102E",
+          "#E2525F",
+          "#FF8A8F",
+          "#FBE3E6",
+          "#FFF3F4"
+        ]
+      },
+      "postbox-red-container-dark": {
+        "role": "tertiary-container",
+        "displayName": "Post-box Red Container (dark)",
+        "canonical": "#5A1320",
+        "tonalRamp": [
+          "#3A0610",
+          "#6E0717",
+          "#A00C25",
+          "#C8102E",
+          "#E2525F",
+          "#FF8A8F",
+          "#FBE3E6",
+          "#FFF3F4"
+        ]
+      },
+      "error-dark": {
+        "role": "error",
+        "displayName": "Error (dark)",
+        "canonical": "#FFB4AB",
+        "tonalRamp": [
+          "#410E0B",
+          "#6B140F",
+          "#8C1D14",
+          "#B3261E",
+          "#DC5A50",
+          "#FFB4AB",
+          "#FBE3E1",
+          "#FFF5F4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "The Today date title; one per screen at most."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Sheet and dialog headings."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section heads, month name."
+      },
+      "title-bar": {
+        "displayName": "Top bar title",
+        "purpose": "TopAppBar titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Slip titles and briefing text."
+      },
+      "body-meta": {
+        "displayName": "Meta",
+        "purpose": "Slip meta lines."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Buttons."
+      },
+      "postmark-date": {
+        "displayName": "Postmark date",
+        "purpose": "Date inside the postmark only."
+      },
+      "postmark-time": {
+        "displayName": "Postmark time",
+        "purpose": "Time inside the postmark only."
+      }
+    },
+    "shadows": [
+      {
+        "name": "none",
+        "value": "0dp (DailyMindTheme.colors.cardShadow)",
+        "purpose": "Flat system; depth from tonal steps and 1dp hairlines."
+      }
+    ],
+    "motion": [
+      {
+        "name": "settle-easing",
+        "value": "cubic-bezier(0.05, 0.7, 0.1, 1)",
+        "purpose": "SettleEasing in DailyMindNav.kt for screen transitions."
+      },
+      {
+        "name": "push-enter",
+        "value": "slideIn 1/4 width 300ms settle + fadeIn 200ms",
+        "purpose": "Pushed screen (Settings, Profile, details) entering."
+      },
+      {
+        "name": "push-pop-exit",
+        "value": "slideOut 1/4 width 240ms settle + fadeOut 180ms",
+        "purpose": "Pushed screen leaving on back."
+      },
+      {
+        "name": "tab-enter",
+        "value": "fadeIn 220ms + scaleIn from 0.97 260ms, 60ms delay, settle",
+        "purpose": "Switching top-level tabs."
+      },
+      {
+        "name": "tab-exit",
+        "value": "fadeOut 90ms",
+        "purpose": "Outgoing tab."
+      },
+      {
+        "name": "press-scale",
+        "value": "tween 80ms in / 160ms out",
+        "purpose": "Primary and tonal button press feedback."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "compact",
+        "value": "NavigationSuiteScaffold: bar"
+      },
+      {
+        "name": "medium+",
+        "value": "NavigationSuiteScaffold: rail"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Slip",
+      "kind": "card",
+      "refersTo": "slip",
+      "description": "Item row: white paper, hairline border, title and meta, postmark column on the right.",
+      "html": "<button class=\"ds-slip\"><span class=\"ds-slip-text\"><span class=\"ds-slip-title\">Call mom</span><span class=\"ds-slip-meta\">Task</span></span><span class=\"ds-postmark\"><b>25 DEC</b><i>5:00 PM</i></span></button>",
+      "css": ".ds-slip{font-family: Hind, system-ui, sans-serif;display:flex;align-items:center;gap:12px;width:100%;min-height:64px;padding:10px 12px 10px 16px;background:#FCFDFE;color:#172347;border:1px solid #D5DFEA;border-radius:12px;text-align:left;cursor:pointer}.ds-slip:hover{background:#F7F9FC}.ds-slip:focus-visible{outline:2px solid #1E2B5C;outline-offset:2px}.ds-slip:active{background:#DFE9F2}.ds-slip-text{flex:1;display:flex;flex-direction:column;gap:2px}.ds-slip-title{font-size:16px;line-height:24px}.ds-slip-meta{font-size:14px;line-height:20px;color:#4A5888}.ds-postmark{width:56px;height:56px;border-radius:50%;border:1.6px solid #1E2B5C;box-shadow:inset 0 0 0 2.2px #FCFDFE,inset 0 0 0 3px rgba(30,43,92,.55);transform:rotate(-6deg);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#1E2B5C;font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}.ds-postmark b{font-size:13px;line-height:14px;font-weight:600}.ds-postmark i{font-style:normal;font-size:12px;line-height:13px;font-weight:500}"
+    },
+    {
+      "name": "Postmark (urgent)",
+      "kind": "custom",
+      "refersTo": "postmark-urgent",
+      "description": "Due-date stamp in post-box red; overdue or Urgent tasks only.",
+      "html": "<span class=\"ds-postmark-red\"><b>22 DEC</b><i>9:00 AM</i></span>",
+      "css": ".ds-postmark-red{width:56px;height:56px;border-radius:50%;border:1.6px solid #C8102E;box-shadow:inset 0 0 0 2.2px #FCFDFE,inset 0 0 0 3px rgba(200,16,46,.55);transform:rotate(-6deg);display:inline-flex;flex-direction:column;align-items:center;justify-content:center;color:#C8102E;font-family:'Barlow Condensed',sans-serif;font-variant-numeric:tabular-nums}.ds-postmark-red b{font-size:13px;line-height:14px;font-weight:600}.ds-postmark-red i{font-style:normal;font-size:12px;line-height:13px;font-weight:500}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ink fill, one per view.",
+      "html": "<button class=\"ds-btn-primary\">Paste a message</button>",
+      "css": ".ds-btn-primary{font-family: Hind, system-ui, sans-serif;min-height:48px;padding:0 24px;background:#1E2B5C;color:#FFFFFF;border:none;border-radius:12px;font-size:14px;line-height:20px;font-weight:500;letter-spacing:.1px;cursor:pointer;transition:transform 160ms}.ds-btn-primary:hover{background:#34437A}.ds-btn-primary:focus-visible{outline:2px solid #1E2B5C;outline-offset:2px}.ds-btn-primary:active{transform:scale(.97);transition-duration:80ms}"
+    },
+    {
+      "name": "Tonal Button",
+      "kind": "button",
+      "refersTo": "button-tonal",
+      "description": "Letter-blue secondary action.",
+      "html": "<button class=\"ds-btn-tonal\">Add task</button>",
+      "css": ".ds-btn-tonal{font-family: Hind, system-ui, sans-serif;min-height:48px;padding:0 24px;background:#DCE8F2;color:#1E2B5C;border:none;border-radius:12px;font-size:14px;line-height:20px;font-weight:500;cursor:pointer;transition:transform 160ms}.ds-btn-tonal:hover{background:#CBD9E7}.ds-btn-tonal:focus-visible{outline:2px solid #1E2B5C;outline-offset:2px}.ds-btn-tonal:active{transform:scale(.97);transition-duration:80ms}"
+    },
+    {
+      "name": "Navigation Bar",
+      "kind": "nav",
+      "refersTo": "nav-bar",
+      "description": "Shell-blue bar, ink pill on the selected tab.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-item ds-nav-on\" href=\"#\"><span class=\"ds-nav-pill\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"12\" cy=\"12\" r=\"4\"/></svg></span>Today</a><a class=\"ds-nav-item\" href=\"#\"><span class=\"ds-nav-pill\"><svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><rect x=\"3\" y=\"4\" width=\"18\" height=\"18\" rx=\"2\"/><path d=\"M3 10h18\"/></svg></span>Calendar</a></nav>",
+      "css": ".ds-nav{font-family: Hind, system-ui, sans-serif;display:flex;background:#DFE9F2;padding:12px 0}.ds-nav-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;color:#4A5888;font-size:12px;line-height:16px;font-weight:500;text-decoration:none}.ds-nav-pill{display:flex;align-items:center;justify-content:center;width:64px;height:32px;border-radius:999px}.ds-nav-on{color:#172347;font-weight:600}.ds-nav-on .ds-nav-pill{background:#1E2B5C;color:#FFFFFF}.ds-nav-item:hover .ds-nav-pill{background:#CBD9E7}.ds-nav-on:hover .ds-nav-pill{background:#1E2B5C}.ds-nav-item:focus-visible{outline:2px solid #1E2B5C}.ds-nav-item:active .ds-nav-pill{transform:scale(.97)}"
+    },
+    {
+      "name": "Day Cell",
+      "kind": "custom",
+      "refersTo": "day-cell-selected",
+      "description": "Month grid cell: selected ink tile, today ring, up to three marks.",
+      "html": "<div class=\"ds-days\"><button class=\"ds-day\">21</button><button class=\"ds-day ds-day-today\"><span>22</span></button><button class=\"ds-day ds-day-sel\">23<i class=\"ds-marks\"><u></u><u></u></i></button></div>",
+      "css": ".ds-days{font-family: Hind, system-ui, sans-serif;display:flex;background:#FCFDFE;border-top:1px solid #D5DFEA}.ds-day{flex:1;height:52px;margin:2px;border:none;border-radius:10px;background:transparent;color:#172347;font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}.ds-day:hover{background:#F3F6F9}.ds-day:focus-visible{outline:2px solid #1E2B5C}.ds-day:active{background:#DFE9F2}.ds-day-today span{width:28px;height:28px;border:1.5px solid #1E2B5C;border-radius:50%;display:flex;align-items:center;justify-content:center}.ds-day-sel,.ds-day-sel:hover{background:#1E2B5C;color:#FFFFFF}.ds-marks{display:flex;gap:3px}.ds-marks u{width:4px;height:4px;border-radius:2px;background:rgba(255,255,255,.8)}"
+    },
+    {
+      "name": "Segmented View Switch",
+      "kind": "chip",
+      "refersTo": "nav-indicator",
+      "description": "Calendar Month/Week/Day/List switch; selected segment ink.",
+      "html": "<div class=\"ds-seg\"><button class=\"ds-seg-on\">Month</button><button>Week</button><button>Day</button><button>List</button></div>",
+      "css": ".ds-seg{font-family: Hind, system-ui, sans-serif;display:flex;border:1px solid #8592B4;border-radius:999px;overflow:hidden}.ds-seg button{flex:1;min-height:48px;border:none;border-left:1px solid #8592B4;background:transparent;color:#4A5888;font-size:14px;font-weight:500;cursor:pointer}.ds-seg button:first-child{border-left:none}.ds-seg button:hover{background:#F3F6F9}.ds-seg button:focus-visible{outline:2px solid #1E2B5C;outline-offset:-2px}.ds-seg button:active{background:#DFE9F2}.ds-seg .ds-seg-on,.ds-seg .ds-seg-on:hover{background:#1E2B5C;color:#FFFFFF}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Inland Letter",
+    "overview": "Everything that arrives is written on one pale blue sheet, and every deadline is stamped on it like a postmark. The shell (top region, top bar, navigation bar) is letter blue; the page below is a paler blue; items sit on it as paper-white slips with ink hairlines, never shadows. Deep postmark ink carries text and the one primary action. Post-box red is held back for things that are actually urgent or overdue.\n\nThe app refuses the category default of a white list with coloured checkboxes and a greeting headline. Today opens on the date as a large light title, not \"Good morning\".",
+    "keyCharacteristics": [
+      "Two blues and one ink, light and dark; red only as a signal.",
+      "Flat: depth from surface steps and 1dp hairlines (cardShadow is 0dp).",
+      "Hind for all UI text (Latin and Devanagari); Barlow Condensed only inside the postmark.",
+      "A fixed right-hand column of round postmarks for due dates and start times.",
+      "Material 3 components throughout, recoloured, not replaced."
+    ],
+    "rules": [
+      {
+        "name": "The Post-box Rule",
+        "body": "Red (`tertiary`) appears only on a task that is overdue or has Urgent priority: its postmark (`urgent = true`) and, when overdue, its meta line. Calendar events are never red. A screen with nothing late shows no red at all.",
+        "section": "colors"
+      },
+      {
+        "name": "The Two Blues Rule",
+        "body": "Shell surfaces use `surfaceContainer`; the page uses `background`; items use `cardSurface`. Do not introduce a fourth ground.",
+        "section": "colors"
+      },
+      {
+        "name": "The Hind Everywhere Rule",
+        "body": "Every Text uses a `MaterialTheme.typography` role. Barlow Condensed never appears outside a postmark or figure column.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper Rule",
+        "body": "A slip is distinguished by its white paper and a 1dp `cardBorder` hairline, never by a shadow or a coloured fill.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** take every colour from `MaterialTheme.colorScheme` or `DailyMindTheme.colors`, and check the screen in both light and dark.",
+      "**Do** build list items as slips: `cardSurface`, `shapes.medium`, 1dp `cardBorder`, 64dp min height, postmark in the trailing column.",
+      "**Do** use `Postmark(urgent = true)` only for tasks that are overdue or Urgent priority.",
+      "**Do** size text in sp through typography roles, and check the screen at font scale 1.3: slips grow, titles ellipsize at one line, postmarks scale.",
+      "**Do** give every icon-only control a `contentDescription` and a 48dp target.",
+      "**Do** use Lucide icons at 20dp (18dp inside buttons).",
+      "**Do** space with `DailyMindSpacing` on the 4dp grid."
+    ],
+    "donts": [
+      "**Don't** use red (`tertiary`) for decoration, categories, events, badges or emphasis; use `error` for failures.",
+      "**Don't** add shadows or elevation; depth is tonal steps and hairlines.",
+      "**Don't** use Barlow Condensed outside the postmark, or any font other than Hind.",
+      "**Don't** use a postmark for anything but a due date or start time, or move it off the right-hand column.",
+      "**Don't** open a screen with a greeting headline or put uppercase tracked kickers above titles.",
+      "**Don't** add a new ground colour, gradient, or a white list with coloured checkboxes.",
+      "**Don't** make buttons pills; `ButtonShape` is 12dp."
+    ]
+  }
+}

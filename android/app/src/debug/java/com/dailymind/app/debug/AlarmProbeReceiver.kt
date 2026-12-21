@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.util.Log
 
 /**
@@ -23,7 +24,7 @@ class AlarmProbeReceiver : BroadcastReceiver() {
                 val at = System.currentTimeMillis() + intent.getIntExtra("delaySec", 60) * 1000L
                 am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, fire(context, "exactAllowWhileIdle", at, 1))
                 am.setAlarmClock(AlarmManager.AlarmClockInfo(at, null), fire(context, "alarmClock", at, 2))
-                Log.i(TAG, "Scheduled both probes for $at (canExact=${am.canScheduleExactAlarms()})")
+                Log.i(TAG, "Scheduled both probes for $at (canExact=${canExact(am)})")
             }
             ACTION_FIRE -> {
                 val due = intent.getLongExtra("due", 0L)
@@ -31,6 +32,10 @@ class AlarmProbeReceiver : BroadcastReceiver() {
             }
         }
     }
+
+    // canScheduleExactAlarms() exists from Android 12; before that exact alarms are always allowed.
+    private fun canExact(am: AlarmManager) =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
 
     private fun fire(context: Context, mode: String, due: Long, code: Int) = PendingIntent.getBroadcast(
         context, 9000 + code,

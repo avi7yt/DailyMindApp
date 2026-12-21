@@ -21,7 +21,7 @@ import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.School
-import androidx.compose.material3.FilterChip
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -98,7 +98,7 @@ fun ProfileSetupScreen(
                                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
                             ) {
                                 roleOptions.forEach { (key, label) ->
-                                    FilterChip(
+                                    DailyMindFilterChip(
                                         selected = uiState.roleTag == key,
                                         onClick = { onRoleChanged(key) },
                                         label = { Text(label) }

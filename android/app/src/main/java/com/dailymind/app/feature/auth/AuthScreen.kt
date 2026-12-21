@@ -35,7 +35,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import com.dailymind.app.designsystem.component.DailyMindCard
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 
@@ -69,12 +68,6 @@ fun AuthScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
             ) {
-                DailyMindStatusChip(
-                    label = "DailyMind Account",
-                    containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-
                 Text(
                     text = "Welcome to DailyMind",
                     style = MaterialTheme.typography.headlineLarge,
@@ -82,7 +75,7 @@ fun AuthScreen(
                 )
 
                 Text(
-                    text = "Sign in with Google to sync your calendar, tasks, reminders, and AI Inbox securely across devices.",
+                    text = "Sign in with Google to keep your calendar, tasks and reminders in sync across your devices.",
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -106,7 +99,7 @@ fun AuthScreen(
                         }
                         Column {
                             Text(
-                                text = "Privacy Commitment",
+                                text = "Privacy commitment",
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )

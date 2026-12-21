@@ -153,14 +153,22 @@ URLs stable (for example /privacy, /terms, /delete-account, /support).
 ## Brand
 
 - **Name:** DailyMind
-- **App icon:** white ring with a check mark and a small sparkle, on an indigo gradient
-  (#6366F1 → #4338CA).
-- **Primary colour:** indigo #4F46E5 (light) / #6366F1 (dark). Light tint #E0E7FF.
-- **Dark theme:** #000000 page, #18181B cards, #27272A raised surfaces.
-- **Light theme:** #F7F7F8 page, #FFFFFF cards, borders #E4E4E7.
-- **Fonts:** Plus Jakarta Sans for headings, Inter for body text.
-- **Icons:** outline line icons (Lucide style), one stroke width.
-- **Shapes:** 16px rounded cards, 12px rounded buttons and inputs, pill-shaped chips.
+- **Look:** "Inland letter". Pale letter-blue shell, paper-white slips with ink hairlines, no
+  shadows. Post-box red appears only for urgent or overdue items.
+- **App icon:** a round postmark in ink (#1E2B5C): outer ring, thin inner ring and a check mark,
+  tilted slightly, on flat letter blue (#DCE8F2). No gradient, no sparkle.
+- **Signature:** dates are stamped as a small, slightly rotated round postmark (date over time).
+  Use it sparingly on the site, for example next to a sample task.
+- **Primary colour (ink):** #1E2B5C (light) / #C9D8F0 (dark).
+- **Urgent (post-box red):** #C8102E (light) / #FF8A8F (dark). Never decorative.
+- **Light theme:** #F3F6F9 page, #DFE9F2 letter-blue bands, #FCFDFE slips, hairlines #D5DFEA,
+  text #172347, secondary text #4A5888.
+- **Dark theme:** #0C1424 night-ink page, #15213A bands, #111B2E slips, hairlines #223150,
+  text #E6ECF5, secondary text #A3B1CF.
+- **Fonts:** Hind for all text (it also covers Devanagari); Barlow Condensed for figures, dates
+  and the postmark (tabular numbers). Headings are large and light, not bold.
+- **Icons:** outline line icons (Lucide), one stroke width.
+- **Shapes:** 12px rounded cards and buttons, 8px chips. No pill-shaped chips.
 - **Voice:** calm, short and plain. One idea per sentence. No hype.
 
 ## Tech and design system
@@ -177,34 +185,38 @@ URLs stable (for example /privacy, /terms, /delete-account, /support).
 
 @layer theme {
   :root {
-    --accent-foreground: var(--snow);
+    --accent-foreground: var(--background);
     --radius: 4px;          /* buttons (3xl) = 12px, cards = 12px */
     --field-radius: 12px;
-    --font-sans: var(--font-inter), system-ui, sans-serif;
+    --font-sans: var(--font-hind), system-ui, sans-serif;
+    --surface-shadow: 0 0 0 0 transparent;
   }
   :root, .light, [data-theme="light"] {
-    --accent: #4F46E5;
-    --background: #F7F7F8;
-    --foreground: #11181C;
-    --surface: #FFFFFF;
-    --muted: #71717A;
-    --border: #E4E4E7;
+    --accent: #1E2B5C;
+    --danger: #C8102E;
+    --background: #F3F6F9;
+    --foreground: #172347;
+    --surface: #FCFDFE;
+    --muted: #4A5888;
+    --border: #D5DFEA;
   }
   .dark, [data-theme="dark"] {
-    --accent: #6366F1;
-    --background: #000000;
-    --foreground: #ECEDEE;
-    --surface: #18181B;
-    --muted: #A1A1AA;
-    --border: #27272A;
+    --accent: #C9D8F0;
+    --danger: #FF8A8F;
+    --background: #0C1424;
+    --foreground: #E6ECF5;
+    --surface: #111B2E;
+    --muted: #A3B1CF;
+    --border: #223150;
   }
 }
 ```
 
-  - Light cards keep HeroUI's default hairline `--surface-shadow`; dark cards have none (also the default).
+  - Cards have no shadow in either theme; give them a 1px `border-border` hairline instead.
   - `<body className="bg-background text-foreground">`; switch theme with `class="dark"` on `<html>`.
 - **Buttons:** `variant="primary"` for the main call to action, `variant="secondary"` for the rest.
-- **Fonts:** Plus Jakarta Sans for headings, Inter for body (`next/font/google`).
+- **Fonts:** Hind (400/500/600) for text and Barlow Condensed (500/600) for figures and dates
+  (`next/font/google`). Use `font-variant-numeric: tabular-nums` on dates and times.
 - **Layout:** minimal, generous white space, max content width about 1100px, light and dark
   mode following the visitor's system setting.
 

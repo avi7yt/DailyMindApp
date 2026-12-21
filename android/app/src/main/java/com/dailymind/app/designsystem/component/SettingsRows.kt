@@ -34,7 +34,7 @@ import com.dailymind.app.designsystem.theme.DailyMindTheme
 /** Every line icon on the profile/settings screens uses this size so strokes look identical. */
 val LineIconSize = 20.dp
 
-/** Small grey label above a group card. */
+/** Section label above a group card. */
 @Composable
 fun SettingsSectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(

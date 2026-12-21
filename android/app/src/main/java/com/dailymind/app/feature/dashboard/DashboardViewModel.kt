@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.core.profile.WeekStatsCalculator
+import com.dailymind.app.core.profile.WeekStats
 import com.dailymind.app.core.time.DueLabels
 import com.dailymind.app.designsystem.component.initialsFor
 import androidx.lifecycle.ViewModel
@@ -64,6 +66,9 @@ data class DashboardUiState(
     val userInitials: String = "",
     val userPhotoPath: String = "",
     val formattedDate: String = "",
+    /** Today's title pieces: "Tuesday" over "22 December". */
+    val weekdayLabel: String = "",
+    val dateTitle: String = "",
     val timezone: String = "Asia/Kolkata",
     val institution: String = "",
     val configuration: DashboardConfiguration,
@@ -76,7 +81,10 @@ data class DashboardUiState(
     val priorities: List<WorkItem> = emptyList(),
     val todaySchedule: List<CalendarScheduleItem> = emptyList(),
     val recentInformation: List<CapturedInboxItem> = emptyList(),
-    val integrations: List<IntegrationItem> = emptyList()
+    val integrations: List<IntegrationItem> = emptyList(),
+    /** Last 7 days of finished tasks; null until the user has any task at all. */
+    val weekStats: WeekStats? = null,
+    val today: LocalDate = LocalDate.now()
 ) {
     val role: UserRole get() = configuration.role
 
@@ -164,12 +172,16 @@ class DashboardViewModel @Inject constructor(
             userInitials = initialsFor(preferences.fullName, preferences.email),
             userPhotoPath = preferences.photoPath,
             formattedDate = now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)),
+            weekdayLabel = now.format(DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)),
+            dateTitle = now.format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)),
             timezone = zone.id,
             institution = preferences.institution,
             configuration = configuration,
             isDemoModeEnabled = isDemoMode,
             quickActions = quickActionsFor(role),
-            integrations = RoleDemoCatalog.integrationsFor(configuration)
+            integrations = RoleDemoCatalog.integrationsFor(configuration),
+            weekStats = if (tasks.isNotEmpty()) WeekStatsCalculator.compute(tasks.map { it.task }, now) else null,
+            today = today
         )
 
         val activeTasks = tasks.filter {
@@ -194,7 +206,7 @@ class DashboardViewModel @Inject constructor(
                     headline = buildLiveHeadline(overdueCount, todayCount, mappedSchedule.size, upcomingCount),
                     summary = buildLiveSummary(mappedPriorities.firstOrNull(), mappedSchedule.firstOrNull()),
                     isAiGenerated = false,
-                    explanation = "Computed locally from your saved tasks and today's calendar in Room (${zone.id})."
+                    explanation = "Made on your phone from your saved tasks and today's calendar."
                 ),
                 priorities = mappedPriorities,
                 todaySchedule = mappedSchedule
@@ -254,7 +266,8 @@ class DashboardViewModel @Inject constructor(
                 category = task.category ?: "Work",
                 urgency = urgency,
                 isProjectRisk = urgency == WorkUrgency.OVERDUE && task.priority == TaskPriorityEntity.URGENT,
-                source = SourceReference(application = "DailyMind")
+                source = SourceReference(application = "DailyMind"),
+                dueAtEpochMs = dueMs
             )
         }.sortedWith(
             compareBy<WorkItem> {
@@ -288,7 +301,9 @@ class DashboardViewModel @Inject constructor(
                 dayGroup = "Today",
                 location = event.location,
                 category = event.categoryName ?: "Event",
-                source = SourceReference(application = "DailyMind")
+                source = SourceReference(application = "DailyMind"),
+                startsAtEpochMs = event.startsAtEpochMs,
+                isAllDay = event.isAllDay
             )
         }
     }
@@ -316,7 +331,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun quickActionsFor(role: UserRole): List<DashboardQuickAction> = when (role) {
         UserRole.STUDENT -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Add information", true),
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Paste a message", true),
             DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
         )
@@ -331,7 +346,7 @@ class DashboardViewModel @Inject constructor(
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
         )
         UserRole.PROFESSIONAL -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Add information", true),
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Paste a message", true),
             DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
         )

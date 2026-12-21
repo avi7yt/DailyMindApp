@@ -13,7 +13,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.scale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,13 +38,23 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldColors
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -61,7 +71,6 @@ import com.dailymind.app.core.model.SourceReference
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.DailyMindTheme
 import com.dailymind.app.designsystem.theme.ButtonShape
-import com.dailymind.app.designsystem.theme.PillShape
 import androidx.compose.ui.text.font.FontWeight
 
 @Composable
@@ -70,10 +79,10 @@ fun DailyMindCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    // HeroUI-style: white card with hairline border and soft shadow in light; plain zinc card in dark.
+    // shadcn Card: card surface, 1dp border, 12dp corners, no shadow.
     val border = DailyMindTheme.cardBorder
     val shadow = DailyMindTheme.colors.cardShadow
-    val shape = MaterialTheme.shapes.large
+    val shape = MaterialTheme.shapes.medium
     val containerColor = DailyMindTheme.colors.cardSurface
 
     if (onClick != null) {
@@ -86,7 +95,7 @@ fun DailyMindCard(
             shadowElevation = shadow
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = DailyMindSpacing.md),
+                modifier = Modifier.padding(DailyMindSpacing.md),
                 content = content
             )
         }
@@ -99,20 +108,20 @@ fun DailyMindCard(
             shadowElevation = shadow
         ) {
             Column(
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = DailyMindSpacing.md),
+                modifier = Modifier.padding(DailyMindSpacing.md),
                 content = content
             )
         }
     }
 }
 
-/** Subtle "squish" feedback so taps feel responsive. */
+/** Small press feedback: a quick 2% squish, no bounce. */
 @Composable
 private fun rememberPressScale(interactionSource: MutableInteractionSource): Float {
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.97f else 1f,
-        animationSpec = spring(dampingRatio = 0.6f, stiffness = 600f),
+        targetValue = if (pressed) 0.98f else 1f,
+        animationSpec = tween(durationMillis = if (pressed) 80 else 160),
         label = "pressScale"
     )
     return scale
@@ -172,7 +181,7 @@ fun DailyMindSecondaryButton(
     icon: ImageVector? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    FilledTonalButton(
+    OutlinedButton(
         onClick = onClick,
         enabled = enabled,
         modifier = modifier
@@ -180,9 +189,10 @@ fun DailyMindSecondaryButton(
             .scale(rememberPressScale(interactionSource)),
         shape = ButtonShape,
         interactionSource = interactionSource,
-        colors = ButtonDefaults.filledTonalButtonColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = DailyMindTheme.colors.cardSurface,
+            contentColor = MaterialTheme.colorScheme.onSurface
         ),
         contentPadding = PaddingValuesButton
     ) {
@@ -226,7 +236,9 @@ fun DailyMindEmptyState(
     icon: ImageVector,
     title: String,
     description: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
 ) {
     DailyMindCard(modifier = modifier) {
         Column(
@@ -236,20 +248,7 @@ fun DailyMindEmptyState(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                modifier = Modifier.size(64.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
-            }
+            DailyMindIconTile(icon)
             Spacer(modifier = Modifier.height(DailyMindSpacing.md))
             Text(
                 text = title,
@@ -264,29 +263,185 @@ fun DailyMindEmptyState(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center
             )
+            if (actionLabel != null && onAction != null) {
+                Spacer(modifier = Modifier.height(DailyMindSpacing.md))
+                DailyMindSecondaryButton(text = actionLabel, onClick = onAction)
+            }
         }
     }
+}
+
+/** Muted rounded square holding one icon, used at the top of empty states and intros. */
+@Composable
+fun DailyMindIconTile(icon: ImageVector, modifier: Modifier = Modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        modifier = modifier.size(40.dp)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/**
+ * Rows joined in one bordered card with hairlines between them (shadcn item group).
+ * Each row draws its own padding and handles its own click.
+ */
+@Composable
+fun <T> DailyMindListCard(
+    items: List<T>,
+    modifier: Modifier = Modifier,
+    row: @Composable (T) -> Unit
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = DailyMindTheme.colors.cardSurface,
+        border = DailyMindTheme.cardBorder
+    ) {
+        Column {
+            items.forEachIndexed { index, item ->
+                if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                row(item)
+            }
+        }
+    }
+}
+
+/** shadcn Tabs: a muted track with the selected tab raised onto the card surface. */
+@Composable
+fun <T> DailyMindTabs(
+    options: List<T>,
+    selected: T,
+    onSelect: (T) -> Unit,
+    label: (T) -> String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainer
+    ) {
+        Row(modifier = Modifier.selectableGroup()) {
+            options.forEach { option ->
+                val isSelected = option == selected
+                // The 48dp cell is the touch target; the visible tab sits 4dp inside the track.
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(MaterialTheme.shapes.medium)
+                        .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(option) })
+                        .padding(4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = ButtonShape,
+                        color = if (isSelected) DailyMindTheme.colors.cardSurface else Color.Transparent,
+                        border = if (isSelected) DailyMindTheme.cardBorder else null
+                    ) {
+                        Text(
+                            text = label(option),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Filter or choice chip: outlined at rest, solid ink when selected. */
+@Composable
+fun DailyMindFilterChip(
+    selected: Boolean,
+    onClick: () -> Unit,
+    label: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
+) {
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = label,
+        modifier = modifier,
+        enabled = enabled,
+        shape = ButtonShape,
+        colors = FilterChipDefaults.filterChipColors(
+            containerColor = DailyMindTheme.colors.cardSurface,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+            selectedContainerColor = MaterialTheme.colorScheme.primary,
+            selectedLabelColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        border = FilterChipDefaults.filterChipBorder(
+            enabled = enabled,
+            selected = selected,
+            borderColor = MaterialTheme.colorScheme.outlineVariant,
+            selectedBorderColor = Color.Transparent
+        )
+    )
+}
+
+/** One-line search input with a clear button. */
+@Composable
+fun DailyMindSearchField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier.fillMaxWidth(),
+        singleLine = true,
+        placeholder = { Text(placeholder) },
+        leadingIcon = { Icon(Lucide.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
+        trailingIcon = if (value.isNotEmpty()) {
+            {
+                IconButton(onClick = { onValueChange("") }) {
+                    Icon(Lucide.X, contentDescription = "Clear search", modifier = Modifier.size(18.dp))
+                }
+            }
+        } else null,
+        shape = ButtonShape,
+        colors = DailyMindFieldDefaults.outlinedColors()
+    )
 }
 
 @Composable
 fun DailyMindStatusChip(
     label: String,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh,
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
 ) {
     Surface(
         modifier = modifier,
-        shape = PillShape,
+        shape = RoundedCornerShape(6.dp),
         color = containerColor
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                style = MaterialTheme.typography.labelMedium,
                 color = contentColor,
                 maxLines = 1
             )
@@ -310,7 +465,7 @@ fun DailyMindTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        TextField(
+        OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
@@ -336,34 +491,34 @@ fun DailyMindTextField(
                 }
                 else -> null
             },
-            shape = MaterialTheme.shapes.medium,
-            colors = DailyMindFieldDefaults.flatColors(),
+            shape = ButtonShape,
+            colors = DailyMindFieldDefaults.outlinedColors(),
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions
         )
     }
 }
 
-/** HeroUI "flat" inputs: a soft filled field with no outline or underline. Use with [TextField]. */
+/** shadcn Input: card surface, 1dp border, ink ring on focus. Use with [OutlinedTextField]. */
 object DailyMindFieldDefaults {
     @Composable
-    fun flatColors(): TextFieldColors {
-        val fill = MaterialTheme.colorScheme.surfaceContainer
-        val fillFocused = MaterialTheme.colorScheme.surfaceContainerHigh
-        return TextFieldDefaults.colors(
-            focusedContainerColor = fillFocused,
+    fun outlinedColors(): TextFieldColors {
+        val fill = DailyMindTheme.colors.cardSurface
+        val muted = MaterialTheme.colorScheme.onSurfaceVariant
+        return OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = fill,
             unfocusedContainerColor = fill,
-            disabledContainerColor = fill.copy(alpha = 0.6f),
-            errorContainerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f),
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-            errorIndicatorColor = Color.Transparent,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+            errorContainerColor = fill,
+            focusedBorderColor = MaterialTheme.colorScheme.primary,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline.copy(alpha = 0.55f),
+            disabledBorderColor = MaterialTheme.colorScheme.outlineVariant,
             focusedLabelColor = MaterialTheme.colorScheme.primary,
-            unfocusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
-            unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant
+            unfocusedLabelColor = muted,
+            focusedLeadingIconColor = muted,
+            unfocusedLeadingIconColor = muted,
+            unfocusedPlaceholderColor = muted,
+            focusedPlaceholderColor = muted
         )
     }
 }
@@ -534,6 +689,6 @@ fun SourceDetailDialog(
 }
 
 private val PaddingValuesButton = androidx.compose.foundation.layout.PaddingValues(
-    horizontal = 24.dp,
-    vertical = 14.dp
+    horizontal = 20.dp,
+    vertical = 12.dp
 )

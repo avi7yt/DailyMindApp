@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -69,21 +69,21 @@ import com.dailymind.app.designsystem.theme.DailyMindTheme
 fun ProfileScreen(
     preferences: AppSessionPreferences,
     weekStats: WeekStats,
-    connectedApps: List<ConnectedAppState>,
     onEditProfileClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    calendarBusy: Boolean = false,
-    onConnectGoogleCalendar: () -> Unit = {},
-    onSyncGoogleCalendar: () -> Unit = {},
-    onDisconnectGoogleCalendar: () -> Unit = {}
+    modifier: Modifier = Modifier
 ) {
-    // Remember which app's dialog is open, and read its live state from the list.
-    var dialogApp by remember { mutableStateOf<ConnectableApp?>(null) }
-    var confirmDisconnect by remember { mutableStateOf(false) }
-
     ScreenColumn(modifier) {
         ProfileHeader(preferences, onEditProfileClick)
+
+        SettingsGroup(title = null) {
+            SettingsRow(
+                icon = Lucide.Settings,
+                title = "Settings",
+                trailing = RowTrailing.CHEVRON,
+                onClick = onOpenSettingsClick
+            )
+        }
 
         Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -107,25 +107,33 @@ fun ProfileScreen(
                 StatCard(Lucide.Flame, "${weekStats.dayStreak}", "Day streak", Modifier.weight(1f))
             }
         }
+    }
+}
 
-        SettingsGroup(title = "Connected apps") {
-            connectedApps.forEachIndexed { index, state ->
-                ConnectedAppRow(
-                    state,
-                    busy = calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR,
-                    onClick = { dialogApp = state.app }
-                )
-                if (index < connectedApps.lastIndex) SettingsDivider(startInset = 60.dp)
-            }
-        }
+/**
+ * The list of apps DailyMind can connect to, with the Google Calendar connect / sync / disconnect
+ * dialogs. Lives in Settings.
+ */
+@Composable
+fun ConnectedAppsGroup(
+    connectedApps: List<ConnectedAppState>,
+    calendarBusy: Boolean,
+    onConnectGoogleCalendar: () -> Unit,
+    onSyncGoogleCalendar: () -> Unit,
+    onDisconnectGoogleCalendar: () -> Unit
+) {
+    // Remember which app's dialog is open, and read its live state from the list.
+    var dialogApp by remember { mutableStateOf<ConnectableApp?>(null) }
+    var confirmDisconnect by remember { mutableStateOf(false) }
 
-        SettingsGroup(title = null) {
-            SettingsRow(
-                icon = Lucide.Settings,
-                title = "Settings",
-                trailing = RowTrailing.CHEVRON,
-                onClick = onOpenSettingsClick
+    SettingsGroup(title = "Connected apps") {
+        connectedApps.forEachIndexed { index, state ->
+            ConnectedAppRow(
+                state,
+                busy = calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR,
+                onClick = { dialogApp = state.app }
             )
+            if (index < connectedApps.lastIndex) SettingsDivider(startInset = 60.dp)
         }
     }
 
@@ -247,13 +255,13 @@ private fun ProfileHeader(preferences: AppSessionPreferences, onEditProfileClick
         ProfileAvatar(
             initials = initialsFor(preferences.fullName, preferences.email),
             photoPath = preferences.photoPath,
-            size = 88.dp,
+            size = 80.dp,
             contentDescription = "Profile photo"
         )
         Spacer(Modifier.height(DailyMindSpacing.sm))
         Text(
             preferences.fullName.ifBlank { "Your name" },
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -293,9 +301,9 @@ private fun StatCard(icon: ImageVector, value: String, label: String, modifier: 
             modifier = Modifier.padding(horizontal = DailyMindSpacing.sm, vertical = DailyMindSpacing.sm),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(LineIconSize))
+            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(LineIconSize))
             Spacer(Modifier.height(DailyMindSpacing.xxs))
-            Text(value, style = MaterialTheme.typography.titleLarge, maxLines = 1)
+            Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
@@ -325,14 +333,20 @@ private fun ConnectedAppRow(state: ConnectedAppState, busy: Boolean, onClick: ()
                 return@SettingsRow
             }
             StatusDot(state.isConnected && !state.needsReconnect)
-            if (state.isConnected && !state.needsReconnect) {
-                OutlinedButton(onClick = onClick, shape = ButtonShape, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
-                    Text("Manage", style = MaterialTheme.typography.labelLarge)
-                }
-            } else {
-                FilledTonalButton(onClick = onClick, shape = ButtonShape, contentPadding = SmallButtonPadding, modifier = Modifier.height(32.dp)) {
-                    Text("Connect", style = MaterialTheme.typography.labelLarge)
-                }
+            val action = when {
+                state.needsReconnect -> "Reconnect"
+                state.isConnected -> "Manage"
+                else -> "Connect"
+            }
+            OutlinedButton(
+                onClick = onClick,
+                shape = ButtonShape,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+                contentPadding = SmallButtonPadding,
+                modifier = Modifier.height(32.dp)
+            ) {
+                Text(action, style = MaterialTheme.typography.labelLarge)
             }
         }
     )
@@ -350,22 +364,23 @@ private fun StatusDot(connected: Boolean) {
     )
 }
 
-/** Simple brand mark: white tile with the app's glyph in its brand color. */
+/** Simple brand mark: a card-coloured tile with the app's glyph in its brand color. */
 @Composable
 fun AppLogo(app: ConnectableApp, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.size(32.dp),
-        shape = RoundedCornerShape(9.dp),
-        color = Color.White,
+        shape = RoundedCornerShape(8.dp),
+        color = DailyMindTheme.colors.cardSurface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
     ) {
         Box(contentAlignment = Alignment.Center) {
             when (app) {
                 ConnectableApp.NOTION -> Text(
                     "N",
-                    color = app.brandColor,
+                    // Notion's mark is near-black; draw it in the text colour so it reads in dark mode.
+                    color = MaterialTheme.colorScheme.onSurface,
                     fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp
                 )
                 ConnectableApp.GOOGLE_CALENDAR -> Icon(

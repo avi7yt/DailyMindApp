@@ -31,7 +31,7 @@ enum class CalendarViewMode(val label: String) {
     MONTH("Month"),
     WEEK("Week"),
     DAY("Day"),
-    AGENDA("Agenda")
+    AGENDA("List")
 }
 
 data class CalendarUiState(
@@ -45,8 +45,12 @@ data class CalendarUiState(
     val categories: List<EventCategoryEntity> = emptyList(),
     val events: List<EventWithReminders> = emptyList(),
     val eventDates: Set<LocalDate> = emptySet(),
+    /** Events starting on each date, for the marks in month and week cells. */
+    val eventCounts: Map<LocalDate, Int> = emptyMap(),
     val demoItems: List<CalendarScheduleItem> = emptyList(),
     val isDemoModeEnabled: Boolean = false,
+    /** Pull-to-refresh sync in progress (content stays visible). */
+    val isSyncing: Boolean = false,
     val isDebugBuild: Boolean = BuildConfig.DEBUG
 )
 
@@ -62,6 +66,7 @@ class CalendarViewModel @Inject constructor(
     private val selectedDateState = MutableStateFlow(LocalDate.now())
     private val searchState = MutableStateFlow("")
     private val selectedCategoryState = MutableStateFlow<String?>(null)
+    private val syncState = MutableStateFlow(false)
 
     val uiState: StateFlow<CalendarUiState> = combine(
         preferencesRepository.preferencesFlow,
@@ -72,7 +77,8 @@ class CalendarViewModel @Inject constructor(
         selectedMonthState,
         selectedDateState,
         searchState,
-        selectedCategoryState
+        selectedCategoryState,
+        syncState
     ) { values ->
         val prefs = values[0] as com.dailymind.app.core.datastore.AppSessionPreferences
         @Suppress("UNCHECKED_CAST")
@@ -85,13 +91,16 @@ class CalendarViewModel @Inject constructor(
         val selectedDate = values[6] as LocalDate
         val query = values[7] as String
         val categoryId = values[8] as String?
+        val syncing = values[9] as Boolean
 
         val zone = runCatching { ZoneId.of(prefs.timezone.ifBlank { "Asia/Kolkata" }) }
             .getOrElse { ZoneId.of("Asia/Kolkata") }
 
-        val eventDates = allEvents.map { rel ->
+        val startDates = allEvents.map { rel ->
             Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
-        }.toSet()
+        }
+        val eventDates = startDates.toSet()
+        val eventCounts = startDates.groupingBy { it }.eachCount()
 
         val filtered = allEvents
             .filter { rel ->
@@ -134,8 +143,10 @@ class CalendarViewModel @Inject constructor(
             categories = categories,
             events = filtered,
             eventDates = eventDates,
+            eventCounts = eventCounts,
             demoItems = if (allEvents.isEmpty() && isDemo) RoleDemoCatalog.scheduleFor(prefs.role) else emptyList(),
-            isDemoModeEnabled = isDemo
+            isDemoModeEnabled = isDemo,
+            isSyncing = syncing
         )
     }.stateIn(
         scope = viewModelScope,
@@ -174,7 +185,9 @@ class CalendarViewModel @Inject constructor(
 
     fun syncCalendar() {
         viewModelScope.launch {
+            syncState.value = true
             repository.syncWithBackend()
+            syncState.value = false
         }
     }
 

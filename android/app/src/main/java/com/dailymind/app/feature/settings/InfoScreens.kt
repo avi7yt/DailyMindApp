@@ -21,7 +21,7 @@ import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Plug
-import com.composables.icons.lucide.RefreshCw
+import com.composables.icons.lucide.CloudOff
 import com.dailymind.app.designsystem.component.LineIconSize
 import com.dailymind.app.designsystem.component.SettingsDivider
 import com.dailymind.app.designsystem.component.SettingsGroup
@@ -59,9 +59,9 @@ fun HelpScreen(modifier: Modifier = Modifier) {
             )
             SettingsDivider()
             InfoRow(
-                Lucide.RefreshCw,
+                Lucide.CloudOff,
                 "Changes aren't syncing",
-                "Check your connection. DailyMind syncs when you open it and every few hours. Pull down on Today to sync now."
+                "Check your connection. DailyMind syncs when you open it and every few hours. Pull down on Today, Calendar or Work to sync now."
             )
             SettingsDivider()
             InfoRow(

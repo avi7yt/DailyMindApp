@@ -57,6 +57,8 @@ class TokenRefreshAuthenticator @Inject constructor(
     private val apiServiceProvider: Provider<DailyMindApiService>,
     private val sessionManager: Provider<SessionManager>
 ) : Authenticator {
+    private val refreshLock = Any()
+
     override fun authenticate(route: Route?, response: Response): Request? {
         if (responseCount(response) >= 2) return null
         // A 401 from the auth endpoints themselves must not trigger another refresh
@@ -66,7 +68,24 @@ class TokenRefreshAuthenticator @Inject constructor(
             path.endsWith("/auth/dev-session")
         ) return null
 
-        val refreshToken = tokenStore.currentTokensSync().refreshToken ?: return null
+        // Several requests can fail with 401 at once when the access token expires. Only one may
+        // refresh: the server rotates the refresh token, so a second refresh with the old token
+        // looks like token reuse and revokes the whole session (signing the user out).
+        synchronized(refreshLock) {
+            val current = tokenStore.currentTokensSync()
+            val sentToken = response.request.header("Authorization")?.removePrefix("Bearer ")
+            val latestAccess = current.accessToken
+            if (!latestAccess.isNullOrBlank() && latestAccess != sentToken) {
+                // Another request already refreshed while this one waited: reuse its token.
+                return response.request.newBuilder()
+                    .header("Authorization", "Bearer $latestAccess")
+                    .build()
+            }
+            return refresh(response, current.refreshToken ?: return null)
+        }
+    }
+
+    private fun refresh(response: Response, refreshToken: String): Request? {
         val result = runCatching {
             runBlocking {
                 apiServiceProvider.get().refreshToken(RefreshTokenRequest(refreshToken))

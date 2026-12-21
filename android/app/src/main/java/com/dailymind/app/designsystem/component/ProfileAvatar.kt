@@ -73,12 +73,12 @@ fun ProfileAvatar(
                 initials.isNotBlank() -> Text(
                     text = initials,
                     style = initialsStyle(size),
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                    color = MaterialTheme.colorScheme.onPrimary
                 )
                 else -> Icon(
                     Lucide.UserRound,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(size * 0.45f)
                 )
             }
@@ -88,14 +88,14 @@ fun ProfileAvatar(
         Surface(
             onClick = onClick,
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.primary,
             modifier = modifier.size(size).then(described),
             content = body
         )
     } else {
         Surface(
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = MaterialTheme.colorScheme.primary,
             modifier = modifier.size(size).then(described),
             content = body
         )

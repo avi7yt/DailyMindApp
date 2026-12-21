@@ -13,6 +13,7 @@ import com.dailymind.app.core.model.WorkItem
 import com.dailymind.app.core.profile.DashboardConfiguration
 import com.dailymind.app.core.profile.RoleDashboardDefaults
 import com.dailymind.app.core.profile.UserRole
+import com.dailymind.app.designsystem.component.initialsFor
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -29,7 +30,9 @@ data class WorkspaceUiState(
     val scheduleItems: List<CalendarScheduleItem> = emptyList(),
     val inboxItems: List<CapturedInboxItem> = emptyList(),
     val integrations: List<IntegrationItem> = emptyList(),
-    val assistantPrompts: List<String> = emptyList()
+    val assistantPrompts: List<String> = emptyList(),
+    val userInitials: String = "",
+    val userPhotoPath: String = ""
 ) {
     val role: UserRole get() = configuration.role
 }
@@ -54,7 +57,9 @@ class WorkspaceViewModel @Inject constructor(
             scheduleItems = if (isDemo) RoleDemoCatalog.scheduleFor(role) else emptyList(),
             inboxItems = if (isDemo) RoleDemoCatalog.inboxItemsFor(role) else emptyList(),
             integrations = RoleDemoCatalog.integrationsFor(config),
-            assistantPrompts = RoleDemoCatalog.assistantPromptsFor(role)
+            assistantPrompts = RoleDemoCatalog.assistantPromptsFor(role),
+            userInitials = initialsFor(prefs.fullName, prefs.email),
+            userPhotoPath = prefs.photoPath
         )
     }.stateIn(
         scope = viewModelScope,

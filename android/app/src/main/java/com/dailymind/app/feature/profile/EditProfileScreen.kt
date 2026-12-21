@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.FilterChip
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -146,7 +146,7 @@ fun EditProfileScreen(
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
             ) {
                 UserRole.entries.forEach { role ->
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = roleTag == role.tag,
                         onClick = { roleTag = role.tag },
                         label = { Text(role.displayName) }

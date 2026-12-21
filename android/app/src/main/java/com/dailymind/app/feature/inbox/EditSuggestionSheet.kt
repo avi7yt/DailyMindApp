@@ -21,12 +21,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -109,20 +109,20 @@ fun EditSuggestionSheet(
                 }
             }
 
-            TextField(
+            OutlinedTextField(
                 value = draft.title,
                 onValueChange = { draft = draft.copy(title = it.take(200)) },
                 label = { Text("Title") },
                 maxLines = 2,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = MaterialTheme.shapes.medium,
-                colors = DailyMindFieldDefaults.flatColors(),
+                colors = DailyMindFieldDefaults.outlinedColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                 SuggestionKind.entries.forEach { kind ->
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = draft.kind == kind,
                         onClick = { draft = draft.copy(kind = kind) },
                         label = { Text(kind.label) }
@@ -168,7 +168,7 @@ fun EditSuggestionSheet(
                 Text("Priority", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                     listOf("LOW" to "Low", "MEDIUM" to "Medium", "HIGH" to "High", "URGENT" to "Urgent").forEach { (value, label) ->
-                        FilterChip(
+                        DailyMindFilterChip(
                             selected = draft.priority == value,
                             onClick = { draft = draft.copy(priority = value) },
                             label = { Text(label) }
@@ -177,7 +177,7 @@ fun EditSuggestionSheet(
                 }
             }
 
-            TextField(
+            OutlinedTextField(
                 value = draft.notes,
                 onValueChange = { draft = draft.copy(notes = it.take(1000)) },
                 label = { Text("Notes") },
@@ -185,7 +185,7 @@ fun EditSuggestionSheet(
                 maxLines = 4,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 shape = MaterialTheme.shapes.medium,
-                colors = DailyMindFieldDefaults.flatColors(),
+                colors = DailyMindFieldDefaults.outlinedColors(),
                 modifier = Modifier.fillMaxWidth()
             )
 

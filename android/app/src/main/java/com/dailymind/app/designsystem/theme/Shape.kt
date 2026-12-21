@@ -14,17 +14,17 @@ object DailyMindSpacing {
     val xxl = 48.dp
 }
 
-/** HeroUI-like radii: tighter than Material's defaults for a crisper, more professional look. */
+/** shadcn/ui radii: 8dp controls, 12dp cards. */
 val DailyMindShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(8.dp),
     medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(16.dp)
 )
 
-/** Buttons use rounded rectangles (HeroUI "radius md"), not pills. */
-val ButtonShape = RoundedCornerShape(12.dp)
+/** Buttons, inputs, tabs and filter chips share one control radius. */
+val ButtonShape = RoundedCornerShape(8.dp)
 
 /** Fully rounded shape for chips and badges. */
 val PillShape = RoundedCornerShape(percent = 50)

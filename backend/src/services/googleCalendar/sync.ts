@@ -4,6 +4,7 @@ import { env } from '../../config/env.js';
 import { logger } from '../../config/logger.js';
 import { Errors } from '../../utils/appError.js';
 import { openSecret, sealSecret } from '../../utils/secretBox.js';
+import { isValidTimeZone } from '../../utils/timezone.js';
 import { CalendarApi, GoogleApiError } from './calendarApi.js';
 import { fromGoogleEvent, toGoogleEvent, type GoogleEvent } from './mapping.js';
 import { planSync } from './plan.js';
@@ -212,8 +213,8 @@ async function runSync(userId: string, force: boolean): Promise<void> {
     },
   });
   const localsById = new Map(locals.map((e) => [e.id, e]));
-  const tz = (await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } }))?.timezone
-    ?? env.DEFAULT_TIMEZONE;
+  const profileTz = (await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } }))?.timezone;
+  const tz = profileTz && isValidTimeZone(profileTz) ? profileTz : env.DEFAULT_TIMEZONE;
 
   const plan = planSync(locals, googleEvents, window);
   let failures = 0;

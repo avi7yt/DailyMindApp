@@ -2,7 +2,7 @@ package com.dailymind.app.feature.inbox
 
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -31,7 +31,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Button
+import com.dailymind.app.designsystem.component.DailyMindIconTile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,9 +55,8 @@ import com.composables.icons.lucide.ClipboardPaste
 import com.composables.icons.lucide.Flag
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pause
-import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Share2
-import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.ListChecks
 import com.composables.icons.lucide.Trash2
 import com.composables.icons.lucide.TriangleAlert
 import com.composables.icons.lucide.WifiOff
@@ -167,7 +167,7 @@ private fun CaptureCard(
     val context = LocalContext.current
     InboxCard(modifier) {
         Column(Modifier.padding(DailyMindSpacing.md), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)) {
-            TextField(
+            OutlinedTextField(
                 value = state.draft,
                 onValueChange = onDraftChanged,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
@@ -175,8 +175,8 @@ private fun CaptureCard(
                 enabled = !state.isCapturing,
                 minLines = 3,
                 maxLines = 8,
-                shape = MaterialTheme.shapes.medium,
-                colors = DailyMindFieldDefaults.flatColors()
+                shape = ButtonShape,
+                colors = DailyMindFieldDefaults.outlinedColors()
             )
             when {
                 state.aiPaused -> Row(verticalAlignment = Alignment.CenterVertically) {
@@ -207,7 +207,7 @@ private fun CaptureCard(
                     Spacer(Modifier.weight(1f))
                     DailyMindPrimaryButton(
                         text = if (state.isCapturing) "Reading…" else "Find tasks",
-                        icon = Lucide.Sparkles,
+                        icon = Lucide.ListChecks,
                         onClick = onCapture,
                         enabled = state.draft.isNotBlank() && !state.isCapturing,
                         isLoading = state.isCapturing
@@ -246,8 +246,6 @@ private fun ReviewGroup(
                         modifier = Modifier.weight(1f)
                     )
                     TextButton(onClick = { onRetry(item) }, enabled = item.id !in busyIds) {
-                        Icon(Lucide.RefreshCw, null, Modifier.size(16.dp))
-                        Spacer(Modifier.size(DailyMindSpacing.xxs))
                         Text("Retry")
                     }
                 }
@@ -356,7 +354,7 @@ private fun SuggestionRow(
                 Text("Edit")
             }
             Spacer(Modifier.size(DailyMindSpacing.xs))
-            FilledTonalButton(onClick = onApprove, enabled = !isBusy, shape = ButtonShape) {
+            Button(onClick = onApprove, enabled = !isBusy, shape = ButtonShape) {
                 if (isBusy) {
                     CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
                 } else {
@@ -375,9 +373,9 @@ private fun KindTile(kind: SuggestionKind) {
         SuggestionKind.REMINDER -> Lucide.AlarmClock
         SuggestionKind.TASK -> Lucide.CircleCheck
     }
-    Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(36.dp)) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.size(36.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = kind.label, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(LineIconSize))
+            Icon(icon, contentDescription = kind.label, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(LineIconSize))
         }
     }
 }
@@ -402,8 +400,8 @@ private fun flagsFor(e: ExtractionDto): List<SuggestionFlag> = buildList {
 @Composable
 private fun FlagChip(flag: SuggestionFlag) {
     Surface(
-        shape = RoundedCornerShape(50),
-        color = if (flag.warning) DailyMindTheme.colors.warningContainer else MaterialTheme.colorScheme.surfaceContainerHigh
+        shape = MaterialTheme.shapes.extraSmall,
+        color = if (flag.warning) DailyMindTheme.colors.warningContainer else MaterialTheme.colorScheme.surfaceContainer
     ) {
         Text(
             flag.text,
@@ -454,8 +452,8 @@ private fun EmptyHint(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
     ) {
-        Icon(Lucide.Share2, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text("Share to DailyMind from any app", style = MaterialTheme.typography.titleSmall)
+        DailyMindIconTile(Lucide.Share2)
+        Text("Share to DailyMind from any app", style = MaterialTheme.typography.titleMedium)
         Text(
             "Or paste text above. You review every suggestion.",
             style = MaterialTheme.typography.bodyMedium,

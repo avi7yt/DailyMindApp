@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { ThemePreference } from '../../generated/prisma/enums.js';
+import { isValidTimeZone } from '../../utils/timezone.js';
 
 export const updateProfileSchema = z.object({
   fullName: z.string().min(2).max(100).optional(),
   roleTag: z.string().min(2).max(40).optional(),
   institution: z.string().max(160).nullable().optional(),
   courseOrTitle: z.string().max(160).nullable().optional(),
-  timezone: z.string().min(3).max(64).optional(),
+  timezone: z.string().min(3).max(64).refine(isValidTimeZone, 'Unknown timezone').optional(),
   preferences: z
     .object({
       theme: z

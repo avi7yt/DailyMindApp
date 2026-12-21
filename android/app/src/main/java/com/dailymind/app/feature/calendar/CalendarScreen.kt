@@ -1,7 +1,30 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.designsystem.component.keepHorizontalScroll
+import com.dailymind.app.designsystem.component.LocalBottomBarInset
+import androidx.compose.ui.text.font.FontWeight
+import com.composables.icons.lucide.Trash2
+import com.composables.icons.lucide.AlarmClock
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.sp
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.ChevronLeft
+import com.composables.icons.lucide.ChevronRight
+import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Search
+import com.composables.icons.lucide.X
+import com.dailymind.app.designsystem.component.Postmark
+import com.dailymind.app.designsystem.theme.DailyMindTheme
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -26,10 +49,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Schedule
@@ -39,8 +59,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import com.dailymind.app.designsystem.component.DailyMindListCard
+import com.dailymind.app.designsystem.component.DailyMindSearchField
+import com.dailymind.app.designsystem.component.DailyMindTabs
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -101,6 +126,7 @@ private val recurrenceOptions = listOf(
     "FREQ=MONTHLY" to "Monthly"
 )
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CalendarScreen(
     uiState: CalendarUiState,
@@ -119,7 +145,7 @@ fun CalendarScreen(
     onDeleteEvent: (String) -> Unit,
     onAddEventReminder: (String, String, Long) -> Unit,
     onDeleteReminder: (ReminderEntity) -> Unit,
-    onOpenSettingsClick: () -> Unit,
+    onConnectCalendarClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showCreateSheet by remember { mutableStateOf(false) }
@@ -139,167 +165,138 @@ fun CalendarScreen(
         }
     }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    PullToRefreshBox(
+        isRefreshing = uiState.isSyncing,
+        onRefresh = onSyncClick,
+        modifier = modifier.fillMaxSize()
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+                .padding(horizontal = DailyMindSpacing.md),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .widthIn(max = 840.dp),
+                    .widthIn(max = 840.dp)
+                    .padding(top = DailyMindSpacing.xs, bottom = 96.dp + LocalBottomBarInset.current),
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    DailyMindStatusChip(label = "Unified timeline · ${uiState.timezone}")
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = onSyncClick) {
-                            Icon(Icons.Outlined.Sync, contentDescription = "Sync calendar")
-                        }
-                    }
-                }
-
-                DailyMindSectionHeader(
-                    title = "Calendar",
-                    subtitle = "Events, classes, meetings, and milestones stored offline-first."
+                DailyMindTabs(
+                    options = CalendarViewMode.entries,
+                    selected = uiState.viewMode,
+                    onSelect = onViewModeChanged,
+                    label = { it.label }
                 )
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
-                ) {
-                    CalendarViewMode.entries.forEach { mode ->
-                        FilterChip(
-                            selected = uiState.viewMode == mode,
-                            onClick = { onViewModeChanged(mode) },
-                            label = { Text(mode.label) }
-                        )
-                    }
-                }
-
                 when (uiState.viewMode) {
-                    CalendarViewMode.MONTH -> {
-                        MonthGridCard(
-                            selectedMonth = uiState.selectedMonth,
-                            selectedDate = uiState.selectedDate,
-                            eventDates = uiState.eventDates,
-                            onPreviousMonth = onPreviousMonth,
-                            onNextMonth = onNextMonth,
-                            onDateSelected = onDateSelected
-                        )
-                    }
-                    CalendarViewMode.WEEK -> {
-                        WeekStripCard(
-                            selectedDate = uiState.selectedDate,
-                            eventDates = uiState.eventDates,
-                            onDateSelected = onDateSelected
-                        )
-                    }
-                    CalendarViewMode.DAY -> {
-                        DailyMindCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                IconButton(onClick = { onDateSelected(uiState.selectedDate.minusDays(1)) }) {
-                                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous day")
-                                }
-                                Text(
-                                    text = uiState.selectedDate.format(
-                                        DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH)
-                                    ),
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                                IconButton(onClick = { onDateSelected(uiState.selectedDate.plusDays(1)) }) {
-                                    Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next day")
-                                }
+                    CalendarViewMode.MONTH -> MonthSheet(
+                        selectedMonth = uiState.selectedMonth,
+                        selectedDate = uiState.selectedDate,
+                        eventCounts = uiState.eventCounts,
+                        onPreviousMonth = onPreviousMonth,
+                        onNextMonth = onNextMonth,
+                        onDateSelected = onDateSelected
+                    )
+                    CalendarViewMode.WEEK -> WeekStrip(
+                        selectedDate = uiState.selectedDate,
+                        eventCounts = uiState.eventCounts,
+                        onDateSelected = onDateSelected
+                    )
+                    CalendarViewMode.DAY -> DailyMindCard {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = { onDateSelected(uiState.selectedDate.minusDays(1)) }) {
+                                Icon(Lucide.ChevronLeft, contentDescription = "Previous day", modifier = Modifier.size(20.dp))
+                            }
+                            Text(
+                                text = uiState.selectedDate.format(
+                                    DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(onClick = { onDateSelected(uiState.selectedDate.plusDays(1)) }) {
+                                Icon(Lucide.ChevronRight, contentDescription = "Next day", modifier = Modifier.size(20.dp))
                             }
                         }
                     }
                     CalendarViewMode.AGENDA -> Unit
                 }
 
-                TextField(
-                    value = uiState.searchQuery,
-                    onValueChange = onSearchQueryChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Search events or locations") },
-                    leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
-                    trailingIcon = if (uiState.searchQuery.isNotEmpty()) {
-                        {
-                            IconButton(onClick = { onSearchQueryChanged("") }) {
-                                Icon(Icons.Outlined.Close, contentDescription = "Clear")
-                            }
-                        }
-                    } else null,
-                    shape = MaterialTheme.shapes.medium,
-                    colors = DailyMindFieldDefaults.flatColors()
-                )
+                // Search looks across all events, so it belongs to the List view; elsewhere it only
+                // stays while a query is active, so a filter is never hidden.
+                if (uiState.viewMode == CalendarViewMode.AGENDA || uiState.searchQuery.isNotEmpty()) {
+                    DailyMindSearchField(
+                        value = uiState.searchQuery,
+                        onValueChange = onSearchQueryChanged,
+                        placeholder = "Search events"
+                    )
+                }
 
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .keepHorizontalScroll()
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = uiState.selectedCategoryId == null,
                         onClick = { onCategoryFilterChanged(null) },
-                        label = { Text("All categories") }
+                        label = { Text("All") }
                     )
                     uiState.categories.forEach { cat ->
-                        FilterChip(
+                        DailyMindFilterChip(
                             selected = uiState.selectedCategoryId == cat.id,
                             onClick = { onCategoryFilterChanged(cat.id) },
                             label = { Text(cat.name) }
                         )
                     }
                     TextButton(onClick = { showAddCategoryDialog = true }) {
-                        Text("+ Category")
+                        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("Category")
                     }
                 }
 
                 if (uiState.events.isNotEmpty()) {
-                    DailyMindCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(32.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = when (uiState.viewMode) {
-                                    CalendarViewMode.AGENDA -> "All upcoming & past events"
-                                    CalendarViewMode.WEEK -> "Events this week"
+                                    CalendarViewMode.AGENDA -> "All events"
+                                    CalendarViewMode.WEEK -> "This week"
                                     else -> uiState.selectedDate.format(
-                                        DateTimeFormatter.ofPattern("EEE, d MMM", Locale.ENGLISH)
+                                        DateTimeFormatter.ofPattern("EEEE, d MMM", Locale.ENGLISH)
                                     )
                                 },
-                                style = MaterialTheme.typography.titleMedium
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.weight(1f)
                             )
-                            DailyMindStatusChip(label = "${uiState.events.size}")
+                            Text(
+                                text = uiState.events.size.toString(),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Spacer(Modifier.height(DailyMindSpacing.xs))
-                        uiState.events.forEachIndexed { index, relation ->
-                            RoomEventRow(
+                        DailyMindListCard(uiState.events) { relation ->
+                            EventSlip(
                                 relation = relation,
                                 timezone = uiState.timezone,
                                 onClick = { editingEventId = relation.event.id }
                             )
-                            if (index < uiState.events.lastIndex) {
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                            }
                         }
                     }
                 } else if (uiState.demoItems.isNotEmpty()) {
@@ -319,12 +316,9 @@ fun CalendarScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .padding(vertical = DailyMindSpacing.sm),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
+                                    Row(modifier = Modifier.fillMaxWidth()) {
                                         Text(item.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                                         DailyMindStatusChip(label = item.category)
                                     }
@@ -337,20 +331,30 @@ fun CalendarScreen(
                             }
                         }
                     }
+                } else if (uiState.searchQuery.isNotBlank() || uiState.selectedCategoryId != null) {
+                    DailyMindEmptyState(
+                        icon = Lucide.Search,
+                        title = "No matching events",
+                        description = "Try another search or category.",
+                        actionLabel = "Clear filters",
+                        onAction = {
+                            onSearchQueryChanged("")
+                            onCategoryFilterChanged(null)
+                        }
+                    )
                 } else {
                     DailyMindEmptyState(
-                        icon = Icons.Outlined.CalendarMonth,
-                        title = "No events for this view",
-                        description = "Tap + to schedule a class, meeting, or deadline with optional recurrence and reminders."
-                    )
-                    DailyMindSecondaryButton(
-                        text = "Check Calendar Connection in Settings",
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = onOpenSettingsClick
+                        icon = Lucide.CalendarDays,
+                        title = when (uiState.viewMode) {
+                            CalendarViewMode.AGENDA -> "No events yet"
+                            CalendarViewMode.WEEK -> "Nothing this week"
+                            else -> "Nothing on this day"
+                        },
+                        description = "Tap + to add a class, meeting or deadline, with reminders and repeats.",
+                        actionLabel = "Connect a calendar",
+                        onAction = onConnectCalendarClick
                     )
                 }
-
-                Spacer(Modifier.height(76.dp))
             }
         }
 
@@ -358,11 +362,14 @@ fun CalendarScreen(
             onClick = { showCreateSheet = true },
             containerColor = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
+            shape = MaterialTheme.shapes.large,
+            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(DailyMindSpacing.md)
+                .padding(bottom = LocalBottomBarInset.current)
         ) {
-            Icon(Icons.Outlined.Add, contentDescription = "Create event")
+            Icon(Lucide.Plus, contentDescription = "Create event")
         }
     }
 
@@ -442,105 +449,154 @@ fun CalendarScreen(
     }
 }
 
+/** Up to three item marks under a day number; the selected day draws them in its own ink. */
 @Composable
-private fun MonthGridCard(
+private fun DayMarks(count: Int, color: Color) {
+    Row(
+        modifier = Modifier.height(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        repeat(count.coerceAtMost(3)) {
+            Box(
+                modifier = Modifier
+                    .size(width = if (count > 3 && it == 2) 8.dp else 4.dp, height = 4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(color)
+            )
+        }
+    }
+}
+
+/**
+ * One day cell. Selected: an ink tile. Today: a muted tile. Marks show how
+ * many items start that day (a longer third mark means more than three).
+ */
+@Composable
+private fun DayCell(
+    date: LocalDate,
+    label: String?,
+    isSelected: Boolean,
+    isToday: Boolean,
+    count: Int,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val ink = MaterialTheme.colorScheme.primary
+    val description = buildString {
+        append(date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)))
+        if (isToday) append(", today")
+        if (count > 0) append(", ").append(if (count == 1) "1 event" else "$count events")
+    }
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .height(if (label != null) 64.dp else 48.dp)
+            .padding(2.dp)
+            .semantics { contentDescription = description },
+        shape = MaterialTheme.shapes.small,
+        color = when {
+            isSelected -> ink
+            isToday -> MaterialTheme.colorScheme.surfaceContainer
+            else -> Color.Transparent
+        }
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+        ) {
+            if (label != null) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Text(
+                text = date.dayOfMonth.toString(),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    fontWeight = if (isSelected || isToday) FontWeight.SemiBold else FontWeight.Normal
+                ),
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface
+            )
+            DayMarks(
+                count = count,
+                color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}
+
+@Composable
+private fun MonthSheet(
     selectedMonth: YearMonth,
     selectedDate: LocalDate,
-    eventDates: Set<LocalDate>,
+    eventCounts: Map<LocalDate, Int>,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onDateSelected: (LocalDate) -> Unit
 ) {
     val firstDay = selectedMonth.atDay(1)
-    val leadingEmpty = (firstDay.dayOfWeek.value - 1) // Monday = 0
+    val leadingEmpty = firstDay.dayOfWeek.value - 1 // Monday first
     val daysInMonth = selectedMonth.lengthOfMonth()
     val totalCells = ((leadingEmpty + daysInMonth + 6) / 7) * 7
     val today = LocalDate.now()
 
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onPreviousMonth) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowLeft, contentDescription = "Previous month")
-            }
-            Text(
-                text = "${selectedMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${selectedMonth.year}",
-                style = MaterialTheme.typography.titleMedium
-            )
-            IconButton(onClick = onNextMonth) {
-                Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, contentDescription = "Next month")
-            }
-        }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            listOf("M", "T", "W", "T", "F", "S", "S").forEach { day ->
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = DailyMindTheme.colors.cardSurface,
+        border = DailyMindTheme.cardBorder
+    ) {
+        Column(modifier = Modifier.padding(horizontal = DailyMindSpacing.xs, vertical = DailyMindSpacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onPreviousMonth) {
+                    Icon(Lucide.ChevronLeft, contentDescription = "Previous month", modifier = Modifier.size(20.dp))
+                }
                 Text(
-                    text = day,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    text = "${selectedMonth.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${selectedMonth.year}",
+                    style = MaterialTheme.typography.titleMedium,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.weight(1f)
                 )
+                IconButton(onClick = onNextMonth) {
+                    Icon(Lucide.ChevronRight, contentDescription = "Next month", modifier = Modifier.size(20.dp))
+                }
             }
-        }
-        Spacer(Modifier.height(DailyMindSpacing.xs))
-        for (rowStart in 0 until totalCells step 7) {
-            Row(modifier = Modifier.fillMaxWidth()) {
-                for (col in 0 until 7) {
-                    val cellIndex = rowStart + col
-                    val dayNum = cellIndex - leadingEmpty + 1
-                    if (dayNum in 1..daysInMonth) {
-                        val date = selectedMonth.atDay(dayNum)
-                        val isSelected = date == selectedDate
-                        val isToday = date == today
-                        val hasEvent = date in eventDates
-
-                        Surface(
-                            onClick = { onDateSelected(date) },
-                            modifier = Modifier
-                                .weight(1f)
-                                .defaultMinSize(minHeight = 44.dp)
-                                .padding(2.dp),
-                            shape = MaterialTheme.shapes.small,
-                            color = when {
-                                isSelected -> MaterialTheme.colorScheme.primary
-                                isToday -> MaterialTheme.colorScheme.primaryContainer
-                                else -> Color.Transparent
-                            }
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center,
-                                modifier = Modifier.padding(vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = dayNum.toString(),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = when {
-                                        isSelected -> MaterialTheme.colorScheme.onPrimary
-                                        isToday -> MaterialTheme.colorScheme.onPrimaryContainer
-                                        else -> MaterialTheme.colorScheme.onSurface
-                                    }
-                                )
-                                if (hasEvent) {
-                                    Spacer(Modifier.height(2.dp))
-                                    Box(
-                                        modifier = Modifier
-                                            .size(5.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (isSelected) MaterialTheme.colorScheme.onPrimary
-                                                else MaterialTheme.colorScheme.primary
-                                            )
-                                    )
-                                }
-                            }
+            Row(modifier = Modifier.fillMaxWidth().padding(vertical = DailyMindSpacing.xxs)) {
+                listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun").forEach { day ->
+                    Text(
+                        text = day,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+            for (rowStart in 0 until totalCells step 7) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    for (col in 0 until 7) {
+                        val dayNum = rowStart + col - leadingEmpty + 1
+                        if (dayNum in 1..daysInMonth) {
+                            val date = selectedMonth.atDay(dayNum)
+                            DayCell(
+                                date = date,
+                                label = null,
+                                isSelected = date == selectedDate,
+                                isToday = date == today,
+                                count = eventCounts[date] ?: 0,
+                                onClick = { onDateSelected(date) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        } else {
+                            Spacer(modifier = Modifier.weight(1f).height(48.dp))
                         }
-                    } else {
-                        Spacer(modifier = Modifier.weight(1f).height(44.dp))
                     }
                 }
             }
@@ -549,62 +605,68 @@ private fun MonthGridCard(
 }
 
 @Composable
-private fun WeekStripCard(
+private fun WeekStrip(
     selectedDate: LocalDate,
-    eventDates: Set<LocalDate>,
+    eventCounts: Map<LocalDate, Int>,
     onDateSelected: (LocalDate) -> Unit
 ) {
     val weekStart = selectedDate.minusDays(selectedDate.dayOfWeek.value.toLong() - 1L)
-    DailyMindCard {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            for (i in 0..6) {
-                val date = weekStart.plusDays(i.toLong())
-                val selected = date == selectedDate
-                val hasEvent = date in eventDates
-                Surface(
-                    onClick = { onDateSelected(date) },
-                    modifier = Modifier.weight(1f).padding(2.dp),
-                    shape = MaterialTheme.shapes.small,
-                    color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    ) {
-                        Text(
-                            text = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH).take(2),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = date.dayOfMonth.toString(),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-                        )
-                        if (hasEvent) {
-                            Spacer(Modifier.height(2.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(5.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (selected) MaterialTheme.colorScheme.onPrimary
-                                        else MaterialTheme.colorScheme.primary
-                                    )
-                            )
-                        }
-                    }
+    val today = LocalDate.now()
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.medium,
+        color = DailyMindTheme.colors.cardSurface,
+        border = DailyMindTheme.cardBorder
+    ) {
+        Column(modifier = Modifier.padding(DailyMindSpacing.xs)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = { onDateSelected(selectedDate.minusWeeks(1)) }) {
+                    Icon(Lucide.ChevronLeft, contentDescription = "Previous week", modifier = Modifier.size(20.dp))
+                }
+                Text(
+                    text = weekRangeLabel(weekStart),
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.weight(1f)
+                )
+                IconButton(onClick = { onDateSelected(selectedDate.plusWeeks(1)) }) {
+                    Icon(Lucide.ChevronRight, contentDescription = "Next week", modifier = Modifier.size(20.dp))
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth()) {
+                for (i in 0..6) {
+                    val date = weekStart.plusDays(i.toLong())
+                    DayCell(
+                        date = date,
+                        label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
+                        isSelected = date == selectedDate,
+                        isToday = date == today,
+                        count = eventCounts[date] ?: 0,
+                        onClick = { onDateSelected(date) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     }
 }
 
+private fun weekRangeLabel(weekStart: LocalDate): String {
+    val end = weekStart.plusDays(6)
+    val dayMonth = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
+    return if (weekStart.month == end.month) {
+        "${weekStart.dayOfMonth} – ${end.format(dayMonth)}"
+    } else {
+        "${weekStart.format(dayMonth)} – ${end.format(dayMonth)}"
+    }
+}
+
+/** An event row: title, one meta line, and its start time stamped as a postmark. */
 @Composable
-private fun RoomEventRow(
+private fun EventSlip(
     relation: EventWithReminders,
     timezone: String,
     onClick: () -> Unit
@@ -613,74 +675,53 @@ private fun RoomEventRow(
     val zone = remember(timezone) {
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of("Asia/Kolkata") }
     }
-    val startZdt = Instant.ofEpochMilli(event.startsAtEpochMs).atZone(zone)
     val endZdt = Instant.ofEpochMilli(event.endsAtEpochMs).atZone(zone)
-    val timeLabel = if (event.isAllDay) {
-        startZdt.format(DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)) + " · All day"
-    } else {
-        val fmt = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.ENGLISH)
-        val endFmt = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-        "${startZdt.format(fmt)} – ${endZdt.format(endFmt)}"
-    }
+    val meta = listOfNotNull(
+        if (event.isAllDay) "All day" else "until ${endZdt.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}",
+        event.location?.takeIf(String::isNotBlank),
+        event.categoryName,
+        event.recurrenceRule?.takeIf(String::isNotBlank)?.let { rule ->
+            recurrenceOptions.firstOrNull { it.first == rule }?.second ?: "Repeats"
+        },
+        relation.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" }
+    ).joinToString(" · ")
 
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.small, color = Color.Transparent) {
-        Column(
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.Transparent
+    ) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(vertical = DailyMindSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
+                .heightIn(min = 64.dp)
+                .padding(start = DailyMindSpacing.md, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-                event.categoryName?.let { cat ->
-                    Spacer(Modifier.width(DailyMindSpacing.xs))
-                    DailyMindStatusChip(label = cat)
-                }
-            }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Outlined.Schedule, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(timeLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            event.location?.takeIf(String::isNotBlank)?.let { loc ->
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.LocationOn, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(loc, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            if (!event.recurrenceRule.isNullOrBlank()) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(Icons.Outlined.Repeat, contentDescription = null, modifier = Modifier.size(15.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                    text = meta,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (event.syncState != SyncState.SYNCED) {
                     Text(
-                        recurrenceOptions.firstOrNull { it.first == event.recurrenceRule }?.second ?: "Recurring",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Not synced yet",
+                        style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
-            if (relation.reminders.isNotEmpty()) {
-                Text(
-                    text = "${relation.reminders.size} reminder(s) set",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
-            if (event.syncState != SyncState.SYNCED) {
-                Text(
-                    text = "Saved offline (pending sync)",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-            }
+            Postmark(epochMs = event.startsAtEpochMs, zone = zone, dateOnly = event.isAllDay)
         }
     }
 }
@@ -755,7 +796,7 @@ private fun EventEditorSheet(
                 if (existing != null) {
                     IconButton(onClick = onDelete) {
                         Icon(
-                            Icons.Outlined.DeleteOutline,
+                            Lucide.Trash2,
                             contentDescription = "Delete event",
                             tint = MaterialTheme.colorScheme.error
                         )
@@ -833,13 +874,13 @@ private fun EventEditorSheet(
                     horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
                 ) {
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = selectedCategoryId == null,
                         onClick = { selectedCategoryId = null },
                         label = { Text("None") }
                     )
                     categories.forEach { cat ->
-                        FilterChip(
+                        DailyMindFilterChip(
                             selected = selectedCategoryId == cat.id,
                             onClick = { selectedCategoryId = cat.id },
                             label = { Text(cat.name) }
@@ -854,7 +895,7 @@ private fun EventEditorSheet(
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
             ) {
                 recurrenceOptions.forEach { (rule, label) ->
-                    FilterChip(
+                    DailyMindFilterChip(
                         selected = recurrenceRule == rule,
                         onClick = { recurrenceRule = rule },
                         label = { Text(label) }
@@ -869,7 +910,7 @@ private fun EventEditorSheet(
             ) {
                 Text("Reminders", style = MaterialTheme.typography.labelLarge)
                 TextButton(onClick = { showReminderDatePicker = true }) {
-                    Icon(Icons.Outlined.Alarm, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Icon(Lucide.AlarmClock, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
                     Text("Add reminder")
                 }
@@ -887,7 +928,7 @@ private fun EventEditorSheet(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         IconButton(onClick = { onDeleteReminder(rem) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Delete reminder", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Delete reminder", modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -904,7 +945,7 @@ private fun EventEditorSheet(
                             style = MaterialTheme.typography.bodyMedium
                         )
                         IconButton(onClick = { draftReminders.removeAt(idx) }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Remove reminder", modifier = Modifier.size(18.dp))
+                            Icon(Lucide.X, contentDescription = "Remove reminder", modifier = Modifier.size(18.dp))
                         }
                     }
                 }

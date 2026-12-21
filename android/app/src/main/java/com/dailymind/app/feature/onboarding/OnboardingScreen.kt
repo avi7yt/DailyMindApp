@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.onboarding
 
+import com.composables.icons.lucide.ListTodo
+import com.composables.icons.lucide.Lucide
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowForward
-import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Tune
@@ -66,7 +67,7 @@ private val onboardingPages = listOf(
         title = "You focus on what matters. DailyMind organizes everything around it.",
         description = "Bring together deadlines, meetings, and commitments from Notion, Slack, Gmail, Google Calendar, Trello, Linear, or items you capture yourself.",
         highlight = "See what needs attention today, what is overdue, and jump back to the original source in one tap.",
-        icon = Icons.Outlined.AutoAwesome
+        icon = Lucide.ListTodo
     ),
     OnboardingPage(
         badge = "Transparent & Private",

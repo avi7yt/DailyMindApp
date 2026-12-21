@@ -4,89 +4,69 @@ import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.dailymind.app.R
 
 /**
- * Inter — a highly legible UI typeface designed for screens; its tall x-height and
- * tabular figures make dense lists, times and dates easy to scan.
+ * Hind (Indian Type Foundry): a sturdy, plain UI face drawn for Latin and Devanagari, so English,
+ * Hindi and Hinglish text in captured messages and the Assistant share one voice.
  */
-val InterFontFamily = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold)
+val HindFontFamily = FontFamily(
+    Font(R.font.hind_regular, FontWeight.Normal),
+    Font(R.font.hind_medium, FontWeight.Medium),
+    Font(R.font.hind_semibold, FontWeight.SemiBold)
 )
 
 /**
- * Plus Jakarta Sans — geometric with a friendly, confident personality. Used for
- * display/headline/title styles so screens have a distinct voice while body text stays neutral.
- * Bundled as a single variable font; each weight is pinned via the `wght` axis.
+ * Barlow Condensed: used only inside the postmark (stamped date and time).
+ * It has tabular figures, so times line up in a column; Hind's digits are proportional.
  */
-@OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
-private fun jakarta(weight: FontWeight) = Font(
-    R.font.plus_jakarta_sans,
-    weight,
-    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight))
+val PostmarkFontFamily = FontFamily(
+    Font(R.font.barlow_condensed_medium, FontWeight.Medium),
+    Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold)
 )
 
-val JakartaFontFamily = FontFamily(
-    jakarta(FontWeight.Medium),
-    jakarta(FontWeight.SemiBold),
-    jakarta(FontWeight.Bold),
-    jakarta(FontWeight.ExtraBold)
-)
-
-private fun headingStyle(
-    weight: FontWeight,
-    size: Float,
-    lineHeight: Float,
-    letterSpacing: Float = 0f
-) = TextStyle(
-    fontFamily = JakartaFontFamily,
+private fun hind(weight: FontWeight, size: Int, lineHeight: Int, letterSpacing: Float = 0f) = TextStyle(
+    fontFamily = HindFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
     letterSpacing = letterSpacing.sp
 )
 
-// Inter OpenType features: tabular numbers (aligned times/counts) + disambiguated characters.
-private const val InterFeatures = "tnum, cv11"
-
-private fun interStyle(
-    weight: FontWeight,
-    size: Float,
-    lineHeight: Float,
-    letterSpacing: Float = 0f
-) = TextStyle(
-    fontFamily = InterFontFamily,
-    fontWeight = weight,
-    fontSize = size.sp,
-    lineHeight = lineHeight.sp,
-    letterSpacing = letterSpacing.sp,
-    fontFeatureSettings = InterFeatures
+/** Times and dates set in a column: "17:00", "22 DEC". */
+val FigureStyle = TextStyle(
+    fontFamily = PostmarkFontFamily,
+    fontWeight = FontWeight.Medium,
+    fontSize = 16.sp,
+    lineHeight = 20.sp,
+    letterSpacing = 0.2.sp,
+    fontFeatureSettings = "tnum"
 )
 
+/**
+ * One scale, three weights. Headings are semibold and slightly tightened (shadcn/ui); body is
+ * regular; controls are medium. Hierarchy comes from size, weight and the muted text colour.
+ */
 val DailyMindTypography = Typography(
-    displayLarge = headingStyle(FontWeight.ExtraBold, 52f, 60f, -1.4f),
-    displayMedium = headingStyle(FontWeight.ExtraBold, 42f, 50f, -1.0f),
-    displaySmall = headingStyle(FontWeight.Bold, 34f, 42f, -0.7f),
+    displayLarge = hind(FontWeight.SemiBold, 40, 46, -0.8f),
+    displayMedium = hind(FontWeight.SemiBold, 34, 40, -0.7f),
+    displaySmall = hind(FontWeight.SemiBold, 30, 36, -0.6f),
 
-    headlineLarge = headingStyle(FontWeight.ExtraBold, 30f, 38f, -0.6f),
-    headlineMedium = headingStyle(FontWeight.Bold, 24f, 32f, -0.4f),
-    headlineSmall = headingStyle(FontWeight.Bold, 20f, 28f, -0.25f),
+    headlineLarge = hind(FontWeight.SemiBold, 28, 34, -0.5f),
+    headlineMedium = hind(FontWeight.SemiBold, 24, 30, -0.4f),
+    headlineSmall = hind(FontWeight.SemiBold, 20, 26, -0.2f),
 
-    titleLarge = headingStyle(FontWeight.Bold, 18f, 26f, -0.2f),
-    titleMedium = headingStyle(FontWeight.Bold, 16f, 22f, -0.1f),
-    titleSmall = headingStyle(FontWeight.SemiBold, 14f, 20f),
+    titleLarge = hind(FontWeight.SemiBold, 18, 24),
+    titleMedium = hind(FontWeight.SemiBold, 16, 22),
+    titleSmall = hind(FontWeight.SemiBold, 14, 20),
 
-    bodyLarge = interStyle(FontWeight.Medium, 15.5f, 22f, -0.1f),
-    bodyMedium = interStyle(FontWeight.Normal, 14f, 20f),
-    bodySmall = interStyle(FontWeight.Normal, 12.5f, 18f, 0.1f),
+    bodyLarge = hind(FontWeight.Normal, 16, 24),
+    bodyMedium = hind(FontWeight.Normal, 14, 20),
+    bodySmall = hind(FontWeight.Normal, 12, 16, 0.1f),
 
-    labelLarge = interStyle(FontWeight.SemiBold, 14f, 20f, 0.1f),
-    labelMedium = interStyle(FontWeight.Medium, 12f, 16f, 0.2f),
-    labelSmall = interStyle(FontWeight.Medium, 11f, 16f, 0.3f)
+    labelLarge = hind(FontWeight.Medium, 14, 20),
+    labelMedium = hind(FontWeight.Medium, 12, 16),
+    labelSmall = hind(FontWeight.Medium, 11, 16, 0.1f)
 )

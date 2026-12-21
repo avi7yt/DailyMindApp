@@ -44,6 +44,23 @@ export function errorHandler(
     return;
   }
 
+  // Request-parsing errors from express.json() (bad JSON, body too large) are the client's fault.
+  const parseError = err as { type?: unknown; status?: unknown };
+  if (typeof parseError.type === 'string' && parseError.type.startsWith('entity.')) {
+    const tooLarge = parseError.type === 'entity.too.large';
+    const status = typeof parseError.status === 'number' && parseError.status >= 400 && parseError.status < 500
+      ? parseError.status
+      : 400;
+    res.status(status).json({
+      success: false,
+      error: {
+        code: tooLarge ? 'PAYLOAD_TOO_LARGE' : 'INVALID_REQUEST_BODY',
+        message: tooLarge ? 'Request body is too large' : 'Request body is not valid JSON',
+      },
+    });
+    return;
+  }
+
   logger.error({ err, path: req.originalUrl }, 'Unhandled server error');
   res.status(500).json({
     success: false,

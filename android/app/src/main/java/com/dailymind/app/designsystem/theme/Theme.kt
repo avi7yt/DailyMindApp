@@ -21,26 +21,26 @@ enum class ThemeMode {
 }
 
 private val LightColorScheme = lightColorScheme(
-    primary = FocusPrimaryLight,
-    onPrimary = FocusOnPrimaryLight,
-    primaryContainer = FocusPrimaryContainerLight,
-    onPrimaryContainer = FocusOnPrimaryContainerLight,
+    primary = InkLight,
+    onPrimary = OnInkLight,
+    primaryContainer = LetterBlueLight,
+    onPrimaryContainer = OnLetterBlueLight,
     inversePrimary = LightInversePrimary,
-    secondary = SlateSecondaryLight,
-    onSecondary = SlateOnSecondaryLight,
-    secondaryContainer = SlateSecondaryContainerLight,
-    onSecondaryContainer = SlateOnSecondaryContainerLight,
-    tertiary = TealTertiaryLight,
-    onTertiary = TealOnTertiaryLight,
-    tertiaryContainer = TealTertiaryContainerLight,
-    onTertiaryContainer = TealOnTertiaryContainerLight,
+    secondary = InkSecondaryLight,
+    onSecondary = OnInkSecondaryLight,
+    secondaryContainer = InkSecondaryContainerLight,
+    onSecondaryContainer = OnInkSecondaryContainerLight,
+    tertiary = PostboxRedLight,
+    onTertiary = OnPostboxRedLight,
+    tertiaryContainer = PostboxRedContainerLight,
+    onTertiaryContainer = OnPostboxRedContainerLight,
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,
     onSurface = LightOnSurface,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightOnSurfaceVariant,
-    surfaceTint = FocusPrimaryLight,
+    surfaceTint = InkLight,
     inverseSurface = LightInverseSurface,
     inverseOnSurface = LightInverseOnSurface,
     error = ErrorLight,
@@ -59,26 +59,26 @@ private val LightColorScheme = lightColorScheme(
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = FocusPrimaryDark,
-    onPrimary = FocusOnPrimaryDark,
-    primaryContainer = FocusPrimaryContainerDark,
-    onPrimaryContainer = FocusOnPrimaryContainerDark,
+    primary = InkDark,
+    onPrimary = OnInkDark,
+    primaryContainer = LetterBlueDark,
+    onPrimaryContainer = OnLetterBlueDark,
     inversePrimary = DarkInversePrimary,
-    secondary = SlateSecondaryDark,
-    onSecondary = SlateOnSecondaryDark,
-    secondaryContainer = SlateSecondaryContainerDark,
-    onSecondaryContainer = SlateOnSecondaryContainerDark,
-    tertiary = TealTertiaryDark,
-    onTertiary = TealOnTertiaryDark,
-    tertiaryContainer = TealTertiaryContainerDark,
-    onTertiaryContainer = TealOnTertiaryContainerDark,
+    secondary = InkSecondaryDark,
+    onSecondary = OnInkSecondaryDark,
+    secondaryContainer = InkSecondaryContainerDark,
+    onSecondaryContainer = OnInkSecondaryContainerDark,
+    tertiary = PostboxRedDark,
+    onTertiary = OnPostboxRedDark,
+    tertiaryContainer = PostboxRedContainerDark,
+    onTertiaryContainer = OnPostboxRedContainerDark,
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
     onSurface = DarkOnSurface,
     surfaceVariant = DarkSurfaceVariant,
     onSurfaceVariant = DarkOnSurfaceVariant,
-    surfaceTint = FocusPrimaryDark,
+    surfaceTint = InkDark,
     inverseSurface = DarkInverseSurface,
     inverseOnSurface = DarkInverseOnSurface,
     error = ErrorDark,
@@ -107,9 +107,9 @@ data class DailyMindExtendedColors(
     val infoContainer: Color,
     /** Background for cards that should read as "raised" above the page. */
     val cardSurface: Color,
-    /** Hairline card border. Light only; dark cards are separated by colour (Transparent). */
+    /** Hairline card border (ink at about 10%), in both themes. */
     val cardBorder: Color,
-    /** Soft card shadow. Light only; shadows don't read on black. */
+    /** Card shadow. Zero: depth comes from surface steps and hairlines. */
     val cardShadow: Dp
 )
 
@@ -122,7 +122,7 @@ private val LightExtendedColors = DailyMindExtendedColors(
     infoContainer = InfoContainerLight,
     cardSurface = LightSurfaceContainerLowest,
     cardBorder = LightOutlineVariant,
-    cardShadow = 1.dp
+    cardShadow = 0.dp
 )
 
 private val DarkExtendedColors = DailyMindExtendedColors(
@@ -133,7 +133,7 @@ private val DarkExtendedColors = DailyMindExtendedColors(
     info = InfoDark,
     infoContainer = InfoContainerDark,
     cardSurface = DarkSurfaceContainerLow,
-    cardBorder = Color.Transparent,
+    cardBorder = DarkOutlineVariant,
     cardShadow = 0.dp
 )
 
@@ -145,7 +145,7 @@ object DailyMindTheme {
         @ReadOnlyComposable
         get() = LocalDailyMindColors.current
 
-    /** Border for card surfaces, or null where cards have none (dark theme). */
+    /** Hairline border for card surfaces. */
     val cardBorder: BorderStroke?
         @Composable
         @ReadOnlyComposable

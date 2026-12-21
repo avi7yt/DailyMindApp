@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,7 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TextField
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -71,13 +70,15 @@ import com.composables.icons.lucide.CalendarPlus
 import com.composables.icons.lucide.Check
 import com.composables.icons.lucide.CircleCheckBig
 import com.composables.icons.lucide.ListPlus
+import com.composables.icons.lucide.LogIn
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Pencil
-import com.composables.icons.lucide.RotateCcw
-import com.composables.icons.lucide.Sparkles
+import com.composables.icons.lucide.SquarePen
+import com.composables.icons.lucide.MessagesSquare
 import com.dailymind.app.designsystem.component.DailyMindCard
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
+import com.dailymind.app.designsystem.component.DailyMindIconTile
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.DailyMindTheme
@@ -149,7 +150,7 @@ fun AssistantScreen(
                     item(key = "clear") {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                             TextButton(onClick = onClear, enabled = !state.isThinking) {
-                                Icon(Lucide.RotateCcw, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(Lucide.SquarePen, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("New chat")
                             }
@@ -176,7 +177,7 @@ fun AssistantScreen(
         }
 
         when {
-            !state.signedIn -> NoticeBar("Sign in to use the assistant.", null, null)
+            !state.signedIn -> NoticeBar("Sign in to use the assistant.", null, null, Lucide.LogIn)
             state.aiPaused -> NoticeBar("AI is paused. The assistant is off until you turn AI back on.", "Settings", onOpenSettings)
             else -> InputBar(
                 value = input,
@@ -194,11 +195,7 @@ private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, mod
         modifier = modifier.fillMaxWidth().padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xl),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.size(56.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(Lucide.Sparkles, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(26.dp))
-            }
-        }
+        DailyMindIconTile(Lucide.MessagesSquare)
         Spacer(Modifier.height(DailyMindSpacing.md))
         Text("Ask about your day", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(DailyMindSpacing.xs))
@@ -213,10 +210,12 @@ private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, mod
             SUGGESTIONS.forEach { suggestion ->
                 Surface(
                     shape = ButtonShape,
-                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    color = DailyMindTheme.colors.cardSurface,
+                    border = DailyMindTheme.cardBorder,
+                    enabled = enabled,
+                    onClick = { onSuggestion(suggestion) },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(enabled = enabled) { onSuggestion(suggestion) }
                         .alpha(if (enabled) 1f else 0.5f)
                 ) {
                     Text(
@@ -236,7 +235,7 @@ private fun UserBubble(text: String) {
         Surface(
             color = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 18.dp, bottomEnd = 6.dp),
+            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 4.dp),
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
             Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
@@ -254,9 +253,9 @@ private fun AssistantMessage(
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
         Surface(
-            color = if (message.isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainerHigh,
+            color = if (message.isError) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
             contentColor = if (message.isError) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
-            shape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomStart = 6.dp, bottomEnd = 18.dp),
+            shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 4.dp, bottomEnd = 12.dp),
             modifier = Modifier.widthIn(max = 320.dp).semantics { liveRegion = LiveRegionMode.Polite }
         ) {
             Text(message.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
@@ -341,8 +340,8 @@ private fun actionIcon(type: String): ImageVector = when (type) {
 private fun ThinkingDots() {
     val transition = rememberInfiniteTransition(label = "thinking")
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        shape = RoundedCornerShape(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = RoundedCornerShape(12.dp),
         modifier = Modifier.semantics { contentDescription = "Assistant is thinking" }
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -374,13 +373,13 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
         ) {
-            TextField(
+            OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
                 placeholder = { Text("Ask or tell DailyMind…") },
                 modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(24.dp),
-                colors = DailyMindFieldDefaults.flatColors(),
+                shape = MaterialTheme.shapes.medium,
+                colors = DailyMindFieldDefaults.outlinedColors(),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (!sending) onSend() })
@@ -388,9 +387,9 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
             FilledIconButton(
                 onClick = onSend,
                 enabled = value.isNotBlank() && !sending,
-                shape = CircleShape,
+                shape = MaterialTheme.shapes.medium,
                 colors = IconButtonDefaults.filledIconButtonColors(),
-                modifier = Modifier.size(52.dp)
+                modifier = Modifier.size(56.dp)
             ) {
                 Icon(Lucide.ArrowUp, contentDescription = "Send")
             }
@@ -399,14 +398,14 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
 }
 
 @Composable
-private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)?) {
+private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)?, icon: ImageVector = Lucide.Pause) {
     AnimatedVisibility(visible = true, enter = fadeIn()) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier.padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Lucide.Pause, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(DailyMindSpacing.sm))
                 Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (actionLabel != null && onAction != null) {

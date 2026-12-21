@@ -1,61 +1,86 @@
 package com.dailymind.app.navigation
 
-import com.dailymind.app.core.auth.GoogleCalendarAuthorizer
-import com.dailymind.app.core.auth.rememberGoogleCalendarConnector
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.runtime.CompositionLocalProvider
+import com.dailymind.app.designsystem.component.LocalBottomBarInset
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AutoAwesome
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Inbox
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Today
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import com.dailymind.app.R
-import android.widget.Toast
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.ui.platform.LocalContext
-import androidx.navigation.NavDestination
 import com.composables.icons.lucide.ArrowLeft
+import com.composables.icons.lucide.CalendarDays
+import com.composables.icons.lucide.Inbox
+import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
-import com.dailymind.app.feature.profile.BusyAction
-import com.dailymind.app.feature.profile.EditProfileScreen
-import com.dailymind.app.feature.profile.ProfileScreen
-import com.dailymind.app.feature.profile.ProfileViewModel
-import com.dailymind.app.feature.settings.DataAccessScreen
-import com.dailymind.app.feature.settings.HelpScreen
+import com.composables.icons.lucide.MessagesSquare
+import com.composables.icons.lucide.Sun
+import com.dailymind.app.R
+import com.dailymind.app.core.auth.GoogleCalendarAuthorizer
+import com.dailymind.app.core.auth.rememberGoogleCalendarConnector
+import com.dailymind.app.core.briefing.BriefingScheduler
+import com.dailymind.app.core.inbox.SharedTextBus
+import com.dailymind.app.designsystem.component.FloatingTab
+import com.dailymind.app.designsystem.component.FloatingTabBar
+import com.dailymind.app.designsystem.component.FloatingTabBarHeight
+import com.dailymind.app.designsystem.component.FloatingTabBarMargin
+import com.dailymind.app.designsystem.component.ProfileAvatar
 import com.dailymind.app.feature.assistant.AssistantScreen
 import com.dailymind.app.feature.assistant.AssistantViewModel
 import com.dailymind.app.feature.calendar.CalendarScreen
@@ -64,16 +89,23 @@ import com.dailymind.app.feature.dashboard.DashboardScreen
 import com.dailymind.app.feature.dashboard.DashboardViewModel
 import com.dailymind.app.feature.inbox.InboxScreen
 import com.dailymind.app.feature.inbox.InboxViewModel
-import com.dailymind.app.core.briefing.BriefingScheduler
-import com.dailymind.app.core.inbox.SharedTextBus
+import com.dailymind.app.feature.profile.BusyAction
+import com.dailymind.app.feature.profile.EditProfileScreen
+import com.dailymind.app.feature.profile.ProfileScreen
+import com.dailymind.app.feature.profile.ProfileViewModel
+import com.dailymind.app.feature.settings.DataAccessScreen
+import com.dailymind.app.feature.settings.HelpScreen
 import com.dailymind.app.feature.settings.SettingsScreen
 import com.dailymind.app.feature.work.WorkScreen
 import com.dailymind.app.feature.work.WorkViewModel
 import com.dailymind.app.feature.workspace.WorkspaceViewModel
+import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
 @Serializable
 sealed interface DailyMindRoute {
+    /** The five tabs live in one destination, side by side in a pager. */
+    @Serializable data object Tabs : DailyMindRoute
     @Serializable data object Dashboard : DailyMindRoute
     @Serializable data object Calendar : DailyMindRoute
     @Serializable data object Work : DailyMindRoute
@@ -95,28 +127,46 @@ private val pushedRoutes = listOf(
     DailyMindRoute.Help::class
 )
 
-private fun NavDestination.pushedTitle(): String? = when {
-    hasRoute(DailyMindRoute.Profile::class) -> "Profile"
-    hasRoute(DailyMindRoute.EditProfile::class) -> "Edit profile"
-    hasRoute(DailyMindRoute.Settings::class) -> "Settings"
-    hasRoute(DailyMindRoute.DataAccess::class) -> "What DailyMind reads"
-    hasRoute(DailyMindRoute.Help::class) -> "Help"
-    else -> null
-}
-
 enum class TopLevelDestination(
     val route: DailyMindRoute,
     val labelRes: Int,
     val icon: ImageVector
 ) {
-    TODAY(DailyMindRoute.Dashboard, R.string.nav_dashboard, Icons.Outlined.Today),
-    CALENDAR(DailyMindRoute.Calendar, R.string.nav_calendar, Icons.Outlined.CalendarMonth),
-    WORK(DailyMindRoute.Work, R.string.nav_work, Icons.Outlined.CheckCircle),
-    INBOX(DailyMindRoute.Inbox, R.string.nav_inbox, Icons.Outlined.Inbox),
-    ASSISTANT(DailyMindRoute.Assistant, R.string.nav_assistant, Icons.Outlined.AutoAwesome)
+    TODAY(DailyMindRoute.Dashboard, R.string.nav_dashboard, Lucide.Sun),
+    CALENDAR(DailyMindRoute.Calendar, R.string.nav_calendar, Lucide.CalendarDays),
+    WORK(DailyMindRoute.Work, R.string.nav_work, Lucide.ListTodo),
+    INBOX(DailyMindRoute.Inbox, R.string.nav_inbox, Lucide.Inbox),
+    ASSISTANT(DailyMindRoute.Assistant, R.string.nav_assistant, Lucide.MessagesSquare)
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** One easing for the whole app: a quick start that settles softly (emphasized decelerate). */
+private val SettleEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+private fun NavBackStackEntry.isPushed(): Boolean = pushedRoutes.any { destination.hasRoute(it) }
+
+/** Pushed screens (Profile, Settings) slide in from the side and back out on Back; tabs swipe in a pager. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.enterFor() =
+    if (targetState.isPushed()) {
+        slideInHorizontally(tween(300, easing = SettleEasing)) { it / 4 } + fadeIn(tween(200))
+    } else {
+        fadeIn(tween(220, delayMillis = 60, easing = SettleEasing)) +
+            scaleIn(tween(260, delayMillis = 60, easing = SettleEasing), initialScale = 0.97f)
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.exitFor() =
+    if (targetState.isPushed()) fadeOut(tween(120)) else fadeOut(tween(90))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popEnterFor() =
+    fadeIn(tween(220, easing = SettleEasing))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.popExitFor() =
+    if (initialState.isPushed()) {
+        slideOutHorizontally(tween(240, easing = SettleEasing)) { it / 4 } + fadeOut(tween(180))
+    } else {
+        fadeOut(tween(90))
+    }
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun DailyMindAppShell(
     sharedTextBus: SharedTextBus,
@@ -127,36 +177,39 @@ fun DailyMindAppShell(
     val currentDestination = backStackEntry?.destination
     val workspaceViewModel: WorkspaceViewModel = hiltViewModel()
     val workspaceUiState by workspaceViewModel.uiState.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val tabs = TopLevelDestination.entries
+    val pagerState = rememberPagerState(pageCount = { tabs.size })
+    val onTabs = currentDestination == null || currentDestination.hasRoute(DailyMindRoute.Tabs::class)
 
     var pendingOpenWorkCreate by remember { mutableStateOf(false) }
     var pendingOpenCalendarCreate by remember { mutableStateOf(false) }
 
-    val currentTopLevel = TopLevelDestination.entries.firstOrNull { destination ->
-        currentDestination?.hierarchy?.any { it.hasRoute(destination.route::class) } == true
-    } ?: TopLevelDestination.TODAY
-
-    val navigateTopLevel: (DailyMindRoute) -> Unit = { route ->
-        // Profile/Settings are pushed screens, not tabs. Close them first; otherwise they get saved
-        // into the tab's back stack (saveState) and restored straight away (restoreState), so
-        // tapping a tab — especially Today, the start destination — would show them again.
-        while (navController.currentDestination?.let { d -> pushedRoutes.any { d.hasRoute(it) } } == true) {
-            if (!navController.popBackStack()) break
-        }
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
+    /** Close any pushed screen, then show [tab]: a neighbour slides over, a far tab is shown at once. */
+    val selectTab: (TopLevelDestination) -> Unit = { tab ->
+        if (!onTabs) navController.popBackStack(DailyMindRoute.Tabs, inclusive = false)
+        scope.launch {
+            if (kotlin.math.abs(pagerState.currentPage - tab.ordinal) <= 1) {
+                pagerState.animateScrollToPage(tab.ordinal)
+            } else {
+                pagerState.scrollToPage(tab.ordinal)
+            }
         }
     }
     val openSettings = {
         navController.navigate(DailyMindRoute.Settings) { launchSingleTop = true }
     }
+    val openProfile = {
+        navController.navigate(DailyMindRoute.Profile) { launchSingleTop = true }
+    }
+
     // Text shared from another app (or a "New tasks found" tap) lands on the Inbox tab.
     val openInboxRequested by sharedTextBus.openInbox.collectAsStateWithLifecycle()
     LaunchedEffect(openInboxRequested) {
         if (openInboxRequested) {
             sharedTextBus.consumeOpenInbox()
-            navigateTopLevel(DailyMindRoute.Inbox)
+            selectTab(TopLevelDestination.INBOX)
         }
     }
     // A tap on the daily briefing notification lands on Today.
@@ -164,205 +217,215 @@ fun DailyMindAppShell(
     LaunchedEffect(openTodayRequested) {
         if (openTodayRequested) {
             sharedTextBus.consumeOpenToday()
-            navigateTopLevel(DailyMindRoute.Dashboard)
+            selectTab(TopLevelDestination.TODAY)
         }
     }
-    val openProfile = {
-        navController.navigate(DailyMindRoute.Profile) { launchSingleTop = true }
+
+    // Back from any tab returns to Today before leaving the app.
+    BackHandler(enabled = onTabs && pagerState.currentPage != TopLevelDestination.TODAY.ordinal) {
+        selectTab(TopLevelDestination.TODAY)
     }
-    val isToday = currentDestination?.hasRoute(DailyMindRoute.Dashboard::class) == true
-    val pushedTitle = currentDestination?.pushedTitle()
 
-    val navItemColors = NavigationSuiteDefaults.itemColors(
-        navigationBarItemColors = NavigationBarItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        ),
-        navigationRailItemColors = NavigationRailItemDefaults.colors(
-            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            selectedTextColor = MaterialTheme.colorScheme.primary,
-            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    )
+    // The floating bar steps aside for the keyboard and for pushed screens.
+    val showTabBar = onTabs && !WindowInsets.isImeVisible
+    val tabBarSpace = FloatingTabBarHeight + FloatingTabBarMargin * 2
 
-    NavigationSuiteScaffold(
-        navigationSuiteColors = NavigationSuiteDefaults.colors(
-            navigationBarContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-            navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        containerColor = MaterialTheme.colorScheme.background,
-        navigationSuiteItems = {
-            TopLevelDestination.entries.forEach { destination ->
-                val selected = currentDestination?.hierarchy?.any {
-                    it.hasRoute(destination.route::class)
-                } == true
-                item(
-                    selected = selected,
-                    onClick = { navigateTopLevel(destination.route) },
-                    colors = navItemColors,
-                    icon = {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = stringResource(destination.labelRes)
-                        )
-                    },
-                    label = { Text(stringResource(destination.labelRes)) }
-                )
-            }
-        }
-    ) {
-        Scaffold(
-            topBar = {
-                if (!isToday) {
-                    TopAppBar(
-                        title = {
-                            Text(
-                                text = pushedTitle ?: stringResource(currentTopLevel.labelRes),
-                                style = MaterialTheme.typography.titleLarge
-                            )
-                        },
-                        navigationIcon = {
-                            if (pushedTitle != null) {
-                                IconButton(onClick = { navController.popBackStack() }) {
-                                    Icon(Lucide.ArrowLeft, contentDescription = "Back")
-                                }
-                            }
-                        },
-                        actions = {
-                            if (pushedTitle == null) {
-                                IconButton(onClick = openSettings) {
-                                    Icon(
-                                        Icons.Outlined.Settings,
-                                        contentDescription = stringResource(R.string.nav_settings)
+    Box(modifier = Modifier.fillMaxSize()) {
+        Surface(color = MaterialTheme.colorScheme.background, modifier = Modifier.fillMaxSize()) {
+            NavHost(
+                navController = navController,
+                startDestination = DailyMindRoute.Tabs,
+                enterTransition = { enterFor() },
+                exitTransition = { exitFor() },
+                popEnterTransition = { popEnterFor() },
+                popExitTransition = { popExitFor() },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                composable<DailyMindRoute.Tabs> {
+                    HorizontalPager(
+                        state = pagerState,
+                        // Keep every tab composed. With only the neighbours kept, each swipe built the
+                        // next screen from scratch (month grid, task list) just as the page settled,
+                        // which is the hitch people felt. Five tabs are cheap to hold; their
+                        // ViewModels live for the whole Tabs entry anyway.
+                        beyondViewportPageCount = tabs.size - 1,
+                        key = { tabs[it].name },
+                        modifier = Modifier.fillMaxSize()
+                    ) { page ->
+                        val tab = tabs[page]
+                        val bottomSpace = if (showTabBar) tabBarSpace else 0.dp
+                        when (tab) {
+                            TopLevelDestination.TODAY -> {
+                                val dashboardViewModel: DashboardViewModel = hiltViewModel()
+                                val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
+                                TabPage(title = null, bottomSpace = bottomSpace) {
+                                    DashboardScreen(
+                                        uiState = dashboardUiState,
+                                        onRefresh = dashboardViewModel::refreshDashboard,
+                                        onToggleDemoMode = dashboardViewModel::toggleDemoMode,
+                                        onCreateTaskClick = {
+                                            pendingOpenWorkCreate = true
+                                            selectTab(TopLevelDestination.WORK)
+                                        },
+                                        onCreateEventClick = {
+                                            pendingOpenCalendarCreate = true
+                                            selectTab(TopLevelDestination.CALENDAR)
+                                        },
+                                        onAddInfoClick = { selectTab(TopLevelDestination.INBOX) },
+                                        onAskAiClick = { selectTab(TopLevelDestination.ASSISTANT) },
+                                        onOpenWorkClick = { selectTab(TopLevelDestination.WORK) },
+                                        onOpenInboxClick = { selectTab(TopLevelDestination.INBOX) },
+                                        onOpenProfileClick = openProfile
                                     )
                                 }
                             }
-                        },
-                        colors = TopAppBarDefaults.topAppBarColors(
-                            containerColor = MaterialTheme.colorScheme.background
-                        )
-                    )
-                }
-            },
-            containerColor = MaterialTheme.colorScheme.background
-        ) { innerPadding ->
-            NavHost(
-                navController = navController,
-                startDestination = DailyMindRoute.Dashboard,
-                enterTransition = { fadeIn(animationSpec = tween(180)) },
-                exitTransition = { fadeOut(animationSpec = tween(140)) },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                composable<DailyMindRoute.Dashboard> {
-                    val dashboardViewModel: DashboardViewModel = hiltViewModel()
-                    val dashboardUiState by dashboardViewModel.uiState.collectAsStateWithLifecycle()
-                    DashboardScreen(
-                        uiState = dashboardUiState,
-                        onRefresh = dashboardViewModel::refreshDashboard,
-                        onToggleDemoMode = dashboardViewModel::toggleDemoMode,
-                        onCreateTaskClick = {
-                            pendingOpenWorkCreate = true
-                            navigateTopLevel(DailyMindRoute.Work)
-                        },
-                        onCreateEventClick = {
-                            pendingOpenCalendarCreate = true
-                            navigateTopLevel(DailyMindRoute.Calendar)
-                        },
-                        onAddInfoClick = { navigateTopLevel(DailyMindRoute.Inbox) },
-                        onAskAiClick = { navigateTopLevel(DailyMindRoute.Assistant) },
-                        onOpenWorkClick = { navigateTopLevel(DailyMindRoute.Work) },
-                        onOpenInboxClick = { navigateTopLevel(DailyMindRoute.Inbox) },
-                        onOpenProfileClick = openProfile
-                    )
-                }
-                composable<DailyMindRoute.Calendar> {
-                    val calendarViewModel: CalendarViewModel = hiltViewModel()
-                    val calendarUiState by calendarViewModel.uiState.collectAsStateWithLifecycle()
-                    CalendarScreen(
-                        uiState = calendarUiState,
-                        openCreateOnEntry = pendingOpenCalendarCreate,
-                        onCreateSheetConsumed = { pendingOpenCalendarCreate = false },
-                        onViewModeChanged = calendarViewModel::onViewModeChanged,
-                        onDateSelected = calendarViewModel::onDateSelected,
-                        onPreviousMonth = calendarViewModel::onPreviousMonth,
-                        onNextMonth = calendarViewModel::onNextMonth,
-                        onSearchQueryChanged = calendarViewModel::onSearchQueryChanged,
-                        onCategoryFilterChanged = calendarViewModel::onCategoryFilterChanged,
-                        onCreateCategory = calendarViewModel::createCategory,
-                        onSyncClick = calendarViewModel::syncCalendar,
-                        onCreateEvent = calendarViewModel::createEvent,
-                        onUpdateEvent = calendarViewModel::updateEvent,
-                        onDeleteEvent = calendarViewModel::deleteEvent,
-                        onAddEventReminder = calendarViewModel::addEventReminder,
-                        onDeleteReminder = calendarViewModel::deleteReminder,
-                        onOpenSettingsClick = openSettings
-                    )
-                }
-                composable<DailyMindRoute.Work> {
-                    val workViewModel: WorkViewModel = hiltViewModel()
-                    val workUiState by workViewModel.uiState.collectAsStateWithLifecycle()
-                    WorkScreen(
-                        uiState = workUiState,
-                        openCreateOnEntry = pendingOpenWorkCreate,
-                        onCreateSheetConsumed = { pendingOpenWorkCreate = false },
-                        onSearchQueryChanged = workViewModel::onSearchQueryChanged,
-                        onFilterSelected = workViewModel::onFilterSelected,
-                        onSortSelected = workViewModel::onSortSelected,
-                        onSyncClick = workViewModel::syncTasks,
-                        onCreateTask = workViewModel::createTask,
-                        onUpdateTask = workViewModel::updateTask,
-                        onToggleTaskCompleted = workViewModel::toggleTaskCompleted,
-                        onDeleteTask = workViewModel::deleteTask,
-                        onAddSubtask = workViewModel::addSubtask,
-                        onToggleSubtask = workViewModel::toggleSubtask,
-                        onDeleteSubtask = workViewModel::deleteSubtask,
-                        onAddReminder = workViewModel::addTaskReminder,
-                        onDeleteReminder = workViewModel::deleteReminder,
-                        onOpenInboxClick = { navigateTopLevel(DailyMindRoute.Inbox) }
-                    )
-                }
-                composable<DailyMindRoute.Inbox> {
-                    val inboxViewModel: InboxViewModel = hiltViewModel()
-                    val inboxState by inboxViewModel.state.collectAsStateWithLifecycle()
-                    val context = LocalContext.current
-                    LaunchedEffect(inboxViewModel) {
-                        inboxViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                            TopLevelDestination.CALENDAR -> {
+                                val calendarViewModel: CalendarViewModel = hiltViewModel()
+                                val calendarUiState by calendarViewModel.uiState.collectAsStateWithLifecycle()
+                                TabPage(
+                                    title = stringResource(tab.labelRes),
+                                    bottomSpace = bottomSpace,
+                                    avatar = { TabAvatar(workspaceUiState.userInitials, workspaceUiState.userPhotoPath, openProfile) }
+                                ) {
+                                    CalendarScreen(
+                                        uiState = calendarUiState,
+                                        openCreateOnEntry = pendingOpenCalendarCreate,
+                                        onCreateSheetConsumed = { pendingOpenCalendarCreate = false },
+                                        onViewModeChanged = calendarViewModel::onViewModeChanged,
+                                        onDateSelected = calendarViewModel::onDateSelected,
+                                        onPreviousMonth = calendarViewModel::onPreviousMonth,
+                                        onNextMonth = calendarViewModel::onNextMonth,
+                                        onSearchQueryChanged = calendarViewModel::onSearchQueryChanged,
+                                        onCategoryFilterChanged = calendarViewModel::onCategoryFilterChanged,
+                                        onCreateCategory = calendarViewModel::createCategory,
+                                        onSyncClick = calendarViewModel::syncCalendar,
+                                        onCreateEvent = calendarViewModel::createEvent,
+                                        onUpdateEvent = calendarViewModel::updateEvent,
+                                        onDeleteEvent = calendarViewModel::deleteEvent,
+                                        onAddEventReminder = calendarViewModel::addEventReminder,
+                                        onDeleteReminder = calendarViewModel::deleteReminder,
+                                        // The Google Calendar connection lives in Settings.
+                                        onConnectCalendarClick = openSettings
+                                    )
+                                }
+                            }
+                            TopLevelDestination.WORK -> {
+                                val workViewModel: WorkViewModel = hiltViewModel()
+                                val workUiState by workViewModel.uiState.collectAsStateWithLifecycle()
+                                TabPage(
+                                    title = stringResource(tab.labelRes),
+                                    bottomSpace = bottomSpace,
+                                    avatar = { TabAvatar(workspaceUiState.userInitials, workspaceUiState.userPhotoPath, openProfile) }
+                                ) {
+                                    WorkScreen(
+                                        uiState = workUiState,
+                                        openCreateOnEntry = pendingOpenWorkCreate,
+                                        onCreateSheetConsumed = { pendingOpenWorkCreate = false },
+                                        onSearchQueryChanged = workViewModel::onSearchQueryChanged,
+                                        onFilterSelected = workViewModel::onFilterSelected,
+                                        onSortSelected = workViewModel::onSortSelected,
+                                        onSyncClick = workViewModel::syncTasks,
+                                        onCreateTask = workViewModel::createTask,
+                                        onUpdateTask = workViewModel::updateTask,
+                                        onToggleTaskCompleted = workViewModel::toggleTaskCompleted,
+                                        onDeleteTask = workViewModel::deleteTask,
+                                        onAddSubtask = workViewModel::addSubtask,
+                                        onToggleSubtask = workViewModel::toggleSubtask,
+                                        onDeleteSubtask = workViewModel::deleteSubtask,
+                                        onAddReminder = workViewModel::addTaskReminder,
+                                        onDeleteReminder = workViewModel::deleteReminder,
+                                        onOpenInboxClick = { selectTab(TopLevelDestination.INBOX) }
+                                    )
+                                }
+                            }
+                            TopLevelDestination.INBOX -> {
+                                val inboxViewModel: InboxViewModel = hiltViewModel()
+                                val inboxState by inboxViewModel.state.collectAsStateWithLifecycle()
+                                val context = LocalContext.current
+                                LaunchedEffect(inboxViewModel) {
+                                    inboxViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
+                                }
+                                TabPage(
+                                    title = stringResource(tab.labelRes),
+                                    bottomSpace = bottomSpace,
+                                    avatar = { TabAvatar(workspaceUiState.userInitials, workspaceUiState.userPhotoPath, openProfile) },
+                                    floatOver = false
+                                ) {
+                                    InboxScreen(
+                                        state = inboxState,
+                                        onDraftChanged = inboxViewModel::onDraftChanged,
+                                        onCapture = { inboxViewModel.capture() },
+                                        onApprove = inboxViewModel::approve,
+                                        onDismiss = inboxViewModel::dismiss,
+                                        onRetry = inboxViewModel::retry,
+                                        onDelete = inboxViewModel::delete,
+                                        onResumeAi = inboxViewModel::resumeAi
+                                    )
+                                }
+                            }
+                            TopLevelDestination.ASSISTANT -> {
+                                val assistantViewModel: AssistantViewModel = hiltViewModel()
+                                val assistantState by assistantViewModel.state.collectAsStateWithLifecycle()
+                                TabPage(
+                                    title = stringResource(tab.labelRes),
+                                    bottomSpace = bottomSpace,
+                                    avatar = { TabAvatar(workspaceUiState.userInitials, workspaceUiState.userPhotoPath, openProfile) },
+                                    floatOver = false
+                                ) {
+                                    AssistantScreen(
+                                        state = assistantState,
+                                        onAsk = assistantViewModel::ask,
+                                        onApply = assistantViewModel::apply,
+                                        onApplyAll = assistantViewModel::applyAll,
+                                        onDismiss = assistantViewModel::dismiss,
+                                        onRetry = assistantViewModel::retry,
+                                        onClear = assistantViewModel::clearChat,
+                                        onOpenSettings = openSettings
+                                    )
+                                }
+                            }
+                        }
                     }
-                    InboxScreen(
-                        state = inboxState,
-                        onDraftChanged = inboxViewModel::onDraftChanged,
-                        onCapture = { inboxViewModel.capture() },
-                        onApprove = inboxViewModel::approve,
-                        onDismiss = inboxViewModel::dismiss,
-                        onRetry = inboxViewModel::retry,
-                        onDelete = inboxViewModel::delete,
-                        onResumeAi = inboxViewModel::resumeAi
-                    )
-                }
-                composable<DailyMindRoute.Assistant> {
-                    val assistantViewModel: AssistantViewModel = hiltViewModel()
-                    val assistantState by assistantViewModel.state.collectAsStateWithLifecycle()
-                    AssistantScreen(
-                        state = assistantState,
-                        onAsk = assistantViewModel::ask,
-                        onApply = assistantViewModel::apply,
-                        onApplyAll = assistantViewModel::applyAll,
-                        onDismiss = assistantViewModel::dismiss,
-                        onRetry = assistantViewModel::retry,
-                        onClear = assistantViewModel::clearChat,
-                        onOpenSettings = openSettings
-                    )
                 }
                 composable<DailyMindRoute.Profile> {
                     val profileViewModel: ProfileViewModel = hiltViewModel()
                     val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    ProfileMessagesToasts(profileViewModel)
+                    PushedPage("Profile", onBack = { navController.popBackStack() }) {
+                        ProfileScreen(
+                            preferences = prefs,
+                            weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
+                            onEditProfileClick = {
+                                navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
+                            },
+                            onOpenSettingsClick = openSettings
+                        )
+                    }
+                }
+                composable<DailyMindRoute.EditProfile> {
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
+                    ProfileMessagesToasts(profileViewModel)
+                    PushedPage("Edit profile", onBack = { navController.popBackStack() }) {
+                        if (prefs.isLoaded) {
+                            EditProfileScreen(
+                                preferences = prefs,
+                                isSaving = busy == BusyAction.SAVING,
+                                onSave = { name, role, photo, removePhoto ->
+                                    profileViewModel.saveProfile(name, role, photo, removePhoto) {
+                                        navController.popBackStack()
+                                    }
+                                }
+                            )
+                        }
+                    }
+                }
+                composable<DailyMindRoute.Settings> {
+                    val context = LocalContext.current
+                    val profileViewModel: ProfileViewModel = hiltViewModel()
+                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
+                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
                     ProfileMessagesToasts(profileViewModel)
                     val connectGoogleCalendar = rememberGoogleCalendarConnector { outcome ->
                         when (outcome) {
@@ -373,70 +436,172 @@ fun DailyMindAppShell(
                             GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
                         }
                     }
-                    ProfileScreen(
-                        preferences = prefs,
-                        weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
-                        connectedApps = profileViewModel.connectedApps.collectAsStateWithLifecycle().value,
-                        calendarBusy = profileViewModel.calendarBusy.collectAsStateWithLifecycle().value,
-                        onConnectGoogleCalendar = connectGoogleCalendar,
-                        onSyncGoogleCalendar = profileViewModel::syncGoogleCalendarNow,
-                        onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar,
-                        onEditProfileClick = {
-                            navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
-                        },
-                        onOpenSettingsClick = openSettings
-                    )
-                }
-                composable<DailyMindRoute.EditProfile> {
-                    val profileViewModel: ProfileViewModel = hiltViewModel()
-                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
-                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
-                    ProfileMessagesToasts(profileViewModel)
-                    if (prefs.isLoaded) {
-                        EditProfileScreen(
+                    PushedPage("Settings", onBack = { navController.popBackStack() }) {
+                        SettingsScreen(
                             preferences = prefs,
-                            isSaving = busy == BusyAction.SAVING,
-                            onSave = { name, role, photo, removePhoto ->
-                                profileViewModel.saveProfile(name, role, photo, removePhoto) {
-                                    navController.popBackStack()
-                                }
-                            }
+                            isExporting = busy == BusyAction.EXPORTING,
+                            isDeleting = busy == BusyAction.DELETING,
+                            onThemeModeSelected = profileViewModel::setThemeMode,
+                            onWorkHoursChanged = profileViewModel::setWorkHours,
+                            onBriefingTimeChanged = profileViewModel::setBriefingTime,
+                            onNotificationsChanged = profileViewModel::updateNotifications,
+                            onAiPausedChanged = profileViewModel::setAiPaused,
+                            onExportData = profileViewModel::exportData,
+                            onDeleteAccount = profileViewModel::deleteAccount,
+                            onOpenDataAccess = {
+                                navController.navigate(DailyMindRoute.DataAccess) { launchSingleTop = true }
+                            },
+                            onOpenHelp = {
+                                navController.navigate(DailyMindRoute.Help) { launchSingleTop = true }
+                            },
+                            onSignOut = onSignOut,
+                            isDemoModeEnabled = workspaceUiState.isDemoModeEnabled,
+                            onToggleDemoMode = workspaceViewModel::toggleDemoMode,
+                            onSendTestBriefing = { BriefingScheduler.sendTestNow(context) },
+                            connectedApps = profileViewModel.connectedApps.collectAsStateWithLifecycle().value,
+                            calendarBusy = profileViewModel.calendarBusy.collectAsStateWithLifecycle().value,
+                            onConnectGoogleCalendar = connectGoogleCalendar,
+                            onSyncGoogleCalendar = profileViewModel::syncGoogleCalendarNow,
+                            onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar
                         )
                     }
                 }
-                composable<DailyMindRoute.Settings> {
-                    val context = LocalContext.current
-                    val profileViewModel: ProfileViewModel = hiltViewModel()
-                    val prefs by profileViewModel.preferences.collectAsStateWithLifecycle()
-                    val busy by profileViewModel.busy.collectAsStateWithLifecycle()
-                    ProfileMessagesToasts(profileViewModel)
-                    SettingsScreen(
-                        preferences = prefs,
-                        isExporting = busy == BusyAction.EXPORTING,
-                        isDeleting = busy == BusyAction.DELETING,
-                        onThemeModeSelected = profileViewModel::setThemeMode,
-                        onWorkHoursChanged = profileViewModel::setWorkHours,
-                        onBriefingTimeChanged = profileViewModel::setBriefingTime,
-                        onNotificationsChanged = profileViewModel::updateNotifications,
-                        onAiPausedChanged = profileViewModel::setAiPaused,
-                        onExportData = profileViewModel::exportData,
-                        onDeleteAccount = profileViewModel::deleteAccount,
-                        onOpenDataAccess = {
-                            navController.navigate(DailyMindRoute.DataAccess) { launchSingleTop = true }
-                        },
-                        onOpenHelp = {
-                            navController.navigate(DailyMindRoute.Help) { launchSingleTop = true }
-                        },
-                        onSignOut = onSignOut,
-                        isDemoModeEnabled = workspaceUiState.isDemoModeEnabled,
-                        onToggleDemoMode = workspaceViewModel::toggleDemoMode,
-                        onSendTestBriefing = { BriefingScheduler.sendTestNow(context) }
-                    )
+                composable<DailyMindRoute.DataAccess> {
+                    PushedPage("What DailyMind reads", onBack = { navController.popBackStack() }) { DataAccessScreen() }
                 }
-                composable<DailyMindRoute.DataAccess> { DataAccessScreen() }
-                composable<DailyMindRoute.Help> { HelpScreen() }
+                composable<DailyMindRoute.Help> {
+                    PushedPage("Help", onBack = { navController.popBackStack() }) { HelpScreen() }
+                }
             }
         }
+
+        AnimatedVisibility(
+            visible = showTabBar,
+            enter = slideInVertically(tween(260, easing = SettleEasing)) { it } + fadeIn(tween(200)),
+            exit = slideOutVertically(tween(200)) { it } + fadeOut(tween(150)),
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .windowInsetsPadding(WindowInsets.navigationBars)
+                .padding(horizontal = 16.dp, vertical = FloatingTabBarMargin)
+        ) {
+            FloatingTabBar(
+                tabs = tabs.map { FloatingTab(stringResource(it.labelRes), it.icon) },
+                // The bar reads the pager itself, in layout/draw only, so swipes never recompose the shell.
+                pagerState = pagerState,
+                onTabSelected = { selectTab(tabs[it]) }
+            )
+        }
+    }
+}
+
+/**
+ * One tab's page: its own title bar (so headers move with the swipe), then the screen.
+ * [title] null means the screen draws its own header (Today). [bottomSpace] keeps content clear
+ * of the floating tab bar.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TabPage(
+    title: String?,
+    bottomSpace: Dp,
+    avatar: @Composable () -> Unit = {},
+    floatOver: Boolean = true,
+    content: @Composable () -> Unit
+) {
+    // Scrolling screens run under the floating bar and pad their own end by this much; screens
+    // with a composer at the bottom (Inbox, Assistant) get a reserved strip instead.
+    val navBar = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val body: @Composable () -> Unit = {
+        if (floatOver) {
+            CompositionLocalProvider(LocalBottomBarInset provides bottomSpace + navBar) { content() }
+        } else {
+            Box(Modifier.fillMaxSize().padding(bottom = bottomSpace + navBar)) { content() }
+        }
+    }
+    if (title == null) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            body()
+            // The screen draws its own header; keep scrolled content out from under the status bar.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .windowInsetsTopHeight(WindowInsets.statusBars)
+                    .background(MaterialTheme.colorScheme.background)
+            )
+        }
+        return
+    }
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .nestedScroll(scroll.nestedScrollConnection)
+    ) {
+        TopAppBar(
+            title = { Text(title, style = MaterialTheme.typography.headlineMedium) },
+            actions = { avatar() },
+            scrollBehavior = scroll,
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = MaterialTheme.colorScheme.background,
+                scrolledContainerColor = MaterialTheme.colorScheme.background
+            )
+        )
+        if (scroll.state.overlappedFraction > 0.01f) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+        ) { body() }
+    }
+}
+
+@Composable
+private fun TabAvatar(initials: String, photoPath: String, onClick: () -> Unit) {
+    // Settings lives inside Profile, so every tab only offers the avatar.
+    ProfileAvatar(
+        initials = initials,
+        photoPath = photoPath,
+        size = 36.dp,
+        contentDescription = "Profile",
+        onClick = onClick,
+        modifier = Modifier.padding(end = 12.dp)
+    )
+}
+
+/** A screen opened on top of the tabs: back arrow and title, no tab bar. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PushedPage(
+    title: String,
+    onBack: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    val scroll = TopAppBarDefaults.pinnedScrollBehavior()
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            Column {
+                TopAppBar(
+                    title = { Text(title, style = MaterialTheme.typography.titleLarge) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Lucide.ArrowLeft, contentDescription = "Back") }
+                    },
+                    scrollBehavior = scroll,
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+                if (scroll.state.overlappedFraction > 0.01f) {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) { content() }
     }
 }
 

@@ -13,7 +13,7 @@ import {
 } from '../../services/aiExtractor.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import { AppError, Errors } from '../../utils/appError.js';
-import { zonedToUtc } from '../../utils/timezone.js';
+import { isValidTimeZone, zonedToUtc } from '../../utils/timezone.js';
 import {
   captureSchema,
   inboxItemParamsSchema,
@@ -155,7 +155,9 @@ inboxRouter.delete('/:id', validateRequest({ params: inboxItemParamsSchema }), a
 
 async function userTimezone(userId: string): Promise<string> {
   const profile = await prisma.userProfile.findUnique({ where: { userId }, select: { timezone: true } });
-  return profile?.timezone ?? env.DEFAULT_TIMEZONE;
+  // Older profiles may hold a timezone this runtime can't read; never let that break capture.
+  const tz = profile?.timezone;
+  return tz && isValidTimeZone(tz) ? tz : env.DEFAULT_TIMEZONE;
 }
 
 /** Runs extraction for one inbox item and stores the suggestions. Failures are stored, not thrown. */

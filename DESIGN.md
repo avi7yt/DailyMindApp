@@ -1,0 +1,219 @@
+---
+name: DailyMind
+description: Android assistant that turns pasted messages into tasks and events; shadcn/ui structure with an ink primary and postmark due dates.
+colors:
+  ink: "#1E2B5C"
+  on-ink: "#FFFFFF"
+  ink-tint: "#EEF1F8"
+  muted: "#F1F5F9"
+  page: "#FFFFFF"
+  card: "#FFFFFF"
+  text: "#0F172A"
+  ink-muted: "#56637A"
+  hairline: "#E2E8F0"
+  outline: "#8593A8"
+  postbox-red: "#C8102E"
+  postbox-red-container: "#FBE3E6"
+  error: "#B3261E"
+  success: "#1F7A4D"
+  warning: "#9A5B00"
+  info: "#1F5FA6"
+  ink-dark: "#C9D8F0"
+  on-ink-dark: "#12204A"
+  ink-tint-dark: "#1E2A47"
+  muted-dark: "#1A2336"
+  page-dark: "#090E1A"
+  card-dark: "#0F1626"
+  text-dark: "#F8FAFC"
+  ink-muted-dark: "#9AA8BD"
+  hairline-dark: "#232E44"
+  outline-dark: "#66758F"
+  postbox-red-dark: "#FF8A8F"
+  postbox-red-container-dark: "#5A1320"
+  error-dark: "#FFB4AB"
+typography:
+  display:
+    fontFamily: "Hind"
+    fontSize: "30sp"
+    fontWeight: 600
+    lineHeight: "36sp"
+    letterSpacing: "-0.6sp"
+  headline:
+    fontFamily: "Hind"
+    fontSize: "24sp"
+    fontWeight: 600
+    lineHeight: "30sp"
+    letterSpacing: "-0.4sp"
+  title:
+    fontFamily: "Hind"
+    fontSize: "16sp"
+    fontWeight: 600
+    lineHeight: "22sp"
+  title-bar:
+    fontFamily: "Hind"
+    fontSize: "18sp"
+    fontWeight: 600
+    lineHeight: "24sp"
+  body:
+    fontFamily: "Hind"
+    fontSize: "16sp"
+    fontWeight: 400
+    lineHeight: "24sp"
+  body-meta:
+    fontFamily: "Hind"
+    fontSize: "14sp"
+    fontWeight: 400
+    lineHeight: "20sp"
+  label:
+    fontFamily: "Hind"
+    fontSize: "14sp"
+    fontWeight: 500
+    lineHeight: "20sp"
+  postmark-date:
+    fontFamily: "Barlow Condensed"
+    fontSize: "13sp"
+    fontWeight: 600
+    lineHeight: "14sp"
+    letterSpacing: "0.2sp"
+    fontFeature: "tnum"
+  postmark-time:
+    fontFamily: "Barlow Condensed"
+    fontSize: "12sp"
+    fontWeight: 500
+    lineHeight: "13sp"
+    letterSpacing: "0.2sp"
+    fontFeature: "tnum"
+rounded:
+  xs: "6dp"
+  sm: "8dp"
+  md: "12dp"
+  lg: "12dp"
+  xl: "16dp"
+  pill: "50%"
+spacing:
+  xxs: "4dp"
+  xs: "8dp"
+  sm: "12dp"
+  md: "16dp"
+  lg: "24dp"
+  xl: "32dp"
+  xxl: "48dp"
+components:
+  card:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.md}"
+    padding: "10dp 12dp 10dp 16dp"
+    height: "64dp"
+  postmark:
+    textColor: "{colors.ink}"
+    typography: "{typography.postmark-date}"
+    size: "56dp"
+  postmark-urgent:
+    textColor: "{colors.postbox-red}"
+  button-primary:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: "48dp"
+  button-outline:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    typography: "{typography.label}"
+    rounded: "{rounded.sm}"
+    height: "48dp"
+  tabs:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.ink-muted}"
+    rounded: "{rounded.md}"
+    height: "48dp"
+  tabs-selected:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.text}"
+    rounded: "{rounded.sm}"
+  nav-bar:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.ink-muted}"
+  nav-indicator:
+    backgroundColor: "{colors.muted}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.pill}"
+  top-bar:
+    backgroundColor: "{colors.page}"
+    textColor: "{colors.text}"
+    typography: "{typography.headline}"
+  day-cell-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.on-ink}"
+    rounded: "{rounded.sm}"
+    height: "48dp"
+---
+
+# Design System: DailyMind
+
+Source of truth is the Kotlin: `designsystem/theme/{Color,Type,Shape,Theme}.kt`, `designsystem/component/`, `navigation/DailyMindNav.kt`. If this file disagrees with the code, the code wins and this file is stale.
+
+## Overview
+
+shadcn/ui structure, built with Jetpack Compose and Material 3: a plain page, bordered cards, outlined controls, Slate neutrals and one solid primary. Two things are DailyMind's own: the ink primary, and the postmark that stamps due dates and start times. (Replaces the "Inland Letter" blue shell, 2026-12-22.)
+
+## Colors
+
+Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components read the roles. Never write a hex in a screen.
+
+| shadcn role | Compose role | Light | Dark |
+|---|---|---|---|
+| background | `background`, `surface` | #FFFFFF | #090E1A |
+| card | `DailyMindTheme.colors.cardSurface` | #FFFFFF | #0F1626 |
+| muted | `surfaceContainer` | #F1F5F9 | #1A2336 |
+| popover (dialogs) | `surfaceContainerHigh` | #FFFFFF | #131B2D |
+| border | `outlineVariant`, `cardBorder` | #E2E8F0 | #232E44 |
+| input border | `outline` at 55% | #8593A8 | #66758F |
+| foreground | `onSurface` | #0F172A | #F8FAFC |
+| muted-foreground | `onSurfaceVariant` | #56637A | #9AA8BD |
+| primary | `primary` | #1E2B5C | #C9D8F0 |
+
+- **Post-box red** (`tertiary`): only a task that is overdue or Urgent. Failures and destructive actions use `error`.
+- Status colours (success, warning, info) come from `DailyMindTheme.colors`.
+
+## Typography
+
+Hind for all UI text (Latin and Devanagari); Barlow Condensed only inside the postmark. Headings are SemiBold with slight negative tracking, body Regular, controls Medium. Tab titles use headlineMedium, pushed screens titleLarge, section heads titleMedium. Every Text uses a typography role.
+
+## Layout
+
+- Spacing from `DailyMindSpacing` (4dp grid). Gutters 16dp, sections 24dp apart.
+- Five tabs: Today, Calendar, Work, Inbox, Assistant, held in one `HorizontalPager`: **swipe left or right to change tab**. Back from any tab returns to Today. Every tab shows the profile avatar at the top right. **Settings is reached from Profile**; tabs carry no gear.
+- **Connected apps live in Settings** (`ConnectedAppsGroup`), not on Today or Profile.
+- Content scrolls behind the floating tab bar: add `LocalBottomBarInset.current` to the bottom padding of every tab's scroll content and floating button.
+- A horizontally scrolling row inside a tab (filter chips) takes `Modifier.keepHorizontalScroll()` before `horizontalScroll`, so reaching its end never switches tabs.
+- **No reload buttons.** Today, Calendar and Work use `PullToRefreshBox`.
+- Touch targets at least 48dp.
+
+## Elevation and shape
+
+Flat: 1dp borders, no card shadow. Two raised elements: the floating tab bar (6dp) and the floating create button (2dp). Controls 8dp (`ButtonShape`), cards 12dp, dialogs and sheets 16dp.
+
+## Components
+
+- **DailyMindCard**: one bordered card. **DailyMindListCard**: rows joined in one card with hairlines; use it for every list of tasks or events.
+- **Row**: min 64dp, title bodyLarge, meta bodyMedium muted, postmark in the trailing column.
+- **Postmark**: only for a due date or start time.
+- **Buttons**: `DailyMindPrimaryButton` (solid ink, one per view) and `DailyMindSecondaryButton` (outline). Text buttons for section actions.
+- **DailyMindTabs**: muted track, selected tab raised on card colour. Used for Calendar views.
+- **DailyMindFilterChip**: outlined; solid ink when selected.
+- **Inputs**: `OutlinedTextField` with `DailyMindFieldDefaults.outlinedColors()`; search is `DailyMindSearchField`.
+- **DailyMindEmptyState**: `DailyMindIconTile`, title, one sentence, optional outline action. A filtered list with no results offers to clear the filter.
+- **FloatingTabBar**: a rounded pill (64dp, max 480dp wide) floating 12dp above the system bar, card colour, hairline border, soft neutral shadow. An ink pill sits under the selected tab and follows the swipe finger exactly; on a jump (tapping a far tab, Back to Today) it springs there instead, and a new drag interrupts the spring. Labels are drawn twice, white ones clipped to the pill, and the pill position is read only in layout and draw, so swiping never recomposes the bar. Hidden on pushed screens and while the keyboard is open.
+- **This week** (Today): one card with Done, On time, Day streak and Overdue, a seven-day strip of finished tasks (today in ink), and a plain comparison with the week before. Tapping it opens Work.
+- **Calendar**: selected day is an ink tile, today a muted tile, up to three event marks. Search shows in List view.
+
+## Motion
+
+Defined in `DailyMindNav.kt`: pushed screens slide and fade (300ms), tabs slide with the pager and follow the finger, buttons press to 98%. No decorative motion.
+
+## Known gaps
+
+- Month cells mark events only, not tasks.
+- Material icons remain in `DailyMindComponents.kt`, Auth, Onboarding and Profile setup; new work uses Lucide.

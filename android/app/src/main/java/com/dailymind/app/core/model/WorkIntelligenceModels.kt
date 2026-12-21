@@ -46,7 +46,9 @@ data class WorkItem(
     val category: String,
     val urgency: WorkUrgency,
     val isProjectRisk: Boolean = false,
-    val source: SourceReference? = null
+    val source: SourceReference? = null,
+    /** Due time for the postmark; null for demo items and tasks without a due date. */
+    val dueAtEpochMs: Long? = null
 )
 
 data class CalendarScheduleItem(
@@ -57,7 +59,10 @@ data class CalendarScheduleItem(
     val location: String? = null,
     val category: String,
     val isDeadlineMarker: Boolean = false,
-    val source: SourceReference? = null
+    val source: SourceReference? = null,
+    /** Start time for the postmark; null for demo items. */
+    val startsAtEpochMs: Long? = null,
+    val isAllDay: Boolean = false
 )
 
 enum class InboxReviewState(val label: String) {

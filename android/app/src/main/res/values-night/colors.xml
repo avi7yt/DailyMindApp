@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="dm_window_background">#000000</color>
-    <color name="dm_splash_background">#000000</color>
+    <color name="dm_window_background">#090E1A</color>
+    <color name="dm_splash_background">#090E1A</color>
+    <color name="dm_splash_icon_background">#090E1A</color>
+    <color name="dm_splash_mark">#C9D8F0</color>
 </resources>
