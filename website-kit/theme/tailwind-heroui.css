@@ -1,0 +1,74 @@
+/*
+ * DailyMind theme for a Next.js site using Tailwind CSS v4 (and optionally HeroUI v3).
+ * Use this INSTEAD of putting tokens by hand in globals.css:
+ *
+ *   app/globals.css
+ *     @import "tailwindcss";
+ *     @import "@heroui/styles";          // only if you use HeroUI
+ *     @import "./dailymind/theme.css";   // the plain tokens (copy theme.css next to this file)
+ *     @import "./dailymind/tailwind-heroui.css";
+ *
+ * Then use classes like bg-page, text-ink, border-hairline, rounded-card, font-figures.
+ */
+
+/* ---------- Tailwind v4: utilities from the DailyMind tokens ---------- */
+@theme inline {
+  --color-page: var(--dm-page);
+  --color-card: var(--dm-card);
+  --color-muted: var(--dm-muted);
+  --color-ink-tint: var(--dm-ink-tint);
+  --color-text: var(--dm-text);
+  --color-text-muted: var(--dm-text-muted);
+  --color-hairline: var(--dm-hairline);
+  --color-outline: var(--dm-outline);
+  --color-ink: var(--dm-ink);
+  --color-on-ink: var(--dm-on-ink);
+  --color-urgent: var(--dm-urgent);
+  --color-urgent-soft: var(--dm-urgent-soft);
+  --color-success: var(--dm-success);
+  --color-warning: var(--dm-warning);
+  --color-info: var(--dm-info);
+
+  --font-sans: var(--dm-font-sans);
+  --font-figures: var(--dm-font-figures);
+
+  --radius-control: var(--dm-radius-control);
+  --radius-card: var(--dm-radius-card);
+  --radius-panel: var(--dm-radius-panel);
+
+  --shadow-float: var(--dm-shadow-float);
+}
+
+/*
+ * ---------- HeroUI v3: point its tokens at DailyMind ----------
+ * Delete this block if you don't use HeroUI. Token names follow HeroUI v3; after installing,
+ * check them against node_modules/@heroui/styles/dist/themes/default/variables.css.
+ */
+@layer theme {
+  :root,
+  .light,
+  [data-theme="light"],
+  .dark,
+  [data-theme="dark"] {
+    --background: var(--dm-page);
+    --foreground: var(--dm-text);
+    --surface: var(--dm-card);
+    --overlay: var(--dm-card);
+    --default: var(--dm-muted);
+    --muted: var(--dm-text-muted);
+    --border: var(--dm-hairline);
+    --separator: var(--dm-hairline);
+    --field-border: var(--dm-outline);
+    --focus: var(--dm-focus);
+
+    --accent: var(--dm-ink);
+    --accent-foreground: var(--dm-on-ink);
+    --danger: var(--dm-urgent);
+    --success: var(--dm-success);
+    --warning: var(--dm-warning);
+
+    --radius: 8px;                       /* buttons and fields */
+    --field-radius: 8px;
+    --surface-shadow: 0 0 0 0 transparent; /* cards are flat: border, no shadow */
+  }
+}

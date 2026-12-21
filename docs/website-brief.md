@@ -61,7 +61,7 @@ The user picks a role at setup; the app adapts its wording and defaults:
 - Events with start and end times or all-day, location and category.
 - Optional two-way sync with your main Google Calendar: events you add, change or delete in
   either place show up in both (from a month back to six months ahead). Turn it on or off any
-  time in Profile → Connected apps.
+  time in Profile → Settings → Connected apps.
 
 ### 5. Reminders that actually arrive
 - Notifications at the exact time, even when the app is closed or the phone was restarted.
@@ -150,75 +150,18 @@ Write the policy from these facts only. Have it reviewed before launch.
 The app's Settings screen will link to the Privacy Policy, Terms and support email, so keep those
 URLs stable (for example /privacy, /terms, /delete-account, /support).
 
-## Brand
+## Brand and theme
+
+The look, logo and legal pages now live in **`website-kit/`** (see its README). The app moved
+from the old "Inland letter" blue shell to a white page with slate neutrals and ink as the only
+accent, so use `website-kit/theme/` rather than older colour lists.
 
 - **Name:** DailyMind
-- **Look:** "Inland letter". Pale letter-blue shell, paper-white slips with ink hairlines, no
-  shadows. Post-box red appears only for urgent or overdue items.
-- **App icon:** a round postmark in ink (#1E2B5C): outer ring, thin inner ring and a check mark,
-  tilted slightly, on flat letter blue (#DCE8F2). No gradient, no sparkle.
-- **Signature:** dates are stamped as a small, slightly rotated round postmark (date over time).
-  Use it sparingly on the site, for example next to a sample task.
-- **Primary colour (ink):** #1E2B5C (light) / #C9D8F0 (dark).
-- **Urgent (post-box red):** #C8102E (light) / #FF8A8F (dark). Never decorative.
-- **Light theme:** #F3F6F9 page, #DFE9F2 letter-blue bands, #FCFDFE slips, hairlines #D5DFEA,
-  text #172347, secondary text #4A5888.
-- **Dark theme:** #0C1424 night-ink page, #15213A bands, #111B2E slips, hairlines #223150,
-  text #E6ECF5, secondary text #A3B1CF.
-- **Fonts:** Hind for all text (it also covers Devanagari); Barlow Condensed for figures, dates
-  and the postmark (tabular numbers). Headings are large and light, not bold.
-- **Icons:** outline line icons (Lucide), one stroke width.
-- **Shapes:** 12px rounded cards and buttons, 8px chips. No pill-shaped chips.
+- **Logo:** `website-kit/logo/`, the app's postmark-and-check mark in ink `#1E2B5C`.
+- **Theme:** `website-kit/theme/theme.css` (any site) and `tailwind-heroui.css`
+  (Next.js + Tailwind v4 + HeroUI v3). Light and dark.
+- **Fonts:** Hind (400/500/600) for text, Barlow Condensed (500/600) for dates and figures.
 - **Voice:** calm, short and plain. One idea per sentence. No hype.
-
-## Tech and design system
-
-- **Stack:** Next.js (App Router) + **HeroUI v3** (`@heroui/react`, `@heroui/styles`) + Tailwind CSS v4.
-  Static pages are fine; no backend needed. HeroUI v3 is themed with CSS tokens, not the old v2
-  `heroui()` Tailwind plugin.
-- **Use HeroUI components:** Button, Card, Chip, Accordion (FAQ), Separator, Link.
-- **Theme (in `app/globals.css`, after the imports)**, matching the Android app:
-
-```css
-@import "tailwindcss";
-@import "@heroui/styles";
-
-@layer theme {
-  :root {
-    --accent-foreground: var(--background);
-    --radius: 4px;          /* buttons (3xl) = 12px, cards = 12px */
-    --field-radius: 12px;
-    --font-sans: var(--font-hind), system-ui, sans-serif;
-    --surface-shadow: 0 0 0 0 transparent;
-  }
-  :root, .light, [data-theme="light"] {
-    --accent: #1E2B5C;
-    --danger: #C8102E;
-    --background: #F3F6F9;
-    --foreground: #172347;
-    --surface: #FCFDFE;
-    --muted: #4A5888;
-    --border: #D5DFEA;
-  }
-  .dark, [data-theme="dark"] {
-    --accent: #C9D8F0;
-    --danger: #FF8A8F;
-    --background: #0C1424;
-    --foreground: #E6ECF5;
-    --surface: #111B2E;
-    --muted: #A3B1CF;
-    --border: #223150;
-  }
-}
-```
-
-  - Cards have no shadow in either theme; give them a 1px `border-border` hairline instead.
-  - `<body className="bg-background text-foreground">`; switch theme with `class="dark"` on `<html>`.
-- **Buttons:** `variant="primary"` for the main call to action, `variant="secondary"` for the rest.
-- **Fonts:** Hind (400/500/600) for text and Barlow Condensed (500/600) for figures and dates
-  (`next/font/google`). Use `font-variant-numeric: tabular-nums` on dates and times.
-- **Layout:** minimal, generous white space, max content width about 1100px, light and dark
-  mode following the visitor's system setting.
 
 ## Placeholders to fill in
 

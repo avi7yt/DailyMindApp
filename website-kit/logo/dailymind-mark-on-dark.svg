@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="52" height="52" viewBox="28 28 52 52" role="img" aria-label="DailyMind">
+  <title>DailyMind</title>
+  <g transform="rotate(-8 54 54)" fill="none" stroke="#C9D8F0" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="54" cy="54" r="22.5" stroke-width="4"/>
+    <circle cx="54" cy="54" r="16.5" stroke-width="1.6"/>
+    <path d="M46 54.5 L51.5 60 L62.5 48.5" stroke-width="4.5"/>
+  </g>
+</svg>
