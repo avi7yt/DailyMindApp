@@ -1,7 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
-import com.dailymind.app.core.profile.WeekStatsCalculator
-import com.dailymind.app.core.profile.WeekStats
+import com.dailymind.app.core.notion.NotionTasks
 import com.dailymind.app.core.time.DueLabels
 import com.dailymind.app.designsystem.component.initialsFor
 import androidx.lifecycle.ViewModel
@@ -82,8 +81,6 @@ data class DashboardUiState(
     val todaySchedule: List<CalendarScheduleItem> = emptyList(),
     val recentInformation: List<CapturedInboxItem> = emptyList(),
     val integrations: List<IntegrationItem> = emptyList(),
-    /** Last 7 days of finished tasks; null until the user has any task at all. */
-    val weekStats: WeekStats? = null,
     val today: LocalDate = LocalDate.now()
 ) {
     val role: UserRole get() = configuration.role
@@ -101,6 +98,14 @@ data class DashboardUiState(
             }
             return parts.joinToString(" · ").ifEmpty { "Nothing due today" }
         }
+    /** Open tasks imported from Notion, in the same order as [priorities]. */
+    val notionTasks: List<WorkItem>
+        get() = priorities.filter { it.source?.application == NotionTasks.SOURCE_NAME }
+
+    /** Priorities that started in DailyMind; Notion tasks get their own section. */
+    val ownPriorities: List<WorkItem>
+        get() = priorities.filter { it.source?.application != NotionTasks.SOURCE_NAME }
+
     val hasWorkContent: Boolean
         get() = priorities.isNotEmpty() || todaySchedule.isNotEmpty() || recentInformation.isNotEmpty()
 }
@@ -180,7 +185,6 @@ class DashboardViewModel @Inject constructor(
             isDemoModeEnabled = isDemoMode,
             quickActions = quickActionsFor(role),
             integrations = RoleDemoCatalog.integrationsFor(configuration),
-            weekStats = if (tasks.isNotEmpty()) WeekStatsCalculator.compute(tasks.map { it.task }, now) else null,
             today = today
         )
 
@@ -266,7 +270,14 @@ class DashboardViewModel @Inject constructor(
                 category = task.category ?: "Work",
                 urgency = urgency,
                 isProjectRisk = urgency == WorkUrgency.OVERDUE && task.priority == TaskPriorityEntity.URGENT,
-                source = SourceReference(application = "DailyMind"),
+                source = if (NotionTasks.isFromNotion(task.description)) {
+                    SourceReference(
+                        application = NotionTasks.SOURCE_NAME,
+                        originalUrl = NotionTasks.pageUrl(task.description)
+                    )
+                } else {
+                    SourceReference(application = "DailyMind")
+                },
                 dueAtEpochMs = dueMs
             )
         }.sortedWith(

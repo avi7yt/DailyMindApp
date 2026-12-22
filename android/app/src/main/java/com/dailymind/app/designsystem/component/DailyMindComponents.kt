@@ -667,7 +667,7 @@ fun SourceDetailDialog(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(Modifier.width(4.dp))
-                    Text("Open source")
+                    Text(payload.source?.application?.takeIf { it != "DailyMind" }?.let { "Open in $it" } ?: "Open source")
                 }
             } else if (fallbackActionLabel != null && onFallbackAction != null) {
                 TextButton(

@@ -1,20 +1,7 @@
 package com.dailymind.app.feature.dashboard
 
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.VerticalDivider
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import com.dailymind.app.core.profile.WeekStats
-import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
-import androidx.compose.foundation.layout.Box
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
@@ -54,8 +41,8 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -73,12 +60,9 @@ import com.composables.icons.lucide.MessagesSquare
 import com.composables.icons.lucide.Sun
 import com.dailymind.app.core.model.CalendarScheduleItem
 import com.dailymind.app.core.model.CapturedInboxItem
-import com.dailymind.app.core.model.IntegrationConnectionState
-import com.dailymind.app.core.model.IntegrationItem
 import com.dailymind.app.core.model.WorkItem
 import com.dailymind.app.core.model.WorkUrgency
 import com.dailymind.app.core.profile.DashboardSection
-import com.dailymind.app.designsystem.component.DailyMindCard
 import com.dailymind.app.designsystem.component.DailyMindIconTile
 import com.dailymind.app.designsystem.component.DailyMindListCard
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
@@ -305,16 +289,7 @@ private fun DashboardContent(
     onAskAiClick: () -> Unit,
     onOpenProfileClick: () -> Unit
 ) {
-    // Week stats lead the page whenever there is any task history; connected apps live in Settings.
-    uiState.weekStats?.let { stats ->
-        WeekStatsSection(
-            stats = stats,
-            overdue = uiState.priorities.count { it.urgency == WorkUrgency.OVERDUE },
-            today = uiState.today,
-            onOpenWorkClick = onOpenWorkClick
-        )
-    }
-
+    // Week stats live on Profile and connected apps in Settings.
     if (!uiState.hasWorkContent) {
         TodayEmptyState()
         return
@@ -323,11 +298,19 @@ private fun DashboardContent(
     val renderSection: @Composable (DashboardSection) -> Unit = { section ->
         when (section) {
             DashboardSection.BRIEFING -> uiState.briefing?.let { BriefingCard(it, onAskAiClick) }
-            DashboardSection.PRIORITIES -> PrioritiesSection(
-                priorities = uiState.priorities,
-                onItemClick = onItemClick,
-                onOpenWorkClick = onOpenWorkClick
-            )
+            DashboardSection.PRIORITIES -> {
+                PrioritiesSection(
+                    priorities = uiState.ownPriorities,
+                    onItemClick = onItemClick,
+                    onOpenWorkClick = onOpenWorkClick
+                )
+                // Tasks imported from Notion sit right under the user's own priorities.
+                NotionSection(
+                    tasks = uiState.notionTasks,
+                    onItemClick = onItemClick,
+                    onOpenWorkClick = onOpenWorkClick
+                )
+            }
             DashboardSection.SCHEDULE -> ScheduleSection(uiState.todaySchedule, onItemClick)
             DashboardSection.RECENT_INFORMATION -> RecentInformationSection(
                 information = uiState.recentInformation,
@@ -555,36 +538,69 @@ private fun PrioritiesSection(
         trailing = { TextButton(onClick = onOpenWorkClick) { Text("View work") } }
     ) {
         DailyMindListCard(priorities.take(3)) { task ->
-            val urgent = task.urgency == WorkUrgency.OVERDUE || task.priorityLabel == "Urgent"
-            // The postmark carries the due date, so the meta line only adds priority and status.
-            val meta = listOfNotNull(
-                if (task.urgency == WorkUrgency.OVERDUE) "Overdue" else null,
-                when (task.priorityLabel) {
-                    "Urgent" -> "Urgent"
-                    "High" -> "High priority"
-                    "Low" -> "Low priority"
-                    else -> null
-                },
-                task.statusLabel.takeIf { it == "In progress" },
-                task.dueLabel.takeIf { task.dueAtEpochMs == null }
-            ).joinToString(" · ")
-            Slip(
-                title = task.title,
-                meta = meta,
-                metaIsAlert = task.urgency == WorkUrgency.OVERDUE,
-                onClick = {
-                    onItemClick(
-                        SelectedSourcePayload(
-                            title = task.title,
-                            detail = "${task.dueLabel} · ${task.priorityLabel} · ${task.statusLabel}",
-                            source = task.source
-                        )
-                    )
-                },
-                trailing = task.dueAtEpochMs?.let { due -> { Postmark(epochMs = due, urgent = urgent) } }
-            )
+            TaskSlip(task, onItemClick)
         }
     }
+}
+
+/** Open tasks imported from the Notion database the user picked, soonest first. */
+@Composable
+private fun NotionSection(
+    tasks: List<WorkItem>,
+    onItemClick: (SelectedSourcePayload) -> Unit,
+    onOpenWorkClick: () -> Unit
+) {
+    if (tasks.isEmpty()) return
+    SlipSection(
+        title = "From Notion",
+        trailing = {
+            if (tasks.size > NOTION_LIMIT) {
+                TextButton(onClick = onOpenWorkClick) { Text("View all ${tasks.size}") }
+            } else {
+                Text(
+                    tasks.size.toString(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    ) {
+        DailyMindListCard(tasks.take(NOTION_LIMIT)) { task -> TaskSlip(task, onItemClick) }
+    }
+}
+
+private const val NOTION_LIMIT = 5
+
+/** A task row: the postmark carries the due date, so the meta line only adds priority and status. */
+@Composable
+private fun TaskSlip(task: WorkItem, onItemClick: (SelectedSourcePayload) -> Unit) {
+    val urgent = task.urgency == WorkUrgency.OVERDUE || task.priorityLabel == "Urgent"
+    val meta = listOfNotNull(
+        if (task.urgency == WorkUrgency.OVERDUE) "Overdue" else null,
+        when (task.priorityLabel) {
+            "Urgent" -> "Urgent"
+            "High" -> "High priority"
+            "Low" -> "Low priority"
+            else -> null
+        },
+        task.statusLabel.takeIf { it == "In progress" },
+        task.dueLabel.takeIf { task.dueAtEpochMs == null }
+    ).joinToString(" · ")
+    Slip(
+        title = task.title,
+        meta = meta,
+        metaIsAlert = task.urgency == WorkUrgency.OVERDUE,
+        onClick = {
+            onItemClick(
+                SelectedSourcePayload(
+                    title = task.title,
+                    detail = "${task.dueLabel} · ${task.priorityLabel} · ${task.statusLabel}",
+                    source = task.source
+                )
+            )
+        },
+        trailing = task.dueAtEpochMs?.let { due -> { Postmark(epochMs = due, urgent = urgent) } }
+    )
 }
 
 @Composable
@@ -651,154 +667,6 @@ private fun RecentInformationSection(
             )
         }
     }
-}
-
-/**
- * "This week": four figures in one card (done, on time, streak, overdue), then how many tasks
- * were finished on each of the last 7 days. Overdue is the only figure that can turn red.
- */
-@Composable
-private fun WeekStatsSection(
-    stats: WeekStats,
-    overdue: Int,
-    today: LocalDate,
-    onOpenWorkClick: () -> Unit
-) {
-    SlipSection(
-        title = "This week",
-        trailing = {
-            Text(
-                "Last 7 days",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    ) {
-        DailyMindCard(onClick = onOpenWorkClick) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
-            ) {
-                StatCell(stats.tasksDone.toString(), "Done", Modifier.weight(1f))
-                StatDivider()
-                StatCell(
-                    // Nothing was due: a dash reads better than "0/0".
-                    if (stats.dueTotal == 0) "–" else "${stats.onTime}/${stats.dueTotal}",
-                    "On time",
-                    Modifier.weight(1f)
-                )
-                StatDivider()
-                StatCell(stats.dayStreak.toString(), "Day streak", Modifier.weight(1f))
-                StatDivider()
-                StatCell(
-                    overdue.toString(),
-                    "Overdue",
-                    Modifier.weight(1f),
-                    valueColor = if (overdue > 0) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurface
-                )
-            }
-            Spacer(Modifier.height(DailyMindSpacing.md))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Spacer(Modifier.height(DailyMindSpacing.md))
-            DoneByDayStrip(stats.doneByDay, today)
-            Spacer(Modifier.height(DailyMindSpacing.sm))
-            Text(
-                weekComparison(stats.tasksDone, stats.previousWeekDone),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatCell(
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface
-) {
-    Column(
-        modifier = modifier.padding(horizontal = DailyMindSpacing.xxs),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            maxLines = 2
-        )
-    }
-}
-
-@Composable
-private fun StatDivider() {
-    VerticalDivider(
-        modifier = Modifier.fillMaxHeight().padding(vertical = DailyMindSpacing.xxs),
-        color = MaterialTheme.colorScheme.outlineVariant
-    )
-}
-
-/** Seven columns, oldest day first; today's bar is ink, the rest are muted. */
-@Composable
-private fun DoneByDayStrip(doneByDay: List<Int>, today: LocalDate) {
-    val max = (doneByDay.maxOrNull() ?: 0).coerceAtLeast(1)
-    val days = (6 downTo 0).map { today.minusDays(it.toLong()) }
-    val spoken = days.zip(doneByDay).joinToString(", ") { (day, count) ->
-        "${day.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} $count"
-    }
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics(mergeDescendants = true) { contentDescription = "Tasks done per day: $spoken" },
-        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
-        verticalAlignment = Alignment.Bottom
-    ) {
-        days.zip(doneByDay).forEachIndexed { index, (day, count) ->
-            val isToday = index == days.lastIndex
-            Column(
-                modifier = Modifier.weight(1f),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    if (count > 0) count.toString() else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.height(2.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (count == 0) 2.dp else 40.dp * count / max)
-                        .clip(RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp))
-                        .background(
-                            when {
-                                count == 0 -> MaterialTheme.colorScheme.outlineVariant
-                                isToday -> MaterialTheme.colorScheme.primary
-                                else -> MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)
-                            }
-                        )
-                )
-                Spacer(Modifier.height(DailyMindSpacing.xxs))
-                Text(
-                    day.dayOfWeek.getDisplayName(TextStyle.NARROW, Locale.ENGLISH),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (isToday) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isToday) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
-    }
-}
-
-private fun weekComparison(done: Int, previous: Int): String = when {
-    done == 0 && previous == 0 -> "Nothing finished in the last two weeks yet"
-    done > previous -> "${done - previous} more than the week before"
-    done < previous -> "${previous - done} fewer than the week before"
-    else -> "Same as the week before"
 }
 
 @Composable

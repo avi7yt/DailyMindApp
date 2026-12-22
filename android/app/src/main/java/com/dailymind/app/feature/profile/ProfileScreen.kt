@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.core.profile.WeekStats
+import java.time.LocalDate
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,9 +50,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.composables.icons.lucide.CalendarDays
-import com.composables.icons.lucide.CircleCheckBig
-import com.composables.icons.lucide.Flame
-import com.composables.icons.lucide.Clock
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Mail
 import com.composables.icons.lucide.PencilLine
@@ -72,6 +70,7 @@ import com.dailymind.app.designsystem.theme.DailyMindTheme
 fun ProfileScreen(
     preferences: AppSessionPreferences,
     weekStats: WeekStats,
+    today: LocalDate,
     onEditProfileClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -88,28 +87,7 @@ fun ProfileScreen(
             )
         }
 
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                SettingsSectionTitle("Your week", Modifier.weight(1f))
-                Text(
-                    "Last 7 days",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = DailyMindSpacing.xs)
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
-                StatCard(Lucide.CircleCheckBig, "${weekStats.tasksDone}", "Tasks done", Modifier.weight(1f))
-                StatCard(
-                    Lucide.Clock,
-                    // Nothing was due: a dash reads better than "0/0".
-                    if (weekStats.dueTotal == 0) "–" else "${weekStats.onTime}/${weekStats.dueTotal}",
-                    "On time",
-                    Modifier.weight(1f)
-                )
-                StatCard(Lucide.Flame, "${weekStats.dayStreak}", "Day streak", Modifier.weight(1f))
-            }
-        }
+        WeekStatsCard(stats = weekStats, today = today)
     }
 }
 
@@ -479,33 +457,6 @@ private fun ProfileHeader(preferences: AppSessionPreferences, onEditProfileClick
             Icon(Lucide.PencilLine, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.size(DailyMindSpacing.xs))
             Text("Edit profile", style = MaterialTheme.typography.labelLarge)
-        }
-    }
-}
-
-@Composable
-private fun StatCard(icon: ImageVector, value: String, label: String, modifier: Modifier = Modifier) {
-    Surface(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.large,
-        color = DailyMindTheme.colors.cardSurface,
-        border = DailyMindTheme.cardBorder,
-        shadowElevation = DailyMindTheme.colors.cardShadow
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = DailyMindSpacing.sm, vertical = DailyMindSpacing.sm),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(LineIconSize))
-            Spacer(Modifier.height(DailyMindSpacing.xxs))
-            Text(value, style = MaterialTheme.typography.headlineMedium, maxLines = 1)
-            Text(
-                label,
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }

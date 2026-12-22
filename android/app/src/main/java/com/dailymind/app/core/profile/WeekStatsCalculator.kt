@@ -6,7 +6,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
-/** Last 7 days (today and the 6 days before it) of task activity, for Profile → "Your week". */
+/** Last 7 days (today and the 6 days before it) of task activity, for Profile → "This week". */
 data class WeekStats(
     /** Tasks completed in the last 7 days. */
     val tasksDone: Int,
@@ -18,7 +18,9 @@ data class WeekStats(
     /** Tasks completed on each of the last 7 days, oldest first; the last entry is today. */
     val doneByDay: List<Int> = List(7) { 0 },
     /** Tasks completed in the 7 days before this window, for a "vs last week" comparison. */
-    val previousWeekDone: Int = 0
+    val previousWeekDone: Int = 0,
+    /** Open tasks (to do or in progress) whose due time has already passed. */
+    val overdue: Int = 0
 )
 
 object WeekStatsCalculator {
@@ -65,7 +67,11 @@ object WeekStatsCalculator {
             dueTotal = due.size,
             dayStreak = streak,
             doneByDay = doneByDay,
-            previousWeekDone = previousWeekDone
+            previousWeekDone = previousWeekDone,
+            overdue = live.count {
+                (it.status == TaskStatusEntity.TODO || it.status == TaskStatusEntity.IN_PROGRESS) &&
+                    it.dueAtEpochMs != null && it.dueAtEpochMs < nowMs
+            }
         )
     }
 }
