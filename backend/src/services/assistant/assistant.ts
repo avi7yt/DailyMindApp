@@ -75,7 +75,7 @@ async function loadItems(userId: string, now: Date) {
       },
       orderBy: { startsAt: 'asc' },
       take: MAX_EVENTS,
-      select: { id: true, title: true, location: true, startsAt: true, endsAt: true, isAllDay: true },
+      select: { id: true, title: true, location: true, startsAt: true, endsAt: true, isAllDay: true, status: true, cancelReason: true },
     }),
   ]);
   return { tasks, events };

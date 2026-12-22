@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -19,11 +21,20 @@ import javax.inject.Singleton
         EventEntity::class,
         ReminderEntity::class
     ],
-    version = 1,
+    version = 2,
     exportSchema = false
 )
 abstract class DailyMindDatabase : RoomDatabase() {
     abstract fun dailyMindDao(): DailyMindDao
+}
+
+/** v2: events can be marked done or cancelled (with an optional reason). Existing events stay scheduled. */
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE events ADD COLUMN status TEXT NOT NULL DEFAULT 'SCHEDULED'")
+        db.execSQL("ALTER TABLE events ADD COLUMN cancelReason TEXT")
+        db.execSQL("ALTER TABLE events ADD COLUMN statusAtEpochMs INTEGER")
+    }
 }
 
 @Module
@@ -38,7 +49,7 @@ object DatabaseModule {
         context,
         DailyMindDatabase::class.java,
         "dailymind.db"
-    ).build()
+    ).addMigrations(MIGRATION_1_2).build()
 
     @Provides
     @Singleton

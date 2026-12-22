@@ -193,8 +193,14 @@ model EventCategory {
   @@index([userId, deletedAt])
 }
 
+enum EventStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
 model Event {
-  id             String    @id @default(uuid())
+  id             String      @id @default(uuid())
   userId         String
   categoryId     String?
   sourceInboxId  String?
@@ -203,18 +209,22 @@ model Event {
   location       String?
   startsAt       DateTime
   endsAt         DateTime
-  isAllDay       Boolean   @default(false)
-  timezone       String    @default("Asia/Kolkata")
+  isAllDay       Boolean     @default(false)
+  timezone       String      @default("Asia/Kolkata")
   recurrenceRule String? // RFC 5545 RRULE string when recurring
+  // Done or cancelled events stay on the calendar; reminders for them no longer fire.
+  status         EventStatus @default(SCHEDULED)
+  cancelReason   String?
+  statusAt       DateTime? // when the status last changed
   // Google Calendar two-way sync. googleEventId is set once the event exists in Google.
   googleEventId  String?
   googleUpdated  DateTime? // Google's `updated` stamp at the last sync of this event
   googleSyncedAt DateTime? // our updatedAt at the last sync; newer local edits get pushed
-  fromGoogle     Boolean   @default(false) // created in Google, imported into DailyMind
-  syncVersion    Int       @default(1)
+  fromGoogle     Boolean     @default(false) // created in Google, imported into DailyMind
+  syncVersion    Int         @default(1)
   deletedAt      DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
   user        User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   category    EventCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)

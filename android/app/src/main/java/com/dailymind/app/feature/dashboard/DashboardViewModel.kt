@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.core.database.EventStatusEntity
 import com.dailymind.app.core.inbox.InboxRepository
 import com.dailymind.app.core.notion.NotionTasks
 import com.dailymind.app.core.time.DueLabels
@@ -216,7 +217,9 @@ class DashboardViewModel @Inject constructor(
         val activeTasks = tasks.filter {
             it.task.status == TaskStatusEntity.TODO || it.task.status == TaskStatusEntity.IN_PROGRESS
         }
+        // Cancelled events leave Today; done ones stay, marked "Done".
         val todayEvents = events.filter { rel ->
+            if (rel.event.status == EventStatusEntity.CANCELLED) return@filter false
             val startDate = Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
             // Ends are exclusive: an all-day event ending at the next midnight doesn't cover that day.
             val endDate = Instant.ofEpochMilli(maxOf(rel.event.startsAtEpochMs, rel.event.endsAtEpochMs - 1)).atZone(zone).toLocalDate()
@@ -325,11 +328,12 @@ class DashboardViewModel @Inject constructor(
             val event = rel.event
             val startZdt = Instant.ofEpochMilli(event.startsAtEpochMs).atZone(zone)
             val endZdt = Instant.ofEpochMilli(event.endsAtEpochMs).atZone(zone)
-            val timeLabel = if (event.isAllDay) {
+            val time = if (event.isAllDay) {
                 "All day"
             } else {
                 "${startZdt.format(timeFmt)} – ${endZdt.format(timeFmt)}"
             }
+            val timeLabel = if (event.status == EventStatusEntity.COMPLETED) "Done · $time" else time
             CalendarScheduleItem(
                 id = event.id,
                 title = event.title,

@@ -144,3 +144,23 @@ describe('resolveActions', () => {
     expect(resolveActions(many, refs, TZ)).toHaveLength(5);
   });
 });
+
+describe('event status in context', () => {
+  const base = { location: null, isAllDay: false, startsAt: new Date('2026-12-28T05:30:00Z'), endsAt: new Date('2026-12-28T06:30:00Z') };
+  const { text: statusText } = buildContext(
+    [],
+    [
+      { ...base, id: 'e-cancel', title: 'Client call', status: 'CANCELLED', cancelReason: 'Client is travelling' },
+      { ...base, id: 'e-done', title: 'Gym', status: 'COMPLETED' },
+      { ...base, id: 'e-plain', title: 'Lunch', status: 'SCHEDULED' },
+    ],
+    TZ,
+  );
+
+  it('marks cancelled events with their reason and done events', () => {
+    expect(statusText).toMatch(/Client call \| .* \| CANCELLED \(Client is travelling\)/);
+    expect(statusText).toMatch(/Gym \| .* \| done/);
+    expect(statusText).toContain('Lunch');
+    expect(statusText).not.toMatch(/Lunch .*(CANCELLED|done)/);
+  });
+});

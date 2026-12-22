@@ -190,6 +190,9 @@ data class EventDto(
     val isAllDay: Boolean = false,
     val timezone: String = "Asia/Kolkata",
     val recurrenceRule: String? = null,
+    val status: String = "SCHEDULED",
+    val cancelReason: String? = null,
+    val statusAt: String? = null,
     val reminders: List<ReminderDto> = emptyList(),
     val syncVersion: Int = 1,
     val createdAt: String,
@@ -208,7 +211,9 @@ data class CreateEventRequest(
     val isAllDay: Boolean = false,
     val timezone: String = "Asia/Kolkata",
     val recurrenceRule: String? = null,
-    val reminders: List<CreateReminderInputDto>? = null
+    val reminders: List<CreateReminderInputDto>? = null,
+    val status: String? = null,
+    val cancelReason: String? = null
 )
 
 @Serializable
@@ -221,7 +226,9 @@ data class UpdateEventRequest(
     val endsAt: String? = null,
     val isAllDay: Boolean? = null,
     val timezone: String? = null,
-    val recurrenceRule: String? = null
+    val recurrenceRule: String? = null,
+    val status: String? = null,
+    val cancelReason: String? = null
 )
 
 @Serializable

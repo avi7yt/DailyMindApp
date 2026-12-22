@@ -51,7 +51,8 @@ class ReminderAlarmReceiver : BroadcastReceiver() {
                 detail = task?.dueAtEpochMs?.let { "Due ${DueLabels.format(it, zone)}" }
             } else if (reminder.eventId != null) {
                 val event = dao.getEventWithReminders(reminder.eventId)?.event
-                skip = event == null || event.deletedAtEpochMs != null
+                // Done or cancelled events don't need a reminder any more.
+                skip = event == null || event.deletedAtEpochMs != null || !event.isActive
                 detail = event?.let {
                     val starts = if (it.isAllDay) "All day" else "Starts ${formatTime(it.startsAtEpochMs, zone)}"
                     listOfNotNull(starts, it.location?.takeIf(String::isNotBlank)).joinToString(" · ")

@@ -23,6 +23,8 @@ export interface ContextEvent {
   startsAt: Date;
   endsAt: Date;
   isAllDay: boolean;
+  status?: string;
+  cancelReason?: string | null;
 }
 
 export type ItemRef =
@@ -95,7 +97,13 @@ export function buildContext(
         ? `${day(e.startsAt, tz)} ${localTimeOf(e.startsAt, tz)}-${localTimeOf(e.endsAt, tz)}`
         : `${day(e.startsAt, tz)} ${localTimeOf(e.startsAt, tz)} to ${day(e.endsAt, tz)} ${localTimeOf(e.endsAt, tz)}`;
     }
-    lines.push(`${ref} | ${oneLine(e.title)} | ${when}${e.location ? ` | at ${oneLine(e.location, 60)}` : ''}`);
+    const state =
+      e.status === 'CANCELLED'
+        ? ` | CANCELLED${e.cancelReason ? ` (${oneLine(e.cancelReason, 80)})` : ''}`
+        : e.status === 'COMPLETED'
+          ? ' | done'
+          : '';
+    lines.push(`${ref} | ${oneLine(e.title)} | ${when}${e.location ? ` | at ${oneLine(e.location, 60)}` : ''}${state}`);
   });
   if (events.length === 0) lines.push('(none)');
 

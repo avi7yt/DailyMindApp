@@ -41,6 +41,8 @@ export const createEventSchema = z
     timezone: z.string().min(3).max(64).default('Asia/Kolkata'),
     recurrenceRule: z.string().max(240).nullable().optional(),
     reminders: z.array(eventReminderInputSchema).max(10).optional(),
+    status: z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']).optional(),
+    cancelReason: z.string().trim().max(300).nullable().optional(),
   })
   .refine((data) => new Date(data.endsAt) >= new Date(data.startsAt), {
     message: 'endsAt must be greater than or equal to startsAt',
@@ -57,4 +59,6 @@ export const updateEventSchema = z.object({
   isAllDay: z.boolean().optional(),
   timezone: z.string().min(3).max(64).optional(),
   recurrenceRule: z.string().max(240).nullable().optional(),
+  status: z.enum(['SCHEDULED', 'COMPLETED', 'CANCELLED']).optional(),
+  cancelReason: z.string().trim().max(300).nullable().optional(),
 });

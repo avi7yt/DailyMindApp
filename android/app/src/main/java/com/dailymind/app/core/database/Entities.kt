@@ -1,5 +1,6 @@
 package com.dailymind.app.core.database
 
+import androidx.room.ColumnInfo
 import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
@@ -95,12 +96,19 @@ data class EventEntity(
     val isAllDay: Boolean = false,
     val timezone: String = "Asia/Kolkata",
     val recurrenceRule: String? = null,
+    @ColumnInfo(defaultValue = "SCHEDULED")
+    val status: EventStatusEntity = EventStatusEntity.SCHEDULED,
+    /** Only for cancelled events; optional. */
+    val cancelReason: String? = null,
+    val statusAtEpochMs: Long? = null,
     val syncState: SyncState = SyncState.PENDING_CREATE,
     val syncVersion: Int = 1,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
     val deletedAtEpochMs: Long? = null
-)
+) {
+    val isActive: Boolean get() = status == EventStatusEntity.SCHEDULED
+}
 
 @Entity(
     tableName = "reminders",

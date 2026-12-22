@@ -142,6 +142,9 @@ eventsRouter.post(
           isAllDay: body.isAllDay,
           timezone: body.timezone,
           recurrenceRule: body.recurrenceRule ?? null,
+          ...(body.status && body.status !== 'SCHEDULED'
+            ? { status: body.status, statusAt: new Date(), cancelReason: body.status === 'CANCELLED' ? (body.cancelReason || null) : null }
+            : {}),
         },
       });
 
@@ -191,6 +194,24 @@ eventsRouter.get(
   }
 );
 
+/**
+ * Status fields for an update. A reason is kept only while the event is cancelled, and
+ * statusAt moves only when the status really changes (a re-sent edit keeps the old time).
+ */
+function statusChange(
+  existing: { status: string; cancelReason: string | null },
+  status: 'SCHEDULED' | 'COMPLETED' | 'CANCELLED' | undefined,
+  cancelReason: string | null | undefined,
+) {
+  if (status === undefined) return {};
+  const reason = status === 'CANCELLED' ? (cancelReason === undefined ? existing.cancelReason : cancelReason || null) : null;
+  return {
+    status,
+    cancelReason: reason,
+    ...(status !== existing.status ? { statusAt: new Date() } : {}),
+  };
+}
+
 eventsRouter.patch(
   '/:id',
   validateRequest({ params: eventIdParamSchema, body: updateEventSchema }),
@@ -234,6 +255,7 @@ eventsRouter.patch(
         ...(body.isAllDay !== undefined ? { isAllDay: body.isAllDay } : {}),
         ...(body.timezone !== undefined ? { timezone: body.timezone } : {}),
         ...(body.recurrenceRule !== undefined ? { recurrenceRule: body.recurrenceRule } : {}),
+        ...statusChange(existing, body.status, body.cancelReason),
         syncVersion: { increment: 1 },
       },
       include: eventInclude,

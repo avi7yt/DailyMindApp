@@ -7,6 +7,13 @@ enum class SyncState {
     PENDING_DELETE
 }
 
+/** Done or cancelled events stay on the calendar, but their reminders no longer fire. */
+enum class EventStatusEntity {
+    SCHEDULED,
+    COMPLETED,
+    CANCELLED
+}
+
 enum class TaskStatusEntity {
     TODO,
     IN_PROGRESS,

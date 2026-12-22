@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.calendar
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.style.TextDecoration
+import com.dailymind.app.core.database.EventStatusEntity
 import com.dailymind.app.designsystem.component.keepHorizontalScroll
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
 import androidx.compose.ui.text.font.FontWeight
@@ -119,7 +122,7 @@ import java.time.format.DateTimeFormatter
 import java.time.format.TextStyle
 import java.util.Locale
 
-private val recurrenceOptions = listOf(
+internal val recurrenceOptions = listOf(
     null to "None",
     "FREQ=DAILY" to "Daily",
     "FREQ=WEEKLY" to "Weekly",
@@ -143,6 +146,7 @@ fun CalendarScreen(
     onCreateEvent: (String, String?, String?, Long, Long, Boolean, String, EventCategoryEntity?, String?, List<NewReminderDraft>) -> Unit,
     onUpdateEvent: (String, String, String?, String?, Long, Long, Boolean, String, EventCategoryEntity?, String?) -> Unit,
     onDeleteEvent: (String) -> Unit,
+    onSetEventStatus: (String, EventStatusEntity, String?) -> Unit,
     onAddEventReminder: (String, String, Long) -> Unit,
     onDeleteReminder: (ReminderEntity) -> Unit,
     onConnectCalendarClick: () -> Unit,
@@ -150,6 +154,10 @@ fun CalendarScreen(
 ) {
     var showCreateSheet by remember { mutableStateOf(false) }
     var editingEventId by remember { mutableStateOf<String?>(null) }
+    // A tap opens the details first; Edit, Cancel and Delete start from there.
+    var viewingEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    var cancellingEventId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingEventId by rememberSaveable { mutableStateOf<String?>(null) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var newCategoryName by remember { mutableStateOf("") }
     var selectedDemoItem by remember { mutableStateOf<SelectedSourcePayload?>(null) }
@@ -295,7 +303,7 @@ fun CalendarScreen(
                             EventSlip(
                                 relation = relation,
                                 timezone = uiState.timezone,
-                                onClick = { editingEventId = relation.event.id }
+                                onClick = { viewingEventId = relation.event.id }
                             )
                         }
                     }
@@ -430,14 +438,55 @@ fun CalendarScreen(
                 onUpdateEvent(relation.event.id, title, desc, loc, startMs, endMs, allDay, uiState.timezone, cat, rrule)
                 editingEventId = null
             },
-            onDelete = {
-                onDeleteEvent(relation.event.id)
-                editingEventId = null
-            },
+            onDelete = { deletingEventId = relation.event.id },
             onAddReminder = { remTitle, remMs ->
                 onAddEventReminder(relation.event.id, remTitle, remMs)
             },
             onDeleteReminder = onDeleteReminder
+        )
+    }
+
+    uiState.events.firstOrNull { it.event.id == viewingEventId }?.let { relation ->
+        val id = relation.event.id
+        EventDetailSheet(
+            relation = relation,
+            timezone = uiState.timezone,
+            onDismiss = { viewingEventId = null },
+            onMarkDone = {
+                onSetEventStatus(id, EventStatusEntity.COMPLETED, null)
+                viewingEventId = null
+            },
+            onRestore = { onSetEventStatus(id, EventStatusEntity.SCHEDULED, null) },
+            onCancel = { cancellingEventId = id },
+            onEdit = {
+                viewingEventId = null
+                editingEventId = id
+            },
+            onDelete = { deletingEventId = id }
+        )
+    }
+
+    uiState.events.firstOrNull { it.event.id == cancellingEventId }?.let { relation ->
+        CancelEventDialog(
+            title = relation.event.title,
+            onConfirm = { reason ->
+                onSetEventStatus(relation.event.id, EventStatusEntity.CANCELLED, reason)
+                cancellingEventId = null
+            },
+            onDismiss = { cancellingEventId = null }
+        )
+    }
+
+    uiState.events.firstOrNull { it.event.id == deletingEventId }?.let { relation ->
+        DeleteEventDialog(
+            title = relation.event.title,
+            onConfirm = {
+                onDeleteEvent(relation.event.id)
+                deletingEventId = null
+                viewingEventId = null
+                editingEventId = null
+            },
+            onDismiss = { deletingEventId = null }
         )
     }
 
@@ -676,7 +725,14 @@ private fun EventSlip(
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of("Asia/Kolkata") }
     }
     val endZdt = Instant.ofEpochMilli(event.endsAtEpochMs).atZone(zone)
+    val cancelled = event.status == EventStatusEntity.CANCELLED
+    val done = event.status == EventStatusEntity.COMPLETED
     val meta = listOfNotNull(
+        when {
+            cancelled -> event.cancelReason?.let { "Cancelled · $it" } ?: "Cancelled"
+            done -> "Done"
+            else -> null
+        },
         if (event.isAllDay) "All day" else "until ${endZdt.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}",
         event.location?.takeIf(String::isNotBlank),
         event.categoryName,
@@ -703,6 +759,8 @@ private fun EventSlip(
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.bodyLarge,
+                    color = if (cancelled || done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    textDecoration = if (cancelled) TextDecoration.LineThrough else null,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )

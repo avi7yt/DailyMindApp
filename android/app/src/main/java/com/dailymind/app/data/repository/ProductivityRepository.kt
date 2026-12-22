@@ -3,6 +3,7 @@ package com.dailymind.app.data.repository
 import com.dailymind.app.core.database.DailyMindDao
 import com.dailymind.app.core.database.EventCategoryEntity
 import com.dailymind.app.core.database.EventEntity
+import com.dailymind.app.core.database.EventStatusEntity
 import com.dailymind.app.core.database.EventWithReminders
 import com.dailymind.app.core.database.ReminderEntity
 import com.dailymind.app.core.database.ReminderStatusEntity
@@ -572,7 +573,9 @@ class ProductivityRepository @Inject constructor(
                         endsAt = Instant.ofEpochMilli(updated.endsAtEpochMs).toString(),
                         isAllDay = updated.isAllDay,
                         timezone = updated.timezone,
-                        recurrenceRule = updated.recurrenceRule
+                        recurrenceRule = updated.recurrenceRule,
+                        status = updated.status.name,
+                        cancelReason = updated.cancelReason.statusReason(updated.status)
                     )
                 )
                 res.data?.let { saveRemoteEvent(it) }
@@ -602,6 +605,35 @@ class ProductivityRepository @Inject constructor(
                         syncState = SyncState.SYNCED
                     )
                 )
+            }
+        }
+    }
+
+    /**
+     * Marks an event done, cancelled (with an optional reason) or back to scheduled.
+     * Reminders stay stored but don't fire while the event isn't scheduled.
+     */
+    suspend fun setEventStatus(eventId: String, status: EventStatusEntity, cancelReason: String? = null) {
+        val existing = dao.getEventWithReminders(eventId)?.event ?: return
+        val nowMs = System.currentTimeMillis()
+        val updated = existing.copy(
+            status = status,
+            cancelReason = if (status == EventStatusEntity.CANCELLED) cancelReason?.trim()?.ifBlank { null } else null,
+            statusAtEpochMs = if (status != existing.status) nowMs else existing.statusAtEpochMs,
+            syncState = if (existing.syncState == SyncState.PENDING_CREATE) SyncState.PENDING_CREATE else SyncState.PENDING_UPDATE,
+            updatedAtEpochMs = nowMs
+        )
+        dao.upsertEvent(updated)
+
+        if (hasRemoteToken() && updated.syncState == SyncState.PENDING_UPDATE) {
+            runCatching {
+                apiService.updateEvent(
+                    id = eventId,
+                    request = UpdateEventRequest(
+                        status = updated.status.name,
+                        cancelReason = updated.cancelReason.statusReason(updated.status)
+                    )
+                ).data?.let { saveRemoteEvent(it) }
             }
         }
     }
@@ -801,7 +833,9 @@ class ProductivityRepository @Inject constructor(
                                 endsAt = Instant.ofEpochMilli(event.endsAtEpochMs).toString(),
                                 isAllDay = event.isAllDay,
                                 timezone = event.timezone,
-                                recurrenceRule = event.recurrenceRule
+                                recurrenceRule = event.recurrenceRule,
+                                status = event.status.name,
+                                cancelReason = event.cancelReason.statusReason(event.status)
                             )
                         ).data?.let { saveRemoteEvent(it) }
                     }
@@ -817,7 +851,9 @@ class ProductivityRepository @Inject constructor(
                                 endsAt = Instant.ofEpochMilli(event.endsAtEpochMs).toString(),
                                 isAllDay = event.isAllDay,
                                 timezone = event.timezone,
-                                recurrenceRule = event.recurrenceRule
+                                recurrenceRule = event.recurrenceRule,
+                                status = event.status.name,
+                                cancelReason = event.cancelReason.statusReason(event.status)
                             )
                         ).data?.let { saveRemoteEvent(it) }
                     }
@@ -1037,6 +1073,9 @@ private fun EventDto.toEntity(): EventEntity = EventEntity(
     isAllDay = isAllDay,
     timezone = timezone,
     recurrenceRule = recurrenceRule,
+    status = runCatching { EventStatusEntity.valueOf(status) }.getOrDefault(EventStatusEntity.SCHEDULED),
+    cancelReason = cancelReason,
+    statusAtEpochMs = parseIsoMs(statusAt),
     syncState = SyncState.SYNCED,
     syncVersion = syncVersion,
     createdAtEpochMs = parseIsoMs(createdAt) ?: System.currentTimeMillis(),
@@ -1062,3 +1101,7 @@ private fun ReminderDto.toEntity(): ReminderEntity = ReminderEntity(
 )
 
 private const val TAG = "DailyMindSync"
+
+/** Cancelled events send their reason ("" clears it); other statuses send none, so the server clears it. */
+private fun String?.statusReason(status: EventStatusEntity): String? =
+    if (status == EventStatusEntity.CANCELLED) this.orEmpty() else null

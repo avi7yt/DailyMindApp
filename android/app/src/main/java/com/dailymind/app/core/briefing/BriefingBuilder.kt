@@ -40,7 +40,7 @@ object BriefingBuilder {
         fun isEndOfDay(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).let { it.hour == 23 && it.minute == 59 }
 
         val todayEvents = events
-            .filter { it.deletedAtEpochMs == null && it.startsAtEpochMs < dayEnd && it.endsAtEpochMs > dayStart }
+            .filter { it.deletedAtEpochMs == null && it.isActive && it.startsAtEpochMs < dayEnd && it.endsAtEpochMs > dayStart }
             .sortedWith(compareByDescending<EventEntity> { it.isAllDay }.thenBy { it.startsAtEpochMs })
         val openTasks = tasks.filter {
             it.deletedAtEpochMs == null &&

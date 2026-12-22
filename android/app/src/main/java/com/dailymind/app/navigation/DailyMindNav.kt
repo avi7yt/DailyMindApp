@@ -314,6 +314,7 @@ fun DailyMindAppShell(
                                         onCreateEvent = calendarViewModel::createEvent,
                                         onUpdateEvent = calendarViewModel::updateEvent,
                                         onDeleteEvent = calendarViewModel::deleteEvent,
+                                        onSetEventStatus = calendarViewModel::setEventStatus,
                                         onAddEventReminder = calendarViewModel::addEventReminder,
                                         onDeleteReminder = calendarViewModel::deleteReminder,
                                         // The Google Calendar connection lives in Settings.

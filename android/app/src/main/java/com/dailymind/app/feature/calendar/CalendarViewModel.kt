@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.core.database.EventStatusEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailymind.app.BuildConfig
@@ -96,7 +97,8 @@ class CalendarViewModel @Inject constructor(
         val zone = runCatching { ZoneId.of(prefs.timezone.ifBlank { "Asia/Kolkata" }) }
             .getOrElse { ZoneId.of("Asia/Kolkata") }
 
-        val startDates = allEvents.map { rel ->
+        // Day marks count only events that are still happening.
+        val startDates = allEvents.filter { it.event.status != EventStatusEntity.CANCELLED }.map { rel ->
             Instant.ofEpochMilli(rel.event.startsAtEpochMs).atZone(zone).toLocalDate()
         }
         val eventDates = startDates.toSet()
@@ -259,6 +261,12 @@ class CalendarViewModel @Inject constructor(
     fun deleteEvent(eventId: String) {
         viewModelScope.launch {
             repository.deleteEvent(eventId)
+        }
+    }
+
+    fun setEventStatus(eventId: String, status: EventStatusEntity, cancelReason: String? = null) {
+        viewModelScope.launch {
+            repository.setEventStatus(eventId, status, cancelReason)
         }
     }
 
