@@ -90,8 +90,8 @@ integrationsRouter.post('/gmail/sync', async (req, res) => {
       logger.warn({ err: error, userId }, 'Gmail scan failed');
       return null;
     });
-    // `found`: emails in this scan that produced suggestions.
-    sendSuccess(res, { ...(await getGmailStatus(userId)), found: result?.withSuggestions ?? 0 });
+    // `found`: important emails this scan added to Inbox.
+    sendSuccess(res, { ...(await getGmailStatus(userId)), found: result?.important ?? 0 });
     return;
   }
   startGmailScan(userId);

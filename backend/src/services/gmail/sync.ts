@@ -6,9 +6,10 @@ import { toExtractionRow } from '../../modules/inbox/inbox.routes.js';
 import { Errors } from '../../utils/appError.js';
 import { openSecret, sealSecret } from '../../utils/secretBox.js';
 import { isValidTimeZone } from '../../utils/timezone.js';
-import { AiExtractionError, AiUnavailableError, extractItems, isAiEnabled } from '../aiExtractor.js';
+import { AiExtractionError, AiUnavailableError, isAiEnabled, type ExtractedItem } from '../aiExtractor.js';
+import { readEmail } from './emailReader.js';
 import { GmailApi, GmailApiError } from './gmailApi.js';
-import { messageText, shouldScan } from './message.js';
+import { gmailLink, header, messageText, senderName, shouldScan } from './message.js';
 
 export const GMAIL_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
 export const RECONNECT_REQUIRED = 'reconnect_required';
@@ -41,14 +42,14 @@ export interface GmailStatus {
   /** True while the AI is off on this server: Gmail can't be scanned. */
   aiUnavailable: boolean;
   scanning: boolean;
-  /** Emails that produced suggestions and are still waiting for review. */
+  /** Important emails shown in Inbox (until the user dismisses them). */
   pendingCount: number;
 }
 
 export async function getStatus(userId: string): Promise<GmailStatus> {
   const link = await prisma.gmailLink.findUnique({ where: { userId } });
   const pendingCount = link
-    ? await prisma.inboxItem.count({ where: { userId, sourceType: 'GMAIL', reviewStatus: 'PENDING_REVIEW' } })
+    ? await prisma.inboxItem.count({ where: { userId, sourceType: 'GMAIL' } })
     : 0;
   return {
     available: isGmailAvailable(),
@@ -149,7 +150,7 @@ const running = new Map<string, Promise<ScanResult>>();
 
 export interface ScanResult {
   scanned: number;
-  withSuggestions: number;
+  important: number;
 }
 
 /** Starts a scan without waiting for it. */
@@ -166,7 +167,7 @@ export async function scanUser(userId: string, options: { force?: boolean } = {}
 }
 
 async function runScan(userId: string, force: boolean): Promise<ScanResult> {
-  const none = { scanned: 0, withSuggestions: 0 };
+  const none = { scanned: 0, important: 0 };
   if (!isGmailAvailable() || !isAiEnabled()) return none;
   const link = await prisma.gmailLink.findUnique({ where: { userId } });
   if (!link || link.lastError === RECONNECT_REQUIRED) return none;
@@ -198,7 +199,7 @@ async function runScan(userId: string, force: boolean): Promise<ScanResult> {
   const fresh = ids.filter((id) => !seenIds.has(id)).slice(0, MAX_NEW_PER_SCAN).reverse();
   const timezone = await userTimezone(userId);
 
-  const result: ScanResult = { scanned: 0, withSuggestions: 0 };
+  const result: ScanResult = { scanned: 0, important: 0 };
   for (const messageId of fresh) {
     if (Date.now() - startedAt > SCAN_TIME_BUDGET_MS) break;
     try {
@@ -206,10 +207,19 @@ async function runScan(userId: string, force: boolean): Promise<ScanResult> {
       let inboxItemId: string | null = null;
       if (shouldScan(message)) {
         const { subject, text } = messageText(message);
-        const items = await extractItems(text, timezone);
-        if (items.length > 0) {
-          inboxItemId = await saveSuggestions(userId, subject, text, items, timezone);
-          result.withSuggestions += 1;
+        const reading = await readEmail(text, timezone);
+        // Only important email becomes a card in Inbox; the rest leave nothing but the seen id.
+        if (reading.important) {
+          inboxItemId = await saveEmail(userId, {
+            subject,
+            text,
+            sender: senderName(header(message, 'From')),
+            summary: reading.summary,
+            url: gmailLink(messageId, link.googleEmail),
+            items: reading.items,
+            timezone,
+          });
+          result.important += 1;
         }
       }
       await prisma.gmailSeenMessage.upsert({
@@ -246,25 +256,35 @@ async function runScan(userId: string, force: boolean): Promise<ScanResult> {
   return result;
 }
 
-async function saveSuggestions(
+async function saveEmail(
   userId: string,
-  subject: string,
-  text: string,
-  items: Awaited<ReturnType<typeof extractItems>>,
-  timezone: string,
+  email: {
+    subject: string;
+    text: string;
+    sender: string | null;
+    summary: string;
+    url: string;
+    items: ExtractedItem[];
+    timezone: string;
+  },
 ): Promise<string> {
   const item = await prisma.inboxItem.create({
     data: {
       userId,
       sourceType: 'GMAIL',
-      sourceLabel: `Gmail · ${subject}`.slice(0, 160),
-      rawContent: text,
+      sourceLabel: email.subject.slice(0, 160),
+      sender: email.sender?.slice(0, 120) ?? null,
+      summary: email.summary || null,
+      externalUrl: email.url,
+      rawContent: email.text,
       processingStatus: 'COMPLETED',
       processedAt: new Date(),
     },
   });
-  const rows = await Promise.all(items.map((extracted) => toExtractionRow(extracted, userId, item.id, timezone)));
-  await prisma.aIExtraction.createMany({ data: rows });
+  if (email.items.length > 0) {
+    const rows = await Promise.all(email.items.map((extracted) => toExtractionRow(extracted, userId, item.id, email.timezone)));
+    await prisma.aIExtraction.createMany({ data: rows });
+  }
   return item.id;
 }
 

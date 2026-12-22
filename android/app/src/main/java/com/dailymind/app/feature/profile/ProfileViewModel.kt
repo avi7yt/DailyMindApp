@@ -282,7 +282,7 @@ class ProfileViewModel @Inject constructor(
     }
 
     /** Sends Google's one-time code to the server; the first scan then runs in the background. */
-    fun connectGmail(serverAuthCode: String) = gmailAction("Gmail connected. Suggestions from your email will appear in Inbox.") {
+    fun connectGmail(serverAuthCode: String) = gmailAction("Gmail connected. Important email will appear in Inbox.") {
         apiService.connectGmail(ConnectGoogleCalendarRequest(serverAuthCode)).data
     }
 
@@ -291,9 +291,9 @@ class ProfileViewModel @Inject constructor(
             val found = status.found ?: 0
             _messages.tryEmit(
                 when {
-                    found == 1 -> "1 new email with suggestions in Inbox"
-                    found > 1 -> "$found new emails with suggestions in Inbox"
-                    else -> "No new tasks or dates in your recent email"
+                    found == 1 -> "1 new important email in Inbox"
+                    found > 1 -> "$found new important emails in Inbox"
+                    else -> "No new important email"
                 }
             )
         }

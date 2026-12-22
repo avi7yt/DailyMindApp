@@ -116,3 +116,9 @@ export function messageText(message: GmailMessage): { subject: string; text: str
   ].filter((line): line is string => line !== null);
   return { subject, text: lines.join('\n') };
 }
+
+/** Opens the email in Gmail (the app if installed, else the web), in the right account. */
+export function gmailLink(messageId: string, email: string | null): string {
+  const account = email ? `authuser=${encodeURIComponent(email)}` : 'authuser=0';
+  return `https://mail.google.com/mail/?${account}#all/${encodeURIComponent(messageId)}`;
+}

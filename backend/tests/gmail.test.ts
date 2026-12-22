@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   MAX_BODY_CHARS,
   bodyText,
+  gmailLink,
   htmlToText,
   messageText,
   senderName,
@@ -9,6 +10,8 @@ import {
   tidy,
   type GmailMessage,
 } from '../src/services/gmail/message.js';
+import { usableItems } from '../src/services/gmail/emailReader.js';
+import type { ExtractedItem } from '../src/services/aiExtractor.js';
 
 const b64 = (text: string) => Buffer.from(text, 'utf8').toString('base64url');
 
@@ -100,5 +103,43 @@ describe('messageText', () => {
     expect(subject).toBe('(no subject)');
     expect(text.endsWith('…')).toBe(true);
     expect(text.length).toBeLessThan(MAX_BODY_CHARS + 50);
+  });
+});
+
+describe('gmailLink', () => {
+  it('opens the message in the right account', () => {
+    expect(gmailLink('18c2f', 'me@example.com')).toBe('https://mail.google.com/mail/?authuser=me%40example.com#all/18c2f');
+    expect(gmailLink('18c2f', null)).toBe('https://mail.google.com/mail/?authuser=0#all/18c2f');
+  });
+});
+
+describe('usableItems', () => {
+  const item = (overrides: Partial<ExtractedItem>): ExtractedItem => ({
+    kind: 'DEADLINE',
+    title: 'Pay fees',
+    description: null,
+    date: '2026-12-28',
+    startTime: null,
+    endDate: null,
+    endTime: null,
+    priority: 'HIGH',
+    confidence: 0.9,
+    ambiguityReason: null,
+    ...overrides,
+  });
+
+  it('keeps confident items with a real date', () => {
+    expect(usableItems([item({})])).toHaveLength(1);
+  });
+
+  it('drops undated, unsure and plain reminder items', () => {
+    expect(
+      usableItems([
+        item({ date: null }),
+        item({ date: 'next week' }),
+        item({ confidence: 0.4 }),
+        item({ kind: 'REMINDER' }),
+      ]),
+    ).toEqual([]);
   });
 });

@@ -102,34 +102,34 @@ function parseJsonText(provider: ProviderName, text: string | undefined, schema:
 
 // ---------- Google Gemini (free tier) ----------
 
-/** Gemini's OpenAPI-style response schema, mirroring extractedItemSchema. */
+/** Gemini's OpenAPI-style mirror of extractedItemSchema (one suggestion). */
+export const geminiItemSchema = {
+  type: 'OBJECT',
+  properties: {
+    kind: { type: 'STRING', enum: ['TASK', 'EVENT', 'DEADLINE', 'REMINDER'] },
+    title: { type: 'STRING' },
+    description: { type: 'STRING', nullable: true },
+    date: { type: 'STRING', nullable: true, description: 'YYYY-MM-DD' },
+    startTime: { type: 'STRING', nullable: true, description: 'HH:MM 24h' },
+    endDate: { type: 'STRING', nullable: true, description: 'YYYY-MM-DD' },
+    endTime: { type: 'STRING', nullable: true, description: 'HH:MM 24h' },
+    priority: { type: 'STRING', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] },
+    confidence: { type: 'NUMBER' },
+    ambiguityReason: { type: 'STRING', nullable: true },
+  },
+  required: [
+    'kind', 'title', 'description', 'date', 'startTime', 'endDate', 'endTime', 'priority', 'confidence', 'ambiguityReason',
+  ],
+  propertyOrdering: [
+    'kind', 'title', 'description', 'date', 'startTime', 'endDate', 'endTime', 'priority', 'confidence', 'ambiguityReason',
+  ],
+};
+
+/** Gemini's OpenAPI-style response schema, mirroring the inbox extraction result. */
 const geminiResponseSchema = {
   type: 'OBJECT',
   properties: {
-    items: {
-      type: 'ARRAY',
-      items: {
-        type: 'OBJECT',
-        properties: {
-          kind: { type: 'STRING', enum: ['TASK', 'EVENT', 'DEADLINE', 'REMINDER'] },
-          title: { type: 'STRING' },
-          description: { type: 'STRING', nullable: true },
-          date: { type: 'STRING', nullable: true, description: 'YYYY-MM-DD' },
-          startTime: { type: 'STRING', nullable: true, description: 'HH:MM 24h' },
-          endDate: { type: 'STRING', nullable: true, description: 'YYYY-MM-DD' },
-          endTime: { type: 'STRING', nullable: true, description: 'HH:MM 24h' },
-          priority: { type: 'STRING', enum: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'] },
-          confidence: { type: 'NUMBER' },
-          ambiguityReason: { type: 'STRING', nullable: true },
-        },
-        required: [
-          'kind', 'title', 'description', 'date', 'startTime', 'endDate', 'endTime', 'priority', 'confidence', 'ambiguityReason',
-        ],
-        propertyOrdering: [
-          'kind', 'title', 'description', 'date', 'startTime', 'endDate', 'endTime', 'priority', 'confidence', 'ambiguityReason',
-        ],
-      },
-    },
+    items: { type: 'ARRAY', items: geminiItemSchema },
   },
   required: ['items'],
 };

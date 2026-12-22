@@ -268,6 +268,10 @@ data class InboxItemDto(
     val sourceType: String = "PASTE",
     val rawContent: String? = null,
     val sourceLabel: String? = null,
+    /** Email only: sender name, a short summary, and a link that opens it in Gmail. */
+    val sender: String? = null,
+    val summary: String? = null,
+    val externalUrl: String? = null,
     val processingStatus: String = "PENDING",
     val reviewStatus: String = "PENDING_REVIEW",
     val errorMessage: String? = null,

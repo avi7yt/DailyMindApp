@@ -80,20 +80,49 @@ export function isAiEnabled(): boolean {
 
 /** Asks the configured AI for suggestions in `text`, anchored to the current time in `timezone`. */
 export async function extractItems(text: string, timezone: string, now = new Date()): Promise<ExtractedItem[]> {
-  const chain = providerChain();
-  if (chain.length === 0) throw new AiUnavailableError('AI capture is not configured');
-
   // Keep the shared text from closing our wrapper tag early.
   const safeText = text.replace(/<\/?shared_text>/gi, '');
   const user = `The user's current date and time: ${describeNow(now, timezone)} (${timezone}).\n\n<shared_text>\n${safeText}\n</shared_text>`;
+  const result = (await runAi({
+    system: SYSTEM_PROMPT,
+    user,
+    strictSchema: extractionResultSchema,
+    lenientSchema: lenientResultSchema,
+  })) as ExtractionResult;
+  return result.items;
+}
+
+/** Item fields as models in JSON mode return them: missing nulls are filled in. */
+export const lenientItemSchema = lenientResultSchema.shape.items.element;
+
+/**
+ * Runs one structured AI request down the provider chain (main provider, then free backups) and
+ * maps provider failures to the errors the routes understand.
+ */
+export async function runAi(request: {
+  system: string;
+  user: string;
+  /** Used for Claude, whose structured output always matches. */
+  strictSchema: z.ZodType;
+  /** Used for Gemini and Groq, which may leave out null fields. */
+  lenientSchema: z.ZodType;
+  geminiSchema?: Record<string, unknown>;
+}): Promise<unknown> {
+  const chain = providerChain();
+  if (chain.length === 0) throw new AiUnavailableError('AI capture is not configured');
 
   let lastError: ProviderError | null = null;
   for (const provider of chain) {
     try {
-      const schema = provider === 'anthropic' ? extractionResultSchema : lenientResultSchema;
-      const result = (await callProvider(provider, { system: SYSTEM_PROMPT, user, schema })) as ExtractionResult;
-      if (provider !== chain[0]) logger.info({ provider }, 'AI extraction served by backup provider');
-      return result.items;
+      const schema = provider === 'anthropic' ? request.strictSchema : request.lenientSchema;
+      const result = await callProvider(provider, {
+        system: request.system,
+        user: request.user,
+        schema,
+        geminiSchema: request.geminiSchema,
+      });
+      if (provider !== chain[0]) logger.info({ provider }, 'AI request served by backup provider');
+      return result;
     } catch (error) {
       if (!(error instanceof ProviderError)) throw error;
       lastError = error;

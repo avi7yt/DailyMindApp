@@ -332,8 +332,8 @@ private fun GmailDialog(
                         if (state.pendingCount > 0) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    if (state.pendingCount == 1) "1 email has suggestions waiting."
-                                    else "${state.pendingCount} emails have suggestions waiting.",
+                                    if (state.pendingCount == 1) "1 important email in Inbox."
+                                    else "${state.pendingCount} important emails in Inbox.",
                                     modifier = Modifier.weight(1f)
                                 )
                                 TextButton(onClick = onOpenInbox) { Text("Open Inbox") }
@@ -347,21 +347,22 @@ private fun GmailDialog(
                         }
                         Text(
                             "DailyMind reads the last 3 days of your inbox, skipping promotions and social mail. " +
-                                "Tasks and dates it finds wait in Inbox for you to approve. It never sends, " +
-                                "changes or deletes email.",
+                                "Important emails show in Inbox as a short summary; when one has a date or " +
+                                "deadline, you can set a reminder. It never sends, changes or deletes email.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     else -> {
                         Text(
-                            "Find tasks and dates in your email. DailyMind reads the last 3 days of your inbox, " +
-                                "skipping promotions and social mail, and suggests tasks and events in Inbox. " +
-                                "Nothing is added until you approve it."
+                            "See your important email at a glance. DailyMind reads the last 3 days of your " +
+                                "inbox, skipping promotions and social mail, and shows a short summary of each " +
+                                "important email in Inbox. When an email has a date or deadline, you can set a " +
+                                "reminder with one tap."
                         )
                         Text(
-                            "Email text is sent to DailyMind's AI provider to find them. Only emails with " +
-                                "suggestions are kept, and only until you disconnect. DailyMind never sends, " +
+                            "Email text is sent to DailyMind's AI provider to summarise it. Only important " +
+                                "emails are kept, until you dismiss them or disconnect. DailyMind never sends, " +
                                 "changes or deletes email.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant

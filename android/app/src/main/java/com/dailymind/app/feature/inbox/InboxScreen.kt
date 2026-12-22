@@ -77,6 +77,10 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.core.net.toUri
+import com.composables.icons.lucide.ExternalLink
+import com.composables.icons.lucide.X
+import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -99,7 +103,7 @@ fun InboxScreen(
     val earlier = state.earlier
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = editingId?.let { id ->
-        toReview.firstNotNullOfOrNull { item -> item.extractions.firstOrNull { it.id == id && it.reviewStatus == "PENDING_REVIEW" } }
+        state.items.firstNotNullOfOrNull { item -> item.extractions.firstOrNull { it.id == id && it.reviewStatus == "PENDING_REVIEW" } }
     }
     if (editing != null) {
         EditSuggestionSheet(
@@ -130,6 +134,21 @@ fun InboxScreen(
         if (state.isOffline) {
             item(key = "offline") {
                 NoticeRow(Lucide.WifiOff, "Offline. Captures need a connection.", Modifier.widthIn(max = 640.dp))
+            }
+        }
+
+        if (state.emails.isNotEmpty()) {
+            item(key = "email-title") { SectionTitle("Important email") }
+            items(state.emails, key = { "m-" + it.id }) { email ->
+                EmailCard(
+                    email = email,
+                    busyIds = state.busyIds,
+                    onSetReminder = onApprove,
+                    onNotNeeded = onDismiss,
+                    onEdit = { editingId = it.id },
+                    onDismissEmail = { onDelete(email) },
+                    modifier = Modifier.widthIn(max = 640.dp)
+                )
             }
         }
 
@@ -270,6 +289,144 @@ private fun ReviewGroup(
                     onDismiss = { onDismiss(extraction) },
                     onEdit = { onEdit(extraction) }
                 )
+            }
+        }
+    }
+}
+
+/**
+ * One important email: sender and time, subject, a short summary, and "Open in Gmail". When the
+ * email has a date or deadline, a row under the summary offers to set a reminder (or add the
+ * event to the calendar).
+ */
+@Composable
+private fun EmailCard(
+    email: InboxItemDto,
+    busyIds: Set<String>,
+    onSetReminder: (ExtractionDto) -> Unit,
+    onNotNeeded: (ExtractionDto) -> Unit,
+    onEdit: (ExtractionDto) -> Unit,
+    onDismissEmail: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val subject = email.sourceLabel.orEmpty().removePrefix("Gmail · ").ifBlank { "(no subject)" }
+    InboxCard(modifier) {
+        Column(Modifier.padding(start = DailyMindSpacing.md, bottom = DailyMindSpacing.xs)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Lucide.Mail, contentDescription = "Email", modifier = Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.size(DailyMindSpacing.xs))
+                Text(
+                    email.sender ?: "Email",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    relativeTime(email.submittedAtMs),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                IconButton(onClick = onDismissEmail, enabled = email.id !in busyIds) {
+                    Icon(Lucide.X, "Dismiss email", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            Column(Modifier.padding(end = DailyMindSpacing.md), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)) {
+                Text(subject, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                email.summary?.takeIf(String::isNotBlank)?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            email.extractions.filter { it.reviewStatus != "REJECTED" }.forEach { extraction ->
+                EmailAction(
+                    extraction = extraction,
+                    isBusy = extraction.id in busyIds,
+                    onSetReminder = { onSetReminder(extraction) },
+                    onNotNeeded = { onNotNeeded(extraction) },
+                    onEdit = { onEdit(extraction) }
+                )
+            }
+            email.externalUrl?.takeIf { it.startsWith("https://") }?.let { url ->
+                TextButton(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                    },
+                    contentPadding = PaddingValues(horizontal = 0.dp)
+                ) {
+                    Icon(Lucide.ExternalLink, null, Modifier.size(16.dp))
+                    Spacer(Modifier.size(DailyMindSpacing.xxs))
+                    Text("Open in Gmail")
+                }
+            }
+        }
+    }
+}
+
+/** A dated thing to do from an email: "Due Fri 26 Dec · Submit lab report" with Set reminder. */
+@Composable
+private fun EmailAction(
+    extraction: ExtractionDto,
+    isBusy: Boolean,
+    onSetReminder: () -> Unit,
+    onNotNeeded: () -> Unit,
+    onEdit: () -> Unit
+) {
+    val context = LocalContext.current
+    val isEvent = extraction.kindEnum == SuggestionKind.EVENT
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = DailyMindSpacing.sm, end = DailyMindSpacing.md),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    ) {
+        Column(Modifier.padding(start = DailyMindSpacing.sm, end = DailyMindSpacing.xxs, top = DailyMindSpacing.sm)) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(enabled = !isBusy && extraction.reviewStatus == "PENDING_REVIEW", onClickLabel = "Edit", onClick = onEdit)
+            ) {
+                KindTile(extraction.kindEnum)
+                Spacer(Modifier.size(DailyMindSpacing.sm))
+                Column(Modifier.weight(1f)) {
+                    Text(extraction.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        whenText(context, extraction),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = DailyMindSpacing.xxs),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (extraction.reviewStatus == "APPROVED") {
+                    Icon(Lucide.CircleCheck, null, Modifier.size(16.dp), tint = DailyMindTheme.colors.success)
+                    Spacer(Modifier.size(DailyMindSpacing.xxs))
+                    Text(
+                        if (isEvent) "Added to calendar" else "Reminder set",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(end = DailyMindSpacing.sm, top = DailyMindSpacing.sm, bottom = DailyMindSpacing.sm)
+                    )
+                } else {
+                    TextButton(onClick = onNotNeeded, enabled = !isBusy) { Text("Not needed") }
+                    Spacer(Modifier.size(DailyMindSpacing.xxs))
+                    Button(onClick = onSetReminder, enabled = !isBusy, shape = ButtonShape) {
+                        if (isBusy) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                        } else {
+                            Icon(if (isEvent) Lucide.CalendarDays else Lucide.AlarmClock, null, Modifier.size(16.dp))
+                            Spacer(Modifier.size(DailyMindSpacing.xxs))
+                            Text(if (isEvent) "Add to calendar" else "Set reminder")
+                        }
+                    }
+                }
             }
         }
     }

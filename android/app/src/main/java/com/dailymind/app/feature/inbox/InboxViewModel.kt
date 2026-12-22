@@ -44,13 +44,18 @@ data class InboxUiState(
     /** Suggestion or inbox-item ids with a request in flight. */
     val busyIds: Set<String> = emptySet()
 ) {
+    /** Important emails from Gmail, newest first; each stays until the user dismisses it. */
+    val emails: List<InboxItemDto>
+        get() = items.filter { it.sourceType == "GMAIL" }
     val toReview: List<InboxItemDto>
         get() = items.filter { item ->
-            item.processingStatus == "FAILED" ||
-                item.extractions.any { it.reviewStatus == "PENDING_REVIEW" }
+            item.sourceType != "GMAIL" && (
+                item.processingStatus == "FAILED" ||
+                    item.extractions.any { it.reviewStatus == "PENDING_REVIEW" }
+                )
         }
     val earlier: List<InboxItemDto>
-        get() = items.filter { it !in toReview && it.processingStatus == "COMPLETED" }
+        get() = items.filter { it.sourceType != "GMAIL" && it !in toReview && it.processingStatus == "COMPLETED" }
 }
 
 @HiltViewModel
@@ -106,9 +111,9 @@ class InboxViewModel @Inject constructor(
             _state.update { it.copy(isRefreshing = false) }
             when {
                 found == null -> Unit
-                found == 1 -> _messages.tryEmit("1 new email with suggestions")
-                found > 1 -> _messages.tryEmit("$found new emails with suggestions")
-                else -> _messages.tryEmit("No new tasks in your recent email")
+                found == 1 -> _messages.tryEmit("1 new important email")
+                found > 1 -> _messages.tryEmit("$found new important emails")
+                else -> _messages.tryEmit("No new important email")
             }
         }
     }

@@ -389,6 +389,10 @@ model InboxItem {
   sourceType       InboxSourceType
   rawContent       String?
   sourceLabel      String? // e.g., "WhatsApp Copy", "College Notice PDF"
+  /// Email only: who sent it, a short AI summary, and a link that opens it in Gmail.
+  sender           String?
+  summary          String?
+  externalUrl      String?
   processingStatus ProcessingStatus @default(PENDING)
   reviewStatus     ReviewStatus     @default(PENDING_REVIEW)
   errorMessage     String?

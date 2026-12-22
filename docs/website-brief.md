@@ -121,8 +121,10 @@ Write the policy from these facts only. Have it reviewed before launch.
 - **Gmail (only if you connect it):** read-only (`gmail.readonly`). The server checks the last 3
   days of the inbox (no Promotions, Social or Forums; no sent mail, drafts or spam), up to 8 new
   emails per check, about every 10 minutes while the app is used and on Inbox refresh. Each new
-  email's sender, subject, date and first ~4,000 characters go to the AI. Emails with suggestions
-  are kept in Inbox for review; for the rest only Google's message ID is kept, for 14 days.
+  email's sender, subject, date and first ~4,000 characters go to the AI, which decides if it is
+  important, writes a 1–2 sentence summary and notes any real date or deadline. Important emails
+  are kept in Inbox as summary cards (with "Open in Gmail", and "Set reminder" only when there is a
+  date) until dismissed; for the rest only Google's message ID is kept, for 14 days.
   Attachments are never read. Disconnecting deletes the encrypted key, the IDs and all
   email-based Inbox entries. DailyMind never sends, changes or deletes email. Google requires a
   security assessment before the public can use this restricted permission.
