@@ -313,6 +313,36 @@ data class GoogleCalendarStatusDto(
 @Serializable
 data class ConnectGoogleCalendarRequest(val serverAuthCode: String)
 
+/** Notion import (read-only): tasks with a due date from one chosen database. */
+@Serializable
+data class NotionStatusDto(
+    val available: Boolean = false,
+    val connected: Boolean = false,
+    val workspaceName: String? = null,
+    val databaseId: String? = null,
+    val databaseTitle: String? = null,
+    val lastSyncedAt: String? = null,
+    val needsReconnect: Boolean = false,
+    val databaseMissing: Boolean = false,
+    val importedCount: Int = 0
+)
+
+@Serializable
+data class NotionDatabaseDto(
+    val id: String,
+    val title: String,
+    /** The date property used as the due date; null when the database can't be imported. */
+    val dateProperty: String? = null,
+    val statusProperty: String? = null,
+    val priorityProperty: String? = null
+)
+
+@Serializable
+data class NotionAuthorizeDto(val url: String)
+
+@Serializable
+data class SelectNotionDatabaseRequest(val databaseId: String)
+
 @Serializable
 data class ChatTurnDto(val role: String, val text: String)
 

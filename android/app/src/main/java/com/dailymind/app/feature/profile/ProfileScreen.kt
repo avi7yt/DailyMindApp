@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.profile
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.clickable
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.core.profile.WeekStats
 import androidx.compose.foundation.BorderStroke
@@ -120,17 +123,22 @@ fun ConnectedAppsGroup(
     calendarBusy: Boolean,
     onConnectGoogleCalendar: () -> Unit,
     onSyncGoogleCalendar: () -> Unit,
-    onDisconnectGoogleCalendar: () -> Unit
+    onDisconnectGoogleCalendar: () -> Unit,
+    notionBusy: Boolean = false,
+    notionDatabases: NotionDatabasesState = NotionDatabasesState.Closed,
+    notion: NotionCallbacks = NotionCallbacks()
 ) {
     // Remember which app's dialog is open, and read its live state from the list.
     var dialogApp by remember { mutableStateOf<ConnectableApp?>(null) }
     var confirmDisconnect by remember { mutableStateOf(false) }
+    var confirmNotionDisconnect by remember { mutableStateOf(false) }
 
     SettingsGroup(title = "Connected apps") {
         connectedApps.forEachIndexed { index, state ->
             ConnectedAppRow(
                 state,
-                busy = calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR,
+                busy = (calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR) ||
+                    (notionBusy && state.app == ConnectableApp.NOTION),
                 onClick = { dialogApp = state.app }
             )
             if (index < connectedApps.lastIndex) SettingsDivider(startInset = 60.dp)
@@ -148,6 +156,16 @@ fun ConnectedAppsGroup(
                 onSync = { dialogApp = null; onSyncGoogleCalendar() },
                 onDisconnect = { dialogApp = null; confirmDisconnect = true }
             )
+        } else if (dialogState.app == ConnectableApp.NOTION && dialogState.isAvailable) {
+            NotionDialog(
+                state = dialogState,
+                busy = notionBusy,
+                onDismiss = { dialogApp = null },
+                onConnect = { dialogApp = null; notion.connect() },
+                onChooseDatabase = { dialogApp = null; notion.loadDatabases() },
+                onSync = { dialogApp = null; notion.sync() },
+                onDisconnect = { dialogApp = null; confirmNotionDisconnect = true }
+            )
         } else {
             AlertDialog(
                 onDismissRequest = { dialogApp = null },
@@ -158,6 +176,34 @@ fun ConnectedAppsGroup(
                 confirmButton = { TextButton(onClick = { dialogApp = null }) { Text("OK") } }
             )
         }
+    }
+
+    if (notionDatabases != NotionDatabasesState.Closed) {
+        NotionDatabasePicker(
+            state = notionDatabases,
+            current = connectedApps.firstOrNull { it.app == ConnectableApp.NOTION }?.databaseTitle,
+            onSelect = notion.selectDatabase,
+            onDismiss = notion.closeDatabases
+        )
+    }
+
+    if (confirmNotionDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmNotionDisconnect = false },
+            title = { Text("Disconnect Notion?") },
+            text = {
+                Text(
+                    "Tasks that came from Notion will be removed from DailyMind. Nothing changes in Notion. " +
+                        "To remove DailyMind's access completely, open Notion, then Settings, then Connections."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmNotionDisconnect = false; notion.disconnect() }) {
+                    Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmNotionDisconnect = false }) { Text("Cancel") } }
+        )
     }
 
     if (confirmDisconnect) {
@@ -233,6 +279,155 @@ private fun GoogleCalendarDialog(
                 TextButton(onClick = onDismiss) { Text("Close") }
             }
         }
+    )
+}
+
+/** What the Connected apps group can ask the Notion integration to do. */
+data class NotionCallbacks(
+    val connect: () -> Unit = {},
+    val loadDatabases: () -> Unit = {},
+    val closeDatabases: () -> Unit = {},
+    val selectDatabase: (String) -> Unit = {},
+    val sync: () -> Unit = {},
+    val disconnect: () -> Unit = {}
+)
+
+@Composable
+private fun NotionDialog(
+    state: ConnectedAppState,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: () -> Unit,
+    onChooseDatabase: () -> Unit,
+    onSync: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    val hasDatabase = state.databaseTitle != null && !state.databaseMissing
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { AppLogo(state.app) },
+        title = { Text("Notion") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+                when {
+                    state.needsReconnect -> Text("DailyMind lost access to Notion. Connect again to keep importing.")
+                    state.isConnected -> {
+                        state.accountLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        when {
+                            state.databaseMissing -> Text(
+                                "\"${state.databaseTitle}\" is no longer shared with DailyMind. Choose another " +
+                                    "database, or share it again from Notion."
+                            )
+                            hasDatabase -> {
+                                Text("Importing from \"${state.databaseTitle}\"")
+                                Text(
+                                    buildString {
+                                        append(if (state.importedCount == 1) "1 task" else "${state.importedCount} tasks")
+                                        append(" · ")
+                                        append(state.lastSyncedAt?.let { "synced ${relativeTime(it)}" } ?: "waiting for the first import")
+                                    },
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                TextButton(
+                                    onClick = onChooseDatabase,
+                                    enabled = !busy,
+                                    contentPadding = PaddingValues(0.dp)
+                                ) { Text("Change database") }
+                            }
+                            else -> Text("Choose the Notion database to bring tasks from.")
+                        }
+                        Text(
+                            "Pages with a due date become tasks with reminders. DailyMind only reads Notion; " +
+                                "it never changes anything there.",
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    else -> Text(
+                        "Bring tasks from one Notion database into DailyMind. Pages with a due date become " +
+                            "tasks with reminders, and changes in Notion show up here. DailyMind only reads " +
+                            "Notion. You choose which pages to share on the next screen."
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                state.needsReconnect || !state.isConnected ->
+                    TextButton(onClick = onConnect, enabled = !busy) { Text(if (state.needsReconnect) "Reconnect" else "Connect") }
+                hasDatabase -> TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
+                else -> TextButton(onClick = onChooseDatabase, enabled = !busy) { Text("Choose database") }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (state.isConnected) {
+                    TextButton(onClick = onDisconnect, enabled = !busy) {
+                        Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    )
+}
+
+@Composable
+private fun NotionDatabasePicker(
+    state: NotionDatabasesState,
+    current: String?,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Choose a Notion database") },
+        text = {
+            when (state) {
+                NotionDatabasesState.Loading, NotionDatabasesState.Closed -> Box(
+                    Modifier.fillMaxWidth().height(96.dp),
+                    contentAlignment = Alignment.Center
+                ) { CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.dp) }
+                is NotionDatabasesState.Loaded -> if (state.databases.isEmpty()) {
+                    Text(
+                        "No databases are shared with DailyMind yet. In Notion, open your task database, tap the " +
+                            "••• menu, choose Connections and add DailyMind. Then try again."
+                    )
+                } else {
+                    Column(
+                        Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        state.databases.forEach { db ->
+                            val usable = db.dateProperty != null
+                            Column(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = usable) { onSelect(db.id) }
+                                    .padding(horizontal = DailyMindSpacing.xs, vertical = DailyMindSpacing.xs)
+                            ) {
+                                Text(
+                                    db.title + if (db.title == current) "  ·  current" else "",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = if (usable) MaterialTheme.colorScheme.onSurface
+                                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    if (usable) "Due date from \"${db.dateProperty}\"" else "No date property, so nothing to import",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Cancel") } }
     )
 }
 

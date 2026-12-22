@@ -846,9 +846,22 @@ class ProductivityRepository @Inject constructor(
                 dao.upsertEventCategories(categories.map { it.toEntity(now) })
             }
 
-            apiService.getTasks().data?.forEach { dto ->
-                if (dto.id !in pendingTaskIds) {
-                    saveRemoteTask(dto)
+            // Let the server pull in Notion changes first (a no-op when Notion isn't connected).
+            runCatching { apiService.syncNotion() }
+                .onFailure { Log.w(TAG, "Notion import skipped: ${it.message}") }
+
+            apiService.getTasks().data?.let { tasks ->
+                tasks.forEach { dto ->
+                    if (dto.id !in pendingTaskIds) {
+                        saveRemoteTask(dto)
+                    }
+                }
+                // Synced tasks the server no longer lists were deleted elsewhere (another device,
+                // or a Notion page that was removed or lost its due date).
+                val serverIds = tasks.mapTo(HashSet()) { it.id }
+                val removedTaskIds = dao.getSyncedLiveTaskIds().filter { it !in serverIds }
+                if (removedTaskIds.isNotEmpty()) {
+                    dao.markTasksDeletedRemotely(removedTaskIds, System.currentTimeMillis())
                 }
             }
 

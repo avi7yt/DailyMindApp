@@ -13,7 +13,7 @@ import { assistantRouter } from './modules/assistant/assistant.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
 import { inboxRouter } from './modules/inbox/inbox.routes.js';
-import { integrationsRouter } from './modules/integrations/integrations.routes.js';
+import { integrationsRouter, notionCallbackHandler } from './modules/integrations/integrations.routes.js';
 import { remindersRouter } from './modules/reminders/reminders.routes.js';
 import { tasksRouter } from './modules/tasks/tasks.routes.js';
 import { usersRouter } from './modules/users/users.routes.js';
@@ -82,6 +82,8 @@ export function createApp() {
   apiRouter.use('/events', eventsRouter);
   apiRouter.use('/reminders', remindersRouter);
   apiRouter.use('/inbox', inboxRouter);
+  // Public: Notion's browser redirect lands here with no app session (checked via sealed state).
+  apiRouter.get('/integrations/notion/callback', notionCallbackHandler);
   apiRouter.use('/integrations', integrationsRouter);
   apiRouter.use('/assistant', assistantRouter);
 

@@ -15,6 +15,12 @@ const envSchema = z.object({
   // stored Google refresh tokens (any random string of 32+ characters).
   GOOGLE_CLIENT_SECRET: z.string().optional().default(''),
   TOKEN_ENCRYPTION_KEY: z.string().optional().default(''),
+  // Notion import: a public Notion integration (notion.so/profile/integrations). The redirect URI
+  // must match the one registered there exactly, e.g.
+  // https://dailymind-api.onrender.com/api/v1/integrations/notion/callback
+  NOTION_CLIENT_ID: z.string().optional().default(''),
+  NOTION_CLIENT_SECRET: z.string().optional().default(''),
+  NOTION_REDIRECT_URI: z.string().optional().default(''),
   // AI capture (Inbox extraction). Gemini and Groq have free tiers; any free provider with a key is a backup.
   AI_PROVIDER: z.enum(['gemini', 'groq', 'anthropic', 'disabled']).default('gemini'),
   GEMINI_API_KEY: z.string().optional().default(''),

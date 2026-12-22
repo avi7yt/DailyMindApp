@@ -94,7 +94,7 @@ The user picks a role at setup; the app adapts its wording and defaults:
 
 ## Coming later (do not advertise as available)
 
-- Connecting Gmail and Notion.
+- Connecting Gmail.
 - iPhone app.
 
 ## Privacy and data (facts for the Privacy Policy)
@@ -108,6 +108,11 @@ Write the policy from these facts only. Have it reviewed before launch.
   signed-in device, its platform, device name and sign-in session; and a basic security log of
   account actions. A profile photo you pick inside the app stays on your phone and is not
   uploaded.
+- **Notion (only if you connect it):** read-only import. The user shares pages in Notion's consent
+  screen and picks one database; its pages with a due date become tasks (title, due date, status,
+  priority, link to the page). The server stores an encrypted Notion access key, the workspace
+  name and the chosen database. Disconnecting deletes the key and the imported tasks. DailyMind
+  never writes to Notion.
 - **Google Calendar (only if you connect it):** DailyMind asks Google for permission to view and
   edit events in your calendars (`calendar.events`). The server stores an encrypted Google access
   token and copies of the events from your main calendar (a month back to six months ahead), and

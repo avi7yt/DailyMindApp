@@ -2,6 +2,8 @@ package com.dailymind.app.feature.settings
 
 import com.dailymind.app.feature.profile.ConnectedAppState
 import com.dailymind.app.feature.profile.ConnectedAppsGroup
+import com.dailymind.app.feature.profile.NotionCallbacks
+import com.dailymind.app.feature.profile.NotionDatabasesState
 import android.app.AlarmManager
 import android.content.ActivityNotFoundException
 import android.content.Context
@@ -115,6 +117,9 @@ fun SettingsScreen(
     onConnectGoogleCalendar: () -> Unit = {},
     onSyncGoogleCalendar: () -> Unit = {},
     onDisconnectGoogleCalendar: () -> Unit = {},
+    notionBusy: Boolean = false,
+    notionDatabases: NotionDatabasesState = NotionDatabasesState.Closed,
+    notion: NotionCallbacks = NotionCallbacks(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -158,7 +163,10 @@ fun SettingsScreen(
                 calendarBusy = calendarBusy,
                 onConnectGoogleCalendar = onConnectGoogleCalendar,
                 onSyncGoogleCalendar = onSyncGoogleCalendar,
-                onDisconnectGoogleCalendar = onDisconnectGoogleCalendar
+                onDisconnectGoogleCalendar = onDisconnectGoogleCalendar,
+                notionBusy = notionBusy,
+                notionDatabases = notionDatabases,
+                notion = notion
             )
         }
 

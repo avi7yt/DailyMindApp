@@ -31,6 +31,13 @@ interface DailyMindDao {
     @Query("DELETE FROM tasks")
     suspend fun clearTasks()
 
+    @Query("SELECT id FROM tasks WHERE syncState = 'SYNCED' AND deletedAtEpochMs IS NULL")
+    suspend fun getSyncedLiveTaskIds(): List<String>
+
+    /** Tasks deleted on the server (another device, or a Notion page that left the import). */
+    @Query("UPDATE tasks SET deletedAtEpochMs = :nowMs, updatedAtEpochMs = :nowMs WHERE id IN (:ids)")
+    suspend fun markTasksDeletedRemotely(ids: List<String>, nowMs: Long)
+
     // Subtasks
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertSubtask(subtask: SubtaskEntity)

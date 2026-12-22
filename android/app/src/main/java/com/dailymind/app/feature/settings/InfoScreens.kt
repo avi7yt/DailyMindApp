@@ -37,7 +37,7 @@ fun DataAccessScreen(modifier: Modifier = Modifier) {
             SettingsDivider()
             InfoRow(Lucide.Inbox, "Inbox items", "Text you paste or share into DailyMind.")
             SettingsDivider()
-            InfoRow(Lucide.Plug, "Connected apps", "Only after you connect them. You can disconnect anytime.")
+            InfoRow(Lucide.Plug, "Connected apps", "Your Google Calendar events and tasks from the one Notion database you choose, only after you connect them. You can disconnect anytime.")
         }
         SettingsGroup("DailyMind never reads") {
             InfoRow(Lucide.EyeOff, "Other apps", "No messages, photos or files you didn't share.")

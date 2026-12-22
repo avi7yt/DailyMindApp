@@ -7,6 +7,11 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import com.dailymind.app.core.network.ConnectGoogleCalendarRequest
 import com.dailymind.app.core.network.GoogleCalendarStatusDto
+import com.dailymind.app.core.network.NotionDatabaseDto
+import com.dailymind.app.core.network.NotionStatusDto
+import com.dailymind.app.core.network.SelectNotionDatabaseRequest
+import android.content.Intent
+import kotlinx.coroutines.flow.combine
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -52,8 +57,19 @@ data class ConnectedAppState(
     val isAvailable: Boolean = false,
     val accountLabel: String? = null,
     val lastSyncedAt: Instant? = null,
-    val needsReconnect: Boolean = false
+    val needsReconnect: Boolean = false,
+    /** Notion: the database being imported, how many tasks came from it, and whether it vanished. */
+    val databaseTitle: String? = null,
+    val importedCount: Int = 0,
+    val databaseMissing: Boolean = false
 )
+
+/** The Notion database picker: not opened, loading, or the databases shared with DailyMind. */
+sealed interface NotionDatabasesState {
+    data object Closed : NotionDatabasesState
+    data object Loading : NotionDatabasesState
+    data class Loaded(val databases: List<NotionDatabaseDto>) : NotionDatabasesState
+}
 
 enum class BusyAction { SAVING, EXPORTING, DELETING }
 
@@ -84,27 +100,48 @@ class ProfileViewModel @Inject constructor(
     private val _calendarBusy = MutableStateFlow(false)
     val calendarBusy: StateFlow<Boolean> = _calendarBusy.asStateFlow()
 
-    /** Google Calendar is real; Notion and Gmail are still "coming soon". */
-    val connectedApps: StateFlow<List<ConnectedAppState>> = calendarStatus
-        .map { status -> ConnectableApp.entries.map { app -> appState(app, status) } }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectableApp.entries.map { appState(it, null) })
+    private val notionStatus = MutableStateFlow<NotionStatusDto?>(null)
 
-    private fun appState(app: ConnectableApp, calendar: GoogleCalendarStatusDto?): ConnectedAppState =
-        if (app == ConnectableApp.GOOGLE_CALENDAR && calendar != null) {
-            ConnectedAppState(
+    private val _notionBusy = MutableStateFlow(false)
+    val notionBusy: StateFlow<Boolean> = _notionBusy.asStateFlow()
+
+    private val _notionDatabases = MutableStateFlow<NotionDatabasesState>(NotionDatabasesState.Closed)
+    val notionDatabases: StateFlow<NotionDatabasesState> = _notionDatabases.asStateFlow()
+
+    /** Google Calendar and Notion are real; Gmail is still "coming soon". */
+    val connectedApps: StateFlow<List<ConnectedAppState>> = combine(calendarStatus, notionStatus) { calendar, notion ->
+        ConnectableApp.entries.map { app -> appState(app, calendar, notion) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectableApp.entries.map { appState(it, null, null) })
+
+    private fun appState(app: ConnectableApp, calendar: GoogleCalendarStatusDto?, notion: NotionStatusDto?): ConnectedAppState =
+        when {
+            app == ConnectableApp.GOOGLE_CALENDAR && calendar != null -> ConnectedAppState(
                 app = app,
                 isConnected = calendar.connected,
                 isAvailable = calendar.available,
                 accountLabel = calendar.googleEmail,
-                lastSyncedAt = calendar.lastSyncedAt?.let { runCatching { Instant.parse(it) }.getOrNull() },
+                lastSyncedAt = calendar.lastSyncedAt.toInstantOrNull(),
                 needsReconnect = calendar.needsReconnect
             )
-        } else {
-            ConnectedAppState(app, isConnected = false)
+            app == ConnectableApp.NOTION && notion != null -> ConnectedAppState(
+                app = app,
+                isConnected = notion.connected,
+                isAvailable = notion.available,
+                accountLabel = notion.workspaceName,
+                lastSyncedAt = notion.lastSyncedAt.toInstantOrNull(),
+                needsReconnect = notion.needsReconnect,
+                databaseTitle = notion.databaseTitle,
+                importedCount = notion.importedCount,
+                databaseMissing = notion.databaseMissing
+            )
+            else -> ConnectedAppState(app, isConnected = false)
         }
+
+    private fun String?.toInstantOrNull(): Instant? = this?.let { runCatching { Instant.parse(it) }.getOrNull() }
 
     init {
         refreshCalendarStatus()
+        refreshNotionStatus()
     }
 
     fun refreshCalendarStatus() = launch {
@@ -125,6 +162,87 @@ class ProfileViewModel @Inject constructor(
 
     fun disconnectGoogleCalendar() = calendarAction("Google Calendar disconnected") {
         apiService.disconnectGoogleCalendar().data
+    }
+
+    // ---- Notion ----
+
+    /**
+     * Re-reads the Notion status, e.g. when the user comes back from Notion's consent page.
+     * A fresh connection without a database opens the picker straight away.
+     */
+    fun refreshNotionStatus() = launch {
+        if (!productivityRepository.hasBackendSession()) return@launch
+        val before = notionStatus.value
+        runCatching { apiService.getNotionStatus().data }
+            .onSuccess { status ->
+                if (status == null) return@onSuccess
+                notionStatus.value = status
+                val newlyConnected = before != null && !before.connected && status.connected
+                if (newlyConnected) {
+                    _messages.tryEmit("Notion connected")
+                    if (status.databaseId == null) loadNotionDatabases()
+                    else productivityRepository.syncWithBackend()
+                }
+            }
+            .onFailure { Log.w(TAG, "Notion status unavailable: ${it.message}") }
+    }
+
+    /** Opens Notion's consent page in the browser; Notion sends the user back to the app. */
+    fun connectNotion() = notionAction(null) {
+        val url = apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link")
+        appContext.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+        null
+    }
+
+    fun loadNotionDatabases() {
+        _notionDatabases.value = NotionDatabasesState.Loading
+        viewModelScope.launch {
+            runCatching { apiService.getNotionDatabases().data.orEmpty() }
+                .onSuccess { _notionDatabases.value = NotionDatabasesState.Loaded(it) }
+                .onFailure {
+                    Log.w(TAG, "Notion databases unavailable", it)
+                    _notionDatabases.value = NotionDatabasesState.Closed
+                    _messages.tryEmit(serverMessage(it) ?: "Couldn't load your Notion databases. Try again.")
+                    refreshNotionStatus()
+                }
+        }
+    }
+
+    fun closeNotionDatabases() {
+        _notionDatabases.value = NotionDatabasesState.Closed
+    }
+
+    fun selectNotionDatabase(databaseId: String) {
+        _notionDatabases.value = NotionDatabasesState.Closed
+        notionAction("Notion tasks imported") {
+            apiService.selectNotionDatabase(SelectNotionDatabaseRequest(databaseId)).data
+        }
+    }
+
+    fun syncNotionNow() = notionAction("Notion synced") { apiService.syncNotion().data }
+
+    fun disconnectNotion() = notionAction("Notion disconnected") { apiService.disconnectNotion().data }
+
+    private fun notionAction(successMessage: String?, call: suspend () -> NotionStatusDto?) {
+        if (_notionBusy.value) return
+        viewModelScope.launch {
+            _notionBusy.value = true
+            runCatching { call() }
+                .onSuccess { status ->
+                    if (status != null) {
+                        notionStatus.value = status
+                        productivityRepository.syncWithBackend()
+                    }
+                    successMessage?.let { _messages.tryEmit(it) }
+                }
+                .onFailure {
+                    Log.w(TAG, "Notion action failed", it)
+                    _messages.tryEmit(serverMessage(it) ?: "Couldn't reach DailyMind. Try again.")
+                }
+            _notionBusy.value = false
+        }
     }
 
     fun reportCalendarProblem(message: String) {

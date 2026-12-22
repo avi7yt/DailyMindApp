@@ -1,5 +1,7 @@
 package com.dailymind.app.navigation
 
+import com.dailymind.app.feature.profile.NotionCallbacks
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.background
@@ -436,6 +438,21 @@ fun DailyMindAppShell(
                             GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
                         }
                     }
+                    // Coming back from Notion's consent page (in the browser) re-reads the Notion status.
+                    LifecycleResumeEffect(profileViewModel) {
+                        profileViewModel.refreshNotionStatus()
+                        onPauseOrDispose { }
+                    }
+                    val notionCallbacks = remember(profileViewModel) {
+                        NotionCallbacks(
+                            connect = profileViewModel::connectNotion,
+                            loadDatabases = profileViewModel::loadNotionDatabases,
+                            closeDatabases = profileViewModel::closeNotionDatabases,
+                            selectDatabase = profileViewModel::selectNotionDatabase,
+                            sync = profileViewModel::syncNotionNow,
+                            disconnect = profileViewModel::disconnectNotion
+                        )
+                    }
                     PushedPage("Settings", onBack = { navController.popBackStack() }) {
                         SettingsScreen(
                             preferences = prefs,
@@ -462,7 +479,10 @@ fun DailyMindAppShell(
                             calendarBusy = profileViewModel.calendarBusy.collectAsStateWithLifecycle().value,
                             onConnectGoogleCalendar = connectGoogleCalendar,
                             onSyncGoogleCalendar = profileViewModel::syncGoogleCalendarNow,
-                            onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar
+                            onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar,
+                            notionBusy = profileViewModel.notionBusy.collectAsStateWithLifecycle().value,
+                            notionDatabases = profileViewModel.notionDatabases.collectAsStateWithLifecycle().value,
+                            notion = notionCallbacks
                         )
                     }
                 }

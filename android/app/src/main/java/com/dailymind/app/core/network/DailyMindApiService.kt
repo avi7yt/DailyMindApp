@@ -4,6 +4,7 @@ import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
+import retrofit2.http.PUT
 import retrofit2.http.POST
 import retrofit2.http.Path
 
@@ -67,6 +68,28 @@ interface DailyMindApiService {
 
     @DELETE("integrations/google-calendar")
     suspend fun disconnectGoogleCalendar(): ApiEnvelope<GoogleCalendarStatusDto>
+
+    // Notion task import (read-only, runs on the server)
+    @GET("integrations/notion")
+    suspend fun getNotionStatus(): ApiEnvelope<NotionStatusDto>
+
+    @GET("integrations/notion/authorize")
+    suspend fun getNotionAuthorizeUrl(): ApiEnvelope<NotionAuthorizeDto>
+
+    @LongRunning
+    @GET("integrations/notion/databases")
+    suspend fun getNotionDatabases(): ApiEnvelope<List<NotionDatabaseDto>>
+
+    @LongRunning
+    @PUT("integrations/notion/database")
+    suspend fun selectNotionDatabase(@Body request: SelectNotionDatabaseRequest): ApiEnvelope<NotionStatusDto>
+
+    @LongRunning
+    @POST("integrations/notion/sync")
+    suspend fun syncNotion(): ApiEnvelope<NotionStatusDto>
+
+    @DELETE("integrations/notion")
+    suspend fun disconnectNotion(): ApiEnvelope<NotionStatusDto>
 
     @DELETE("users/me")
     suspend fun deleteAccount(): ApiEnvelope<Map<String, Boolean>>

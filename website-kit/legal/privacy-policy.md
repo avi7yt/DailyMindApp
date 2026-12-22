@@ -41,8 +41,17 @@ If you choose to connect Google Calendar, DailyMind asks Google for permission t
 
 DailyMind also writes the events you create in DailyMind into that calendar. You can disconnect at any time in **Profile → Settings → Connected apps**. Disconnecting revokes DailyMind's access and removes the copied Google events from DailyMind.
 
+### Notion (only if you connect it)
+If you choose to connect Notion, Notion asks you which pages and databases to share with DailyMind. DailyMind can read only what you share there, and it never changes anything in Notion. We store:
+
+- an **encrypted Notion access key** and the **name of your Notion workspace**;
+- **which database you chose** to import from, and its title;
+- for each page in that database that has a due date: its **title, due date, status and priority**, saved as a DailyMind task with a link back to the page.
+
+Other pages and the content inside pages are not read or stored. You can disconnect at any time in **Profile → Settings → Connected apps**. Disconnecting deletes the stored access key and removes the imported tasks from DailyMind. To remove DailyMind's access on Notion's side as well, open Notion, then **Settings → Connections**.
+
 ### Device and security information
-For each phone you sign in on, we store its **platform and device name** and a **sign-in session**, so you stay signed in and can be signed out remotely. We also keep a **security record** of account actions (such as signing in, connecting a calendar or exporting data) with the **time, IP address and device type**. This record never contains your messages or task titles.
+For each phone you sign in on, we store its **platform and device name** and a **sign-in session**, so you stay signed in and can be signed out remotely. We also keep a **security record** of account actions (such as signing in, connecting a calendar or Notion, or exporting data) with the **time, IP address and device type**. This record never contains your messages or task titles.
 
 ### What we do not collect
 - We do not read your messages, emails, contacts, SMS, photos or files.
@@ -55,7 +64,7 @@ We use your information only to:
 
 - run DailyMind: show your tasks and calendar, sync them across devices, and send your reminders and daily briefing;
 - turn the text you share into suggestions, and answer your Assistant questions;
-- keep your Google Calendar in sync, if you connected it;
+- keep your Google Calendar in sync, and import tasks from Notion, if you connected them;
 - keep your account secure and prevent misuse;
 - answer you when you contact us.
 
@@ -94,6 +103,7 @@ We share information only with the services that run DailyMind:
 | Google (Sign-In) | Your sign-in request | To confirm who you are |
 | Google (Gemini API) | Text you capture; Assistant questions and the task and event list described above | To produce suggestions and answers |
 | Google (Calendar API) | Your calendar events, only if you connect | To sync your calendar |
+| Notion | Requests to read the database you chose, only if you connect | To import your tasks |
 | Render | All data passing through our server | Hosting |
 | Neon / Amazon Web Services | Stored account data | Database hosting |
 
@@ -103,8 +113,8 @@ We may also disclose information if the law requires it, or to protect the safet
 
 - We keep your account information and content for as long as you have an account.
 - Inbox text and suggestions are kept until you delete them or your account.
-- Copied Google Calendar events are removed when you disconnect Google Calendar.
-- When you delete your account, your account and everything linked to it are permanently deleted from our database: profile, tasks, events, reminders, inbox items, AI suggestions, Google Calendar connection and sign-in sessions.
+- Copied Google Calendar events are removed when you disconnect Google Calendar, and imported Notion tasks when you disconnect Notion.
+- When you delete your account, your account and everything linked to it are permanently deleted from our database: profile, tasks, events, reminders, inbox items, AI suggestions, Google Calendar and Notion connections, and sign-in sessions.
 - The security record described in section 1 is kept for security purposes after deletion, but it is no longer linked to your account. [**Owner: state a retention period here, for example 90 days, once the server deletes older records automatically.**]
 - Backups made by our database provider may hold deleted data for a short time until they expire.
 
@@ -113,7 +123,7 @@ We may also disclose information if the law requires it, or to protect the safet
 - **See and export your data:** Profile → Settings → Export my data saves a copy of your data as a file.
 - **Correct it:** you can edit your profile, tasks and events at any time.
 - **Pause AI:** turn AI capture off completely in the app.
-- **Disconnect Google Calendar:** Profile → Settings → Connected apps.
+- **Disconnect Google Calendar or Notion:** Profile → Settings → Connected apps.
 - **Notifications:** turn off reminders, the daily briefing or "New tasks found", or hide them on the lock screen, in Settings.
 - **Delete your account:** see below.
 
@@ -127,7 +137,7 @@ If you can't open the app, email [support email] from the email address of your 
 
 ## 10. Security
 
-All traffic between the app and our server is encrypted (HTTPS). Google Calendar access keys are stored encrypted. Each account can only access its own data. No system is perfectly secure, but we work to protect your information and will tell you if a breach affects you, as required by law.
+All traffic between the app and our server is encrypted (HTTPS). Google Calendar and Notion access keys are stored encrypted. Each account can only access its own data. No system is perfectly secure, but we work to protect your information and will tell you if a breach affects you, as required by law.
 
 ## 11. Permissions on your phone
 

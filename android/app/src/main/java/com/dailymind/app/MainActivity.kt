@@ -1,5 +1,6 @@
 package com.dailymind.app
 
+import android.widget.Toast
 import android.content.Intent
 import com.dailymind.app.core.briefing.BriefingNotifications
 import com.dailymind.app.core.inbox.InboxNotifications
@@ -136,6 +137,13 @@ class MainActivity : ComponentActivity() {
                 intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
             ).joinToString("\n").trim()
             if (text.isNotEmpty()) sharedTextBus.share(text.take(20_000))
+        } else if (intent.data?.scheme == "dailymind" && intent.data?.host == "integrations") {
+            // Back from Notion's consent page. Settings re-reads the status when it resumes;
+            // only failures need a word here.
+            when (intent.data?.getQueryParameter("result")) {
+                "cancelled" -> Toast.makeText(this, "Notion wasn't connected", Toast.LENGTH_SHORT).show()
+                "error" -> Toast.makeText(this, "Couldn't connect Notion. Try again.", Toast.LENGTH_LONG).show()
+            }
         } else if (intent.getBooleanExtra(InboxNotifications.EXTRA_OPEN_INBOX, false)) {
             sharedTextBus.requestOpenInbox()
         } else if (intent.getBooleanExtra(BriefingNotifications.EXTRA_OPEN_TODAY, false)) {
