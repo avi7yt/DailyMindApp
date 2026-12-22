@@ -1,5 +1,6 @@
 package com.dailymind.app.navigation
 
+import com.dailymind.app.feature.profile.GmailCallbacks
 import com.dailymind.app.feature.profile.NotionCallbacks
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.layout.statusBars
@@ -76,6 +77,7 @@ import com.composables.icons.lucide.Sun
 import com.dailymind.app.R
 import com.dailymind.app.core.auth.GoogleCalendarAuthorizer
 import com.dailymind.app.core.auth.rememberGoogleCalendarConnector
+import com.dailymind.app.core.auth.rememberGmailConnector
 import com.dailymind.app.core.briefing.BriefingScheduler
 import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.designsystem.component.FloatingTab
@@ -347,6 +349,10 @@ fun DailyMindAppShell(
                                 LaunchedEffect(inboxViewModel) {
                                     inboxViewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
                                 }
+                                // The page stays alive off screen; reload when it's shown so email found meanwhile appears.
+                                LaunchedEffect(pagerState.settledPage) {
+                                    if (pagerState.settledPage == TopLevelDestination.INBOX.ordinal) inboxViewModel.refresh()
+                                }
                                 TabPage(
                                     title = stringResource(tab.labelRes),
                                     bottomSpace = bottomSpace,
@@ -361,7 +367,8 @@ fun DailyMindAppShell(
                                         onDismiss = inboxViewModel::dismiss,
                                         onRetry = inboxViewModel::retry,
                                         onDelete = inboxViewModel::delete,
-                                        onResumeAi = inboxViewModel::resumeAi
+                                        onResumeAi = inboxViewModel::resumeAi,
+                                        onRefresh = inboxViewModel::pullRefresh
                                     )
                                 }
                             }
@@ -439,9 +446,28 @@ fun DailyMindAppShell(
                             GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
                         }
                     }
+                    val connectGmail = rememberGmailConnector { outcome ->
+                        when (outcome) {
+                            is GoogleCalendarAuthorizer.Outcome.Code ->
+                                profileViewModel.connectGmail(outcome.serverAuthCode)
+                            is GoogleCalendarAuthorizer.Outcome.Failed ->
+                                profileViewModel.reportCalendarProblem(outcome.message)
+                            GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
+                        }
+                    }
+                    val gmailCallbacks = remember(profileViewModel, connectGmail) {
+                        GmailCallbacks(
+                            connect = connectGmail,
+                            scan = profileViewModel::scanGmailNow,
+                            openInbox = { selectTab(TopLevelDestination.INBOX) },
+                            disconnect = profileViewModel::disconnectGmail
+                        )
+                    }
                     // Coming back from Notion's consent page (in the browser) re-reads the Notion status.
+                    // Gmail's status is re-read too, so a scan that finished meanwhile shows up.
                     LifecycleResumeEffect(profileViewModel) {
                         profileViewModel.refreshNotionStatus()
+                        profileViewModel.refreshGmailStatus()
                         onPauseOrDispose { }
                     }
                     val notionCallbacks = remember(profileViewModel) {
@@ -483,7 +509,9 @@ fun DailyMindAppShell(
                             onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar,
                             notionBusy = profileViewModel.notionBusy.collectAsStateWithLifecycle().value,
                             notionDatabases = profileViewModel.notionDatabases.collectAsStateWithLifecycle().value,
-                            notion = notionCallbacks
+                            notion = notionCallbacks,
+                            gmailBusy = profileViewModel.gmailBusy.collectAsStateWithLifecycle().value,
+                            gmail = gmailCallbacks
                         )
                     }
                 }

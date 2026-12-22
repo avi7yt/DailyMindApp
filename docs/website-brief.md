@@ -94,7 +94,6 @@ The user picks a role at setup; the app adapts its wording and defaults:
 
 ## Coming later (do not advertise as available)
 
-- Connecting Gmail.
 - iPhone app.
 
 ## Privacy and data (facts for the Privacy Policy)
@@ -119,8 +118,16 @@ Write the policy from these facts only. Have it reviewed before launch.
   writes your DailyMind events into that calendar. Disconnecting revokes the access and removes
   the copied Google events from DailyMind. DailyMind's use of data from Google APIs follows the
   Google API Services User Data Policy, including the Limited Use requirements.
-- **What DailyMind does not do:** it never reads WhatsApp, Gmail, SMS or other apps on its own.
-  It only sees text you choose to paste or share into it.
+- **Gmail (only if you connect it):** read-only (`gmail.readonly`). The server checks the last 3
+  days of the inbox (no Promotions, Social or Forums; no sent mail, drafts or spam), up to 8 new
+  emails per check, about every 10 minutes while the app is used and on Inbox refresh. Each new
+  email's sender, subject, date and first ~4,000 characters go to the AI. Emails with suggestions
+  are kept in Inbox for review; for the rest only Google's message ID is kept, for 14 days.
+  Attachments are never read. Disconnecting deletes the encrypted key, the IDs and all
+  email-based Inbox entries. DailyMind never sends, changes or deletes email. Google requires a
+  security assessment before the public can use this restricted permission.
+- **What DailyMind does not do:** it never reads WhatsApp, SMS or other apps, and reads email only
+  if you connect Gmail. Otherwise it only sees text you choose to paste or share into it.
 - **AI processing:** text you submit to AI capture is sent to Google's Gemini API to extract the
   suggestions. When you ask the Assistant a question, your question, the recent chat, and a list of
   your tasks (open, plus those completed in the last 7 days) and events (last 7 days to next 30 days)

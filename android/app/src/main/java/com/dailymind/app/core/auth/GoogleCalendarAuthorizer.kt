@@ -22,7 +22,8 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Asks the user to let DailyMind's server read and write their Google Calendar events.
+ * Asks the user to let DailyMind's server use one Google scope: Calendar events (read and write)
+ * or Gmail (read only).
  *
  * Google returns a one-time "server auth code"; the backend swaps it for a refresh token,
  * so the phone never holds long-lived Google credentials.
@@ -30,6 +31,7 @@ import kotlin.coroutines.resumeWithException
 object GoogleCalendarAuthorizer {
     private const val TAG = "GoogleCalendarAuth"
     const val CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+    const val GMAIL_SCOPE = "https://www.googleapis.com/auth/gmail.readonly"
 
     sealed interface Outcome {
         data class Code(val serverAuthCode: String) : Outcome
@@ -37,8 +39,8 @@ object GoogleCalendarAuthorizer {
         data class Failed(val message: String) : Outcome
     }
 
-    private fun request(): AuthorizationRequest = AuthorizationRequest.builder()
-        .setRequestedScopes(listOf(Scope(CALENDAR_SCOPE)))
+    private fun request(scope: String): AuthorizationRequest = AuthorizationRequest.builder()
+        .setRequestedScopes(listOf(Scope(scope)))
         // forceCodeForRefreshToken: always get a code the server can trade for a refresh token.
         .requestOfflineAccess(BuildConfig.GOOGLE_WEB_CLIENT_ID, true)
         .build()
@@ -47,8 +49,8 @@ object GoogleCalendarAuthorizer {
         result.serverAuthCode?.let { Outcome.Code(it) }
             ?: Outcome.Failed("Google didn't return access for DailyMind. Please try again.")
 
-    internal suspend fun authorize(context: Context): AuthorizationResult =
-        Identity.getAuthorizationClient(context).authorize(request()).await()
+    internal suspend fun authorize(context: Context, scope: String): AuthorizationResult =
+        Identity.getAuthorizationClient(context).authorize(request(scope)).await()
 
     internal fun resultFromIntent(context: Context, data: android.content.Intent?): Outcome =
         try {
@@ -64,7 +66,19 @@ object GoogleCalendarAuthorizer {
  * Google shows its own permission screen when the user hasn't granted access yet.
  */
 @Composable
-fun rememberGoogleCalendarConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit): () -> Unit {
+fun rememberGoogleCalendarConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit): () -> Unit =
+    rememberGoogleScopeConnector(GoogleCalendarAuthorizer.CALENDAR_SCOPE, onOutcome)
+
+/** The same flow for read-only Gmail access. */
+@Composable
+fun rememberGmailConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit): () -> Unit =
+    rememberGoogleScopeConnector(GoogleCalendarAuthorizer.GMAIL_SCOPE, onOutcome)
+
+@Composable
+private fun rememberGoogleScopeConnector(
+    scopeUrl: String,
+    onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit
+): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
@@ -82,7 +96,7 @@ fun rememberGoogleCalendarConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome
             onOutcome(GoogleCalendarAuthorizer.Outcome.Failed("Google isn't configured in this build."))
         } else {
             scope.launch {
-                runCatching { GoogleCalendarAuthorizer.authorize(context) }
+                runCatching { GoogleCalendarAuthorizer.authorize(context, scopeUrl) }
                     .onSuccess { result ->
                         val pending = result.pendingIntent
                         if (result.hasResolution() && pending != null) {

@@ -2,6 +2,7 @@ package com.dailymind.app.feature.settings
 
 import com.dailymind.app.feature.profile.ConnectedAppState
 import com.dailymind.app.feature.profile.ConnectedAppsGroup
+import com.dailymind.app.feature.profile.GmailCallbacks
 import com.dailymind.app.feature.profile.NotionCallbacks
 import com.dailymind.app.feature.profile.NotionDatabasesState
 import android.app.AlarmManager
@@ -120,6 +121,8 @@ fun SettingsScreen(
     notionBusy: Boolean = false,
     notionDatabases: NotionDatabasesState = NotionDatabasesState.Closed,
     notion: NotionCallbacks = NotionCallbacks(),
+    gmailBusy: Boolean = false,
+    gmail: GmailCallbacks = GmailCallbacks(),
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -166,7 +169,9 @@ fun SettingsScreen(
                 onDisconnectGoogleCalendar = onDisconnectGoogleCalendar,
                 notionBusy = notionBusy,
                 notionDatabases = notionDatabases,
-                notion = notion
+                notion = notion,
+                gmailBusy = gmailBusy,
+                gmail = gmail
             )
         }
 

@@ -104,19 +104,23 @@ fun ConnectedAppsGroup(
     onDisconnectGoogleCalendar: () -> Unit,
     notionBusy: Boolean = false,
     notionDatabases: NotionDatabasesState = NotionDatabasesState.Closed,
-    notion: NotionCallbacks = NotionCallbacks()
+    notion: NotionCallbacks = NotionCallbacks(),
+    gmailBusy: Boolean = false,
+    gmail: GmailCallbacks = GmailCallbacks()
 ) {
     // Remember which app's dialog is open, and read its live state from the list.
     var dialogApp by remember { mutableStateOf<ConnectableApp?>(null) }
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmNotionDisconnect by remember { mutableStateOf(false) }
+    var confirmGmailDisconnect by remember { mutableStateOf(false) }
 
     SettingsGroup(title = "Connected apps") {
         connectedApps.forEachIndexed { index, state ->
             ConnectedAppRow(
                 state,
                 busy = (calendarBusy && state.app == ConnectableApp.GOOGLE_CALENDAR) ||
-                    (notionBusy && state.app == ConnectableApp.NOTION),
+                    (notionBusy && state.app == ConnectableApp.NOTION) ||
+                    (gmailBusy && state.app == ConnectableApp.GMAIL),
                 onClick = { dialogApp = state.app }
             )
             if (index < connectedApps.lastIndex) SettingsDivider(startInset = 60.dp)
@@ -143,6 +147,16 @@ fun ConnectedAppsGroup(
                 onChooseDatabase = { dialogApp = null; notion.loadDatabases() },
                 onSync = { dialogApp = null; notion.sync() },
                 onDisconnect = { dialogApp = null; confirmNotionDisconnect = true }
+            )
+        } else if (dialogState.app == ConnectableApp.GMAIL && dialogState.isAvailable) {
+            GmailDialog(
+                state = dialogState,
+                busy = gmailBusy,
+                onDismiss = { dialogApp = null },
+                onConnect = { dialogApp = null; gmail.connect() },
+                onScan = { dialogApp = null; gmail.scan() },
+                onOpenInbox = { dialogApp = null; gmail.openInbox() },
+                onDisconnect = { dialogApp = null; confirmGmailDisconnect = true }
             )
         } else {
             AlertDialog(
@@ -181,6 +195,25 @@ fun ConnectedAppsGroup(
                 }
             },
             dismissButton = { TextButton(onClick = { confirmNotionDisconnect = false }) { Text("Cancel") } }
+        )
+    }
+
+    if (confirmGmailDisconnect) {
+        AlertDialog(
+            onDismissRequest = { confirmGmailDisconnect = false },
+            title = { Text("Disconnect Gmail?") },
+            text = {
+                Text(
+                    "DailyMind stops reading your email and deletes the Inbox suggestions that came from it. " +
+                        "Tasks and events you already added stay. Nothing changes in Gmail."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { confirmGmailDisconnect = false; gmail.disconnect() }) {
+                    Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmGmailDisconnect = false }) { Text("Cancel") } }
         )
     }
 
@@ -245,6 +278,103 @@ private fun GoogleCalendarDialog(
                 state.needsReconnect || !state.isConnected ->
                     TextButton(onClick = onConnect, enabled = !busy) { Text(if (state.needsReconnect) "Reconnect" else "Connect") }
                 else -> TextButton(onClick = onSync, enabled = !busy) { Text("Sync now") }
+            }
+        },
+        dismissButton = {
+            Row {
+                if (state.isConnected) {
+                    TextButton(onClick = onDisconnect, enabled = !busy) {
+                        Text("Disconnect", color = MaterialTheme.colorScheme.error)
+                    }
+                }
+                TextButton(onClick = onDismiss) { Text("Close") }
+            }
+        }
+    )
+}
+
+/** What the Connected apps group can ask the Gmail integration to do. */
+data class GmailCallbacks(
+    val connect: () -> Unit = {},
+    val scan: () -> Unit = {},
+    val openInbox: () -> Unit = {},
+    val disconnect: () -> Unit = {}
+)
+
+@Composable
+private fun GmailDialog(
+    state: ConnectedAppState,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    onConnect: () -> Unit,
+    onScan: () -> Unit,
+    onOpenInbox: () -> Unit,
+    onDisconnect: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { AppLogo(state.app) },
+        title = { Text("Gmail") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+                when {
+                    state.needsReconnect -> Text("DailyMind lost access to Gmail. Connect again to keep finding tasks in your email.")
+                    state.isConnected -> {
+                        state.accountLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        Text(
+                            when {
+                                state.scanning -> "Reading your recent email…"
+                                state.lastSyncedAt != null -> "Last checked ${relativeTime(state.lastSyncedAt)}."
+                                else -> "Waiting for the first check."
+                            },
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        if (state.pendingCount > 0) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    if (state.pendingCount == 1) "1 email has suggestions waiting."
+                                    else "${state.pendingCount} emails have suggestions waiting.",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(onClick = onOpenInbox) { Text("Open Inbox") }
+                            }
+                        }
+                        if (state.aiUnavailable) {
+                            Text(
+                                "AI is off on the server right now, so email isn't being checked.",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        Text(
+                            "DailyMind reads the last 3 days of your inbox, skipping promotions and social mail. " +
+                                "Tasks and dates it finds wait in Inbox for you to approve. It never sends, " +
+                                "changes or deletes email.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    else -> {
+                        Text(
+                            "Find tasks and dates in your email. DailyMind reads the last 3 days of your inbox, " +
+                                "skipping promotions and social mail, and suggests tasks and events in Inbox. " +
+                                "Nothing is added until you approve it."
+                        )
+                        Text(
+                            "Email text is sent to DailyMind's AI provider to find them. Only emails with " +
+                                "suggestions are kept, and only until you disconnect. DailyMind never sends, " +
+                                "changes or deletes email.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            when {
+                state.needsReconnect || !state.isConnected ->
+                    TextButton(onClick = onConnect, enabled = !busy) { Text(if (state.needsReconnect) "Reconnect" else "Connect") }
+                else -> TextButton(onClick = onScan, enabled = !busy && !state.aiUnavailable) { Text("Check now") }
             }
         },
         dismissButton = {

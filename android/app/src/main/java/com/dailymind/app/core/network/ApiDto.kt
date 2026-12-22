@@ -311,6 +311,22 @@ data class GoogleCalendarStatusDto(
 )
 
 @Serializable
+data class GmailStatusDto(
+    val available: Boolean = false,
+    val connected: Boolean = false,
+    val googleEmail: String? = null,
+    val lastSyncedAt: String? = null,
+    val needsReconnect: Boolean = false,
+    /** The server's AI is off, so email can't be scanned. */
+    val aiUnavailable: Boolean = false,
+    val scanning: Boolean = false,
+    /** Emails with suggestions still waiting in Inbox. */
+    val pendingCount: Int = 0,
+    /** Only after a scan the app waited for: emails in that scan that produced suggestions. */
+    val found: Int? = null
+)
+
+@Serializable
 data class ConnectGoogleCalendarRequest(val serverAuthCode: String)
 
 /** Notion import (read-only): tasks with a due date from one chosen database. */

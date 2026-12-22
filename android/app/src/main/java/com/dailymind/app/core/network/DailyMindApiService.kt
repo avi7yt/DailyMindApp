@@ -6,6 +6,7 @@ import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.PUT
 import retrofit2.http.POST
+import retrofit2.http.Query
 import retrofit2.http.Path
 
 interface DailyMindApiService {
@@ -61,6 +62,22 @@ interface DailyMindApiService {
     @LongRunning
     @POST("integrations/google-calendar/connect")
     suspend fun connectGoogleCalendar(@Body request: ConnectGoogleCalendarRequest): ApiEnvelope<GoogleCalendarStatusDto>
+
+    // Gmail: read-only scan of recent email into Inbox suggestions (runs on the server)
+    @GET("integrations/gmail")
+    suspend fun getGmailStatus(): ApiEnvelope<GmailStatusDto>
+
+    @LongRunning
+    @POST("integrations/gmail/connect")
+    suspend fun connectGmail(@Body request: ConnectGoogleCalendarRequest): ApiEnvelope<GmailStatusDto>
+
+    /** wait = true runs a full scan before answering (Scan now, Inbox refresh); false only starts one. */
+    @LongRunning
+    @POST("integrations/gmail/sync")
+    suspend fun syncGmail(@Query("wait") wait: Boolean = false): ApiEnvelope<GmailStatusDto>
+
+    @DELETE("integrations/gmail")
+    suspend fun disconnectGmail(): ApiEnvelope<GmailStatusDto>
 
     @LongRunning
     @POST("integrations/google-calendar/sync")

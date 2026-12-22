@@ -849,6 +849,10 @@ class ProductivityRepository @Inject constructor(
             // Let the server pull in Notion changes first (a no-op when Notion isn't connected).
             runCatching { apiService.syncNotion() }
                 .onFailure { Log.w(TAG, "Notion import skipped: ${it.message}") }
+            // Ask the server to check recent Gmail in the background (no-op when not connected,
+            // and at most every few minutes); suggestions land in Inbox.
+            runCatching { apiService.syncGmail(wait = false) }
+                .onFailure { Log.w(TAG, "Gmail check skipped: ${it.message}") }
 
             apiService.getTasks().data?.let { tasks ->
                 tasks.forEach { dto ->

@@ -109,14 +109,19 @@ export async function disconnect(userId: string): Promise<void> {
   const link = await prisma.googleCalendarLink.findUnique({ where: { userId } });
   if (!link) return;
 
-  try {
-    const refreshToken = openSecret(link.encryptedRefreshToken, env.TOKEN_ENCRYPTION_KEY);
-    await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refreshToken)}`, {
-      method: 'POST',
-      signal: AbortSignal.timeout(10_000),
-    });
-  } catch (error) {
-    logger.warn({ err: error, userId }, 'Google token revoke failed; unlinking anyway');
+  // Google Calendar and Gmail share one Google grant: revoking a token ends both. Only revoke
+  // when Gmail isn't linked; otherwise forgetting the token is enough.
+  const gmailLinked = (await prisma.gmailLink.count({ where: { userId } })) > 0;
+  if (!gmailLinked) {
+    try {
+      const refreshToken = openSecret(link.encryptedRefreshToken, env.TOKEN_ENCRYPTION_KEY);
+      await fetch(`https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(refreshToken)}`, {
+        method: 'POST',
+        signal: AbortSignal.timeout(10_000),
+      });
+    } catch (error) {
+      logger.warn({ err: error, userId }, 'Google token revoke failed; unlinking anyway');
+    }
   }
 
   const now = new Date();

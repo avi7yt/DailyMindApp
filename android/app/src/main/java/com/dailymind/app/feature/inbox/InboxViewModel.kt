@@ -32,6 +32,8 @@ import javax.inject.Inject
 
 data class InboxUiState(
     val isLoading: Boolean = true,
+    /** Pull-to-refresh: checking Gmail and reloading the list. */
+    val isRefreshing: Boolean = false,
     /** null until the server has answered. */
     val aiAvailable: Boolean? = null,
     val aiPaused: Boolean = false,
@@ -85,18 +87,43 @@ class InboxViewModel @Inject constructor(
     }
 
     fun refresh() {
+        viewModelScope.launch { load() }
+    }
+
+    /** Pull-to-refresh: checks recent Gmail first (when connected), then reloads the list. */
+    fun pullRefresh() {
+        if (_state.value.isRefreshing) return
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = it.items.isEmpty()) }
-            runCatching {
-                val available = repository.aiEnabled()
-                val items = repository.list()
-                available to items
-            }.onSuccess { (available, items) ->
-                _state.update { it.copy(isLoading = false, isOffline = false, aiAvailable = available, items = items) }
-            }.onFailure { error ->
-                Log.w(TAG, "Inbox refresh failed", error)
-                _state.update { it.copy(isLoading = false, isOffline = error is IOException || !repository.hasSession()) }
+            _state.update { it.copy(isRefreshing = true) }
+            val found = if (repository.hasSession()) {
+                runCatching { repository.checkGmail() }
+                    .onFailure { Log.w(TAG, "Gmail check failed: ${it.message}") }
+                    .getOrNull()
+            } else {
+                null
             }
+            load()
+            _state.update { it.copy(isRefreshing = false) }
+            when {
+                found == null -> Unit
+                found == 1 -> _messages.tryEmit("1 new email with suggestions")
+                found > 1 -> _messages.tryEmit("$found new emails with suggestions")
+                else -> _messages.tryEmit("No new tasks in your recent email")
+            }
+        }
+    }
+
+    private suspend fun load() {
+        _state.update { it.copy(isLoading = it.items.isEmpty()) }
+        runCatching {
+            val available = repository.aiEnabled()
+            val items = repository.list()
+            available to items
+        }.onSuccess { (available, items) ->
+            _state.update { it.copy(isLoading = false, isOffline = false, aiAvailable = available, items = items) }
+        }.onFailure { error ->
+            Log.w(TAG, "Inbox refresh failed", error)
+            _state.update { it.copy(isLoading = false, isOffline = error is IOException || !repository.hasSession()) }
         }
     }
 

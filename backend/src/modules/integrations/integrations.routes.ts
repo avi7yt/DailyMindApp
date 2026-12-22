@@ -18,6 +18,13 @@ import {
   selectDatabase as selectNotionDatabase,
   syncUser as syncNotionUser,
 } from '../../services/notion/sync.js';
+import {
+  connect as connectGmail,
+  disconnect as disconnectGmail,
+  getStatus as getGmailStatus,
+  scanUser as scanGmail,
+  startScan as startGmailScan,
+} from '../../services/gmail/sync.js';
 import { logger } from '../../config/logger.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import type { Request, Response } from 'express';
@@ -57,6 +64,45 @@ integrationsRouter.delete('/google-calendar', async (req, res) => {
   await disconnect(userId);
   await recordAuditLog({ userId, action: 'integration.google_calendar.disconnect', resource: 'GoogleCalendarLink' });
   sendSuccess(res, await getStatus(userId));
+});
+
+// ---- Gmail: read-only scan of recent inbox mail into Inbox suggestions ----
+
+integrationsRouter.get('/gmail', async (req, res) => {
+  sendSuccess(res, await getGmailStatus(req.auth!.userId));
+});
+
+integrationsRouter.post('/gmail/connect', validateRequest({ body: connectSchema }), async (req, res) => {
+  const userId = req.auth!.userId;
+  const status = await connectGmail(userId, req.body.serverAuthCode);
+  await recordAuditLog({ userId, action: 'integration.gmail.connect', resource: 'GmailLink' });
+  sendSuccess(res, status);
+});
+
+/**
+ * Scans recent mail. `?wait=true` (Scan now, Inbox refresh) waits for the scan and always runs it;
+ * without it the scan starts in the background and is skipped if one ran in the last few minutes.
+ */
+integrationsRouter.post('/gmail/sync', async (req, res) => {
+  const userId = req.auth!.userId;
+  if (req.query.wait === 'true') {
+    const result = await scanGmail(userId, { force: true }).catch((error) => {
+      logger.warn({ err: error, userId }, 'Gmail scan failed');
+      return null;
+    });
+    // `found`: emails in this scan that produced suggestions.
+    sendSuccess(res, { ...(await getGmailStatus(userId)), found: result?.withSuggestions ?? 0 });
+    return;
+  }
+  startGmailScan(userId);
+  sendSuccess(res, await getGmailStatus(userId));
+});
+
+integrationsRouter.delete('/gmail', async (req, res) => {
+  const userId = req.auth!.userId;
+  await disconnectGmail(userId);
+  await recordAuditLog({ userId, action: 'integration.gmail.disconnect', resource: 'GmailLink' });
+  sendSuccess(res, await getGmailStatus(userId));
 });
 
 // ---- Notion (read-only task import) ----

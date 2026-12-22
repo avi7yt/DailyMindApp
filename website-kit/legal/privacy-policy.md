@@ -9,7 +9,7 @@ DailyMind is operated by [owner or company name] ("we", "us"). If you have any q
 
 ## The short version
 
-- DailyMind only reads text you choose to paste or share into it. It never reads your WhatsApp, Gmail, SMS or other apps on its own.
+- DailyMind reads text you choose to paste or share into it. It reads your Gmail only if you connect Gmail, and never reads your WhatsApp, SMS or other apps.
 - Text you send for AI capture, and questions you ask the Assistant, are processed by an AI service (Google Gemini) to produce suggestions and answers.
 - Nothing the AI suggests is added until you approve it.
 - Your profile photo stays on your phone.
@@ -50,11 +50,21 @@ If you choose to connect Notion, Notion asks you which pages and databases to sh
 
 Other pages and the content inside pages are not read or stored. You can disconnect at any time in **Profile → Settings → Connected apps**. Disconnecting deletes the stored access key and removes the imported tasks from DailyMind. To remove DailyMind's access on Notion's side as well, open Notion, then **Settings → Connections**.
 
+### Gmail (only if you connect it)
+If you choose to connect Gmail, Google asks you to let DailyMind **read your email** (read-only access). DailyMind never sends, changes or deletes email. About every ten minutes while you use the app, and when you refresh Inbox, DailyMind looks at email received in your inbox in the **last 3 days**, skipping Gmail's Promotions, Social and Forums tabs, sent mail, drafts and spam. It reads up to 8 new emails at a time.
+
+For each new email, the sender, subject, date and the first part of the message (up to about 4,000 characters) are sent to the AI service described in section 3 to look for tasks, deadlines and events. Then:
+
+- if the AI finds something, we store **that email's sender, subject, date and that first part of the message**, together with the suggestions, in your Inbox, so you can review them;
+- if it finds nothing, we store only **Google's ID for that email**, so it isn't read again. These IDs are deleted after 14 days.
+
+We also store an **encrypted Google access key** and **your Gmail address**. Attachments are never read. You can disconnect at any time in **Profile → Settings → Connected apps**. Disconnecting deletes the access key, the stored email IDs and every Inbox entry made from your email; tasks and events you already approved stay. You can also remove DailyMind's access in your Google Account under **Security → Third-party apps & services**.
+
 ### Device and security information
-For each phone you sign in on, we store its **platform and device name** and a **sign-in session**, so you stay signed in and can be signed out remotely. We also keep a **security record** of account actions (such as signing in, connecting a calendar or Notion, or exporting data) with the **time, IP address and device type**. This record never contains your messages or task titles.
+For each phone you sign in on, we store its **platform and device name** and a **sign-in session**, so you stay signed in and can be signed out remotely. We also keep a **security record** of account actions (such as signing in, connecting a calendar, Notion or Gmail, or exporting data) with the **time, IP address and device type**. This record never contains your messages or task titles.
 
 ### What we do not collect
-- We do not read your messages, emails, contacts, SMS, photos or files.
+- We do not read your messages, contacts, SMS, photos or files, or your email unless you connect Gmail.
 - We do not track your location.
 - The app contains no advertising, analytics or third-party tracking tools.
 
@@ -64,7 +74,7 @@ We use your information only to:
 
 - run DailyMind: show your tasks and calendar, sync them across devices, and send your reminders and daily briefing;
 - turn the text you share into suggestions, and answer your Assistant questions;
-- keep your Google Calendar in sync, and import tasks from Notion, if you connected them;
+- keep your Google Calendar in sync, import tasks from Notion, and find tasks in your recent email, if you connected them;
 - keep your account secure and prevent misuse;
 - answer you when you contact us.
 
@@ -72,7 +82,7 @@ We do not use your information for advertising, and we do not sell or rent it to
 
 ## 3. AI processing
 
-DailyMind uses **Google's Gemini API** to read the text you share and to answer Assistant questions. Only the content described in section 1 is sent, and only when you capture text or ask a question.
+DailyMind uses **Google's Gemini API** to read the text you share, to look for tasks in your recent email if you connected Gmail, and to answer Assistant questions. Only the content described in section 1 is sent, and only when you capture text, when DailyMind checks your email, or when you ask a question.
 
 [While DailyMind is in testing, it uses the free tier of the Gemini API. Under Google's terms for that tier, Google may use content sent to it to improve its products, and people at Google may review it. Please don't paste anything you aren't comfortable being processed this way. — **Owner: keep this paragraph while you use the free tier. Remove or change it once you move to a paid plan.**]
 
@@ -84,7 +94,7 @@ The AI can make mistakes. That is why nothing is added to your tasks or calendar
 
 DailyMind's use and transfer of information received from Google APIs follows the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
 
-In particular, data from your Google Calendar is used only to show and sync your events inside DailyMind. It is not used for advertising, not sold, not used to train AI models, and not read by people, except when you ask us for help and give us permission, when it is needed for security, or when the law requires it.
+In particular, data from your Google Calendar is used only to show and sync your events inside DailyMind, and data from your Gmail is used only to suggest tasks and events to you inside DailyMind. Email content is sent to the AI service in section 3 only to find those suggestions for you. It is not used for advertising, not sold, not used to train AI models, and not read by people, except when you ask us for help and give us permission, when it is needed for security, or when the law requires it.
 
 ## 5. Where your information is stored
 
@@ -101,8 +111,9 @@ We share information only with the services that run DailyMind:
 | Service | What it receives | Why |
 |---|---|---|
 | Google (Sign-In) | Your sign-in request | To confirm who you are |
-| Google (Gemini API) | Text you capture; Assistant questions and the task and event list described above | To produce suggestions and answers |
+| Google (Gemini API) | Text you capture; recent emails, if you connect Gmail; Assistant questions and the task and event list described above | To produce suggestions and answers |
 | Google (Calendar API) | Your calendar events, only if you connect | To sync your calendar |
+| Google (Gmail API) | Requests to read your recent email, only if you connect | To find tasks and dates in your email |
 | Notion | Requests to read the database you chose, only if you connect | To import your tasks |
 | Render | All data passing through our server | Hosting |
 | Neon / Amazon Web Services | Stored account data | Database hosting |
@@ -113,8 +124,8 @@ We may also disclose information if the law requires it, or to protect the safet
 
 - We keep your account information and content for as long as you have an account.
 - Inbox text and suggestions are kept until you delete them or your account.
-- Copied Google Calendar events are removed when you disconnect Google Calendar, and imported Notion tasks when you disconnect Notion.
-- When you delete your account, your account and everything linked to it are permanently deleted from our database: profile, tasks, events, reminders, inbox items, AI suggestions, Google Calendar and Notion connections, and sign-in sessions.
+- Copied Google Calendar events are removed when you disconnect Google Calendar, imported Notion tasks when you disconnect Notion, and Inbox entries made from email when you disconnect Gmail.
+- When you delete your account, your account and everything linked to it are permanently deleted from our database: profile, tasks, events, reminders, inbox items, AI suggestions, Google Calendar, Notion and Gmail connections, and sign-in sessions.
 - The security record described in section 1 is kept for security purposes after deletion, but it is no longer linked to your account. [**Owner: state a retention period here, for example 90 days, once the server deletes older records automatically.**]
 - Backups made by our database provider may hold deleted data for a short time until they expire.
 
@@ -123,7 +134,7 @@ We may also disclose information if the law requires it, or to protect the safet
 - **See and export your data:** Profile → Settings → Export my data saves a copy of your data as a file.
 - **Correct it:** you can edit your profile, tasks and events at any time.
 - **Pause AI:** turn AI capture off completely in the app.
-- **Disconnect Google Calendar or Notion:** Profile → Settings → Connected apps.
+- **Disconnect Google Calendar, Notion or Gmail:** Profile → Settings → Connected apps.
 - **Notifications:** turn off reminders, the daily briefing or "New tasks found", or hide them on the lock screen, in Settings.
 - **Delete your account:** see below.
 
@@ -137,7 +148,7 @@ If you can't open the app, email [support email] from the email address of your 
 
 ## 10. Security
 
-All traffic between the app and our server is encrypted (HTTPS). Google Calendar and Notion access keys are stored encrypted. Each account can only access its own data. No system is perfectly secure, but we work to protect your information and will tell you if a breach affects you, as required by law.
+All traffic between the app and our server is encrypted (HTTPS). Google Calendar, Gmail and Notion access keys are stored encrypted. Each account can only access its own data. No system is perfectly secure, but we work to protect your information and will tell you if a breach affects you, as required by law.
 
 ## 11. Permissions on your phone
 

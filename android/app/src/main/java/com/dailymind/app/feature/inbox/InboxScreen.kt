@@ -54,6 +54,7 @@ import com.composables.icons.lucide.CircleCheck
 import com.composables.icons.lucide.ClipboardPaste
 import com.composables.icons.lucide.Flag
 import com.composables.icons.lucide.Lucide
+import com.composables.icons.lucide.Mail
 import com.composables.icons.lucide.Pause
 import com.composables.icons.lucide.Share2
 import com.composables.icons.lucide.ListChecks
@@ -76,7 +77,11 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(
     state: InboxUiState,
@@ -87,7 +92,8 @@ fun InboxScreen(
     onRetry: (InboxItemDto) -> Unit,
     onDelete: (InboxItemDto) -> Unit,
     onResumeAi: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onRefresh: () -> Unit = {}
 ) {
     val toReview = state.toReview
     val earlier = state.earlier
@@ -106,8 +112,13 @@ fun InboxScreen(
         )
     }
 
+    PullToRefreshBox(
+        isRefreshing = state.isRefreshing,
+        onRefresh = onRefresh,
+        modifier = modifier.fillMaxSize()
+    ) {
     LazyColumn(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
         verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -146,6 +157,7 @@ fun InboxScreen(
                 EarlierRow(item, isBusy = item.id in state.busyIds, onDelete = { onDelete(item) }, Modifier.widthIn(max = 640.dp))
             }
         }
+    }
     }
 }
 
@@ -269,17 +281,24 @@ private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Un
         Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs, top = DailyMindSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val fromGmail = item.sourceType == "GMAIL"
         Icon(
-            if (item.sourceType == "SHARE_INTENT") Lucide.Share2 else Lucide.ClipboardPaste,
-            contentDescription = null,
+            when (item.sourceType) {
+                "SHARE_INTENT" -> Lucide.Share2
+                "GMAIL" -> Lucide.Mail
+                else -> Lucide.ClipboardPaste
+            },
+            contentDescription = if (fromGmail) "From Gmail" else null,
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(Modifier.size(DailyMindSpacing.xs))
         Text(
-            "“${item.rawContent.orEmpty().replace('\n', ' ').trim()}”",
+            // An email shows its subject; pasted or shared text shows its first line in quotes.
+            if (fromGmail) item.sourceLabel.orEmpty().removePrefix("Gmail · ").ifBlank { "Email" }
+            else "“${item.rawContent.orEmpty().replace('\n', ' ').trim()}”",
             style = MaterialTheme.typography.bodySmall,
-            fontStyle = FontStyle.Italic,
+            fontStyle = if (fromGmail) FontStyle.Normal else FontStyle.Italic,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

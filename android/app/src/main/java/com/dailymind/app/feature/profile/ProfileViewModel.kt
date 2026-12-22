@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.ZonedDateTime
 import com.dailymind.app.core.network.ConnectGoogleCalendarRequest
 import com.dailymind.app.core.network.GoogleCalendarStatusDto
+import com.dailymind.app.core.network.GmailStatusDto
 import com.dailymind.app.core.network.NotionDatabaseDto
 import com.dailymind.app.core.network.NotionStatusDto
 import com.dailymind.app.core.network.SelectNotionDatabaseRequest
@@ -61,7 +62,11 @@ data class ConnectedAppState(
     /** Notion: the database being imported, how many tasks came from it, and whether it vanished. */
     val databaseTitle: String? = null,
     val importedCount: Int = 0,
-    val databaseMissing: Boolean = false
+    val databaseMissing: Boolean = false,
+    /** Gmail: emails with suggestions waiting in Inbox, a scan in progress, and the server's AI being off. */
+    val pendingCount: Int = 0,
+    val scanning: Boolean = false,
+    val aiUnavailable: Boolean = false
 )
 
 /** The Notion database picker: not opened, loading, or the databases shared with DailyMind. */
@@ -108,13 +113,34 @@ class ProfileViewModel @Inject constructor(
     private val _notionDatabases = MutableStateFlow<NotionDatabasesState>(NotionDatabasesState.Closed)
     val notionDatabases: StateFlow<NotionDatabasesState> = _notionDatabases.asStateFlow()
 
-    /** Google Calendar and Notion are real; Gmail is still "coming soon". */
-    val connectedApps: StateFlow<List<ConnectedAppState>> = combine(calendarStatus, notionStatus) { calendar, notion ->
-        ConnectableApp.entries.map { app -> appState(app, calendar, notion) }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectableApp.entries.map { appState(it, null, null) })
+    private val gmailStatus = MutableStateFlow<GmailStatusDto?>(null)
 
-    private fun appState(app: ConnectableApp, calendar: GoogleCalendarStatusDto?, notion: NotionStatusDto?): ConnectedAppState =
+    private val _gmailBusy = MutableStateFlow(false)
+    val gmailBusy: StateFlow<Boolean> = _gmailBusy.asStateFlow()
+
+    /** Each app shows "coming soon" until the server reports it as available. */
+    val connectedApps: StateFlow<List<ConnectedAppState>> = combine(calendarStatus, notionStatus, gmailStatus) { calendar, notion, gmail ->
+        ConnectableApp.entries.map { app -> appState(app, calendar, notion, gmail) }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ConnectableApp.entries.map { appState(it, null, null, null) })
+
+    private fun appState(
+        app: ConnectableApp,
+        calendar: GoogleCalendarStatusDto?,
+        notion: NotionStatusDto?,
+        gmail: GmailStatusDto?
+    ): ConnectedAppState =
         when {
+            app == ConnectableApp.GMAIL && gmail != null -> ConnectedAppState(
+                app = app,
+                isConnected = gmail.connected,
+                isAvailable = gmail.available,
+                accountLabel = gmail.googleEmail,
+                lastSyncedAt = gmail.lastSyncedAt.toInstantOrNull(),
+                needsReconnect = gmail.needsReconnect,
+                pendingCount = gmail.pendingCount,
+                scanning = gmail.scanning,
+                aiUnavailable = gmail.aiUnavailable
+            )
             app == ConnectableApp.GOOGLE_CALENDAR && calendar != null -> ConnectedAppState(
                 app = app,
                 isConnected = calendar.connected,
@@ -142,6 +168,7 @@ class ProfileViewModel @Inject constructor(
     init {
         refreshCalendarStatus()
         refreshNotionStatus()
+        refreshGmailStatus()
     }
 
     fun refreshCalendarStatus() = launch {
@@ -242,6 +269,52 @@ class ProfileViewModel @Inject constructor(
                     _messages.tryEmit(serverMessage(it) ?: "Couldn't reach DailyMind. Try again.")
                 }
             _notionBusy.value = false
+        }
+    }
+
+    // ---- Gmail ----
+
+    fun refreshGmailStatus() = launch {
+        if (!productivityRepository.hasBackendSession()) return@launch
+        runCatching { apiService.getGmailStatus().data }
+            .onSuccess { status -> if (status != null) gmailStatus.value = status }
+            .onFailure { Log.w(TAG, "Gmail status unavailable: ${it.message}") }
+    }
+
+    /** Sends Google's one-time code to the server; the first scan then runs in the background. */
+    fun connectGmail(serverAuthCode: String) = gmailAction("Gmail connected. Suggestions from your email will appear in Inbox.") {
+        apiService.connectGmail(ConnectGoogleCalendarRequest(serverAuthCode)).data
+    }
+
+    fun scanGmailNow() = gmailAction(null) {
+        apiService.syncGmail(wait = true).data?.also { status ->
+            val found = status.found ?: 0
+            _messages.tryEmit(
+                when {
+                    found == 1 -> "1 new email with suggestions in Inbox"
+                    found > 1 -> "$found new emails with suggestions in Inbox"
+                    else -> "No new tasks or dates in your recent email"
+                }
+            )
+        }
+    }
+
+    fun disconnectGmail() = gmailAction("Gmail disconnected") { apiService.disconnectGmail().data }
+
+    private fun gmailAction(successMessage: String?, call: suspend () -> GmailStatusDto?) {
+        if (_gmailBusy.value) return
+        viewModelScope.launch {
+            _gmailBusy.value = true
+            runCatching { call() }
+                .onSuccess { status ->
+                    if (status != null) gmailStatus.value = status
+                    successMessage?.let { _messages.tryEmit(it) }
+                }
+                .onFailure {
+                    Log.w(TAG, "Gmail action failed", it)
+                    _messages.tryEmit(serverMessage(it) ?: "Couldn't reach DailyMind. Try again.")
+                }
+            _gmailBusy.value = false
         }
     }
 

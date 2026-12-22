@@ -51,6 +51,13 @@ class InboxRepository @Inject constructor(
 
     suspend fun list(): List<InboxItemDto> = api.getInbox().data.orEmpty()
 
+    /**
+     * Has the server check recent Gmail now and waits for it. Returns how many emails produced
+     * suggestions, or null when Gmail isn't connected.
+     */
+    suspend fun checkGmail(): Int? =
+        api.syncGmail(wait = true).data?.takeIf { it.connected && !it.needsReconnect }?.found
+
     suspend fun capture(text: String, shared: Boolean, timezone: String): InboxItemDto = try {
         api.captureToInbox(
             CaptureRequest(
