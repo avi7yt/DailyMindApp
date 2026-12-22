@@ -1,7 +1,6 @@
 package com.dailymind.app.designsystem.component
 
-import android.content.Intent
-import android.net.Uri
+import com.dailymind.app.core.links.ExternalLinks
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -655,9 +654,7 @@ fun SourceDetailDialog(
             if (validUrl != null) {
                 TextButton(
                     onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(validUrl)))
-                        }
+                        ExternalLinks.open(context, validUrl)
                         onDismiss()
                     }
                 ) {

@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.inbox
 
+import com.dailymind.app.core.links.ExternalLinks
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
 import androidx.compose.material3.OutlinedTextField
@@ -84,10 +85,8 @@ import com.composables.icons.lucide.NotebookText
 import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import com.dailymind.app.designsystem.component.Postmark
 import com.dailymind.app.core.database.TaskPriorityEntity
-import androidx.core.net.toUri
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.X
-import android.content.Intent
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -127,7 +126,7 @@ fun InboxScreen(
     }
     val context = LocalContext.current
     val openUrl: (String) -> Unit = { url ->
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+        ExternalLinks.open(context, url)
     }
     val cardWidth = Modifier.widthIn(max = 640.dp)
 
@@ -432,7 +431,7 @@ private fun EmailCard(
             email.externalUrl?.takeIf { it.startsWith("https://") }?.let { url ->
                 TextButton(
                     onClick = {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+                        ExternalLinks.open(context, url)
                     },
                     contentPadding = PaddingValues(horizontal = 0.dp)
                 ) {

@@ -17,6 +17,12 @@
     <!-- Re-create alarms after a reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- Lets DailyMind see whether Gmail and Notion are installed, to open their links in the app. -->
+    <queries>
+        <package android:name="com.google.android.gm" />
+        <package android:name="notion.id" />
+    </queries>
+
     <application
         android:name=".DailyMindApplication"
         android:allowBackup="false"
