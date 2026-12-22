@@ -1,10 +1,13 @@
 package com.dailymind.app.core.inbox
 
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import android.content.Context
 import com.dailymind.app.core.database.ReminderTargetTypeEntity
 import com.dailymind.app.core.database.TaskPriorityEntity
 import com.dailymind.app.core.database.TaskStatusEntity
-import com.dailymind.app.core.network.CaptureRequest
 import com.dailymind.app.core.network.DailyMindApiService
 import com.dailymind.app.core.network.ExtractionDto
 import com.dailymind.app.core.network.InboxItemDto
@@ -32,10 +35,11 @@ val InboxItemDto.submittedAtMs: Long get() = submittedAt.toEpochMs() ?: 0L
 private fun String?.toEpochMs(): Long? =
     this?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() }
 
-class AiUnavailableException : Exception("AI capture is not available")
-
 /**
- * AI capture: the server runs AI (Gemini by default) over pasted/shared text and returns suggestions.
+ * Inbox: important email from Gmail (and suggestions from text pasted before the Assistant took
+ * that over). The list is shared, so Today and Inbox show the same thing.
+ *
+ * The server runs AI (Gemini by default) over email and returns summaries and suggestions.
  * Approving a suggestion creates the task/event locally (offline-first, with a reminder),
  * then tells the server which item it became.
  */
@@ -49,7 +53,18 @@ class InboxRepository @Inject constructor(
 
     suspend fun aiEnabled(): Boolean = api.getInboxStatus().data?.aiEnabled == true
 
-    suspend fun list(): List<InboxItemDto> = api.getInbox().data.orEmpty()
+    private val _items = MutableStateFlow<List<InboxItemDto>>(emptyList())
+    /** The last list loaded from the server, kept up to date with changes made here. */
+    val items: StateFlow<List<InboxItemDto>> = _items.asStateFlow()
+
+    suspend fun list(): List<InboxItemDto> = api.getInbox().data.orEmpty().also { _items.value = it }
+
+    /** Whether Gmail and Notion are connected; null when the server can't be reached. */
+    suspend fun connections(): Pair<Boolean, Boolean>? = runCatching {
+        val gmail = api.getGmailStatus().data?.connected == true
+        val notion = api.getNotionStatus().data?.connected == true
+        gmail to notion
+    }.getOrNull()
 
     /**
      * Has the server check recent Gmail now and waits for it. Returns how many emails produced
@@ -58,27 +73,28 @@ class InboxRepository @Inject constructor(
     suspend fun checkGmail(): Int? =
         api.syncGmail(wait = true).data?.takeIf { it.connected && !it.needsReconnect }?.found
 
-    suspend fun capture(text: String, shared: Boolean, timezone: String): InboxItemDto = try {
-        api.captureToInbox(
-            CaptureRequest(
-                text = text,
-                sourceType = if (shared) "SHARE_INTENT" else "PASTE",
-                timezone = timezone
-            )
-        ).data ?: error("Empty response")
-    } catch (e: retrofit2.HttpException) {
-        if (e.code() == 503) throw AiUnavailableException() else throw e
-    }
-
     suspend fun retry(itemId: String): InboxItemDto =
-        api.retryInboxItem(itemId).data ?: error("Empty response")
+        (api.retryInboxItem(itemId).data ?: error("Empty response")).also { updated ->
+            _items.update { list -> list.map { if (it.id == updated.id) updated else it } }
+        }
 
     suspend fun delete(itemId: String) {
         api.deleteInboxItem(itemId)
+        _items.update { list -> list.filterNot { it.id == itemId } }
     }
 
     suspend fun dismiss(extraction: ExtractionDto) {
         api.reviewExtraction(extraction.id, ReviewExtractionRequest(reviewStatus = "REJECTED"))
+        markReviewed(extraction, "REJECTED")
+    }
+
+    private fun markReviewed(extraction: ExtractionDto, status: String) {
+        _items.update { list ->
+            list.map { item ->
+                if (item.id != extraction.inboxItemId) item
+                else item.copy(extractions = item.extractions.map { if (it.id == extraction.id) it.copy(reviewStatus = status) else it })
+            }
+        }
     }
 
     /** Creates the task or event on this device, then marks the suggestion approved on the server. */
@@ -126,6 +142,7 @@ class InboxRepository @Inject constructor(
         runCatching {
             api.reviewExtraction(extraction.id, ReviewExtractionRequest("APPROVED", approvedTargetId = createdId))
         }
+        markReviewed(extraction, "APPROVED")
         return createdId
     }
 

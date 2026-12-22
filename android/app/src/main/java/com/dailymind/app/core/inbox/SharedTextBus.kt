@@ -7,8 +7,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Hands text shared into DailyMind from another app (or an "open Inbox" tap on a notification)
- * from MainActivity to the Inbox screen. Held until consumed, so it survives the sign-in screen.
+ * Hands text shared into DailyMind from another app to the Assistant (which turns it into
+ * proposed tasks and events), and "open this tab" requests from notifications to the tab bar.
+ * Held until consumed, so it survives the sign-in screen.
  */
 @Singleton
 class SharedTextBus @Inject constructor() {
@@ -30,9 +31,17 @@ class SharedTextBus @Inject constructor() {
         _openToday.value = false
     }
 
+    /** Text shared from another app goes to the Assistant. */
+    private val _openAssistant = MutableStateFlow(false)
+    val openAssistant: StateFlow<Boolean> = _openAssistant.asStateFlow()
+
     fun share(text: String) {
         _sharedText.value = text
-        _openInbox.value = true
+        _openAssistant.value = true
+    }
+
+    fun consumeOpenAssistant() {
+        _openAssistant.value = false
     }
 
     fun requestOpenInbox() {

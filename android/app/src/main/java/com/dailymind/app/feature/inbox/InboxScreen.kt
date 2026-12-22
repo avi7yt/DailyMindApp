@@ -77,6 +77,13 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.HorizontalDivider
+import com.composables.icons.lucide.Inbox
+import com.composables.icons.lucide.NotebookText
+import com.dailymind.app.designsystem.component.DailyMindFilterChip
+import com.dailymind.app.designsystem.component.Postmark
+import com.dailymind.app.core.database.TaskPriorityEntity
 import androidx.core.net.toUri
 import com.composables.icons.lucide.ExternalLink
 import com.composables.icons.lucide.X
@@ -85,22 +92,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 
+/**
+ * Inbox: what came in from outside. Important email from Gmail (summary cards, with "Set reminder"
+ * when the email has a date) and open tasks from the Notion database the user picked.
+ * Pasting a message is done in the Assistant now.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InboxScreen(
     state: InboxUiState,
-    onDraftChanged: (String) -> Unit,
-    onCapture: () -> Unit,
     onApprove: (ExtractionDto) -> Unit,
     onDismiss: (ExtractionDto) -> Unit,
     onRetry: (InboxItemDto) -> Unit,
     onDelete: (InboxItemDto) -> Unit,
-    onResumeAi: () -> Unit,
+    onFilterSelected: (InboxFilter) -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAssistant: () -> Unit,
     modifier: Modifier = Modifier,
     onRefresh: () -> Unit = {}
 ) {
-    val toReview = state.toReview
-    val earlier = state.earlier
     var editingId by rememberSaveable { mutableStateOf<String?>(null) }
     val editing = editingId?.let { id ->
         state.items.firstNotNullOfOrNull { item -> item.extractions.firstOrNull { it.id == id && it.reviewStatus == "PENDING_REVIEW" } }
@@ -115,68 +125,201 @@ fun InboxScreen(
             }
         )
     }
+    val context = LocalContext.current
+    val openUrl: (String) -> Unit = { url ->
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
+    }
+    val cardWidth = Modifier.widthIn(max = 640.dp)
 
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = onRefresh,
         modifier = modifier.fillMaxSize()
     ) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
-        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        item(key = "capture") {
-            CaptureCard(state, onDraftChanged, onCapture, onResumeAi, Modifier.widthIn(max = 640.dp))
-        }
-
-        if (state.isOffline) {
-            item(key = "offline") {
-                NoticeRow(Lucide.WifiOff, "Offline. Captures need a connection.", Modifier.widthIn(max = 640.dp))
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm),
+            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (state.isOffline) {
+                item(key = "offline") {
+                    NoticeRow(Lucide.WifiOff, "Offline. Pull down to try again.", cardWidth)
+                }
             }
-        }
 
-        if (state.emails.isNotEmpty()) {
-            item(key = "email-title") { SectionTitle("Important email") }
-            items(state.emails, key = { "m-" + it.id }) { email ->
-                EmailCard(
-                    email = email,
-                    busyIds = state.busyIds,
-                    onSetReminder = onApprove,
-                    onNotNeeded = onDismiss,
-                    onEdit = { editingId = it.id },
-                    onDismissEmail = { onDelete(email) },
-                    modifier = Modifier.widthIn(max = 640.dp)
-                )
+            if (state.nothingConnected && state.pasted.isEmpty()) {
+                item(key = "connect") { NothingConnected(onOpenSettings, onOpenAssistant, cardWidth) }
+                return@LazyColumn
             }
-        }
 
-        if (toReview.isNotEmpty()) {
-            item(key = "review-title") { SectionTitle("To review") }
-            items(toReview, key = { it.id }) { item ->
-                ReviewGroup(
-                    item = item,
-                    busyIds = state.busyIds,
-                    onApprove = onApprove,
-                    onDismiss = onDismiss,
-                    onEdit = { editingId = it.id },
-                    onRetry = onRetry,
-                    onDelete = onDelete,
-                    modifier = Modifier.widthIn(max = 640.dp)
-                )
+            item(key = "filters") {
+                Row(cardWidth.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+                    InboxFilter.entries.forEach { option ->
+                        val count = when (option) {
+                            InboxFilter.ALL -> null
+                            InboxFilter.EMAIL -> state.emails.size
+                            InboxFilter.NOTION -> state.notion.size
+                        }
+                        DailyMindFilterChip(
+                            selected = state.filter == option,
+                            onClick = { onFilterSelected(option) },
+                            label = { Text(if (count != null && count > 0) "${option.label} $count" else option.label) }
+                        )
+                    }
+                }
             }
-        } else if (!state.isLoading && !state.isCapturing && state.items.isEmpty()) {
-            item(key = "hint") { EmptyHint(Modifier.widthIn(max = 640.dp)) }
-        }
 
-        if (earlier.isNotEmpty()) {
-            item(key = "earlier-title") { SectionTitle("Earlier") }
-            items(earlier.take(20), key = { "e-" + it.id }) { item ->
-                EarlierRow(item, isBusy = item.id in state.busyIds, onDelete = { onDelete(item) }, Modifier.widthIn(max = 640.dp))
+            // Empty lines only when the connection is known: offline, "no email" may not be true.
+            val emailEmpty = state.gmailConnected == true && !state.isLoading
+            if (state.showEmail && (state.emails.isNotEmpty() || state.gmailConnected == false || emailEmpty)) {
+                item(key = "email-title") { SectionTitle("Important email") }
+                when {
+                    state.emails.isNotEmpty() -> items(state.emails, key = { "m-" + it.id }) { email ->
+                        EmailCard(
+                            email = email,
+                            busyIds = state.busyIds,
+                            onSetReminder = onApprove,
+                            onNotNeeded = onDismiss,
+                            onEdit = { editingId = it.id },
+                            onDismissEmail = { onDelete(email) },
+                            modifier = cardWidth
+                        )
+                    }
+                    state.gmailConnected == false -> item(key = "email-connect") {
+                        ConnectRow(Lucide.Mail, "Connect Gmail to see your important email here.", onOpenSettings, cardWidth)
+                    }
+                    emailEmpty -> item(key = "email-empty") {
+                        QuietLine("No important email in the last 3 days.", cardWidth)
+                    }
+                }
+            }
+
+            val notionEmpty = state.notionConnected == true && !state.isLoading
+            if (state.showNotion && (state.notion.isNotEmpty() || state.notionConnected == false || notionEmpty)) {
+                item(key = "notion-title") { SectionTitle("Notion") }
+                when {
+                    state.notion.isNotEmpty() -> item(key = "notion-list") {
+                        NotionList(state.notion, openUrl, cardWidth)
+                    }
+                    state.notionConnected == false -> item(key = "notion-connect") {
+                        ConnectRow(Lucide.NotebookText, "Connect Notion to see its tasks and deadlines here.", onOpenSettings, cardWidth)
+                    }
+                    notionEmpty -> item(key = "notion-empty") {
+                        QuietLine("No open Notion tasks with a due date.", cardWidth)
+                    }
+                }
+            }
+
+            // Text pasted here before the Assistant took that over; shown until reviewed.
+            if (state.filter == InboxFilter.ALL && state.pasted.isNotEmpty()) {
+                item(key = "pasted-title") { SectionTitle("Pasted earlier") }
+                items(state.pasted, key = { it.id }) { item ->
+                    ReviewGroup(
+                        item = item,
+                        busyIds = state.busyIds,
+                        onApprove = onApprove,
+                        onDismiss = onDismiss,
+                        onEdit = { editingId = it.id },
+                        onRetry = onRetry,
+                        onDelete = onDelete,
+                        modifier = cardWidth
+                    )
+                }
             }
         }
     }
+}
+
+/** Shown when neither Gmail nor Notion is connected. */
+@Composable
+private fun NothingConnected(onOpenSettings: () -> Unit, onOpenAssistant: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxWidth().padding(vertical = DailyMindSpacing.xl),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+    ) {
+        DailyMindIconTile(Lucide.Inbox)
+        Text("Your email and Notion, in one place", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Connect Gmail or Notion to see important email and Notion deadlines here.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.size(DailyMindSpacing.xs))
+        Button(onClick = onOpenSettings, shape = ButtonShape) { Text("Connect apps") }
+        TextButton(onClick = onOpenAssistant) { Text("Paste a message in Assistant instead") }
+    }
+}
+
+@Composable
+private fun ConnectRow(icon: ImageVector, text: String, onOpenSettings: () -> Unit, modifier: Modifier = Modifier) {
+    InboxCard(modifier) {
+        Row(
+            Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xs, top = DailyMindSpacing.xs, bottom = DailyMindSpacing.xs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.size(DailyMindSpacing.sm))
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = onOpenSettings) { Text("Connect") }
+        }
+    }
+}
+
+@Composable
+private fun QuietLine(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.fillMaxWidth().padding(horizontal = DailyMindSpacing.xxs)
+    )
+}
+
+/** Open Notion tasks, soonest first; a tap opens the page in Notion. */
+@Composable
+private fun NotionList(rows: List<NotionRow>, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    InboxCard(modifier) {
+        Column {
+            rows.forEachIndexed { index, row ->
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = row.url != null, onClickLabel = "Open in Notion") { row.url?.let(onOpen) }
+                        .heightIn(min = 64.dp)
+                        .padding(start = DailyMindSpacing.md, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(row.title, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        val meta = listOfNotNull(
+                            if (row.isOverdue) "Overdue" else null,
+                            when (row.priority) {
+                                TaskPriorityEntity.URGENT -> "Urgent"
+                                TaskPriorityEntity.HIGH -> "High priority"
+                                else -> null
+                            },
+                            if (row.inProgress) "In progress" else null,
+                            if (row.dueAtEpochMs == null) "No due date" else null
+                        ).joinToString(" · ")
+                        if (meta.isNotEmpty()) {
+                            Text(
+                                meta,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (row.isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    row.dueAtEpochMs?.let { due ->
+                        Spacer(Modifier.size(DailyMindSpacing.sm))
+                        Postmark(epochMs = due, urgent = row.isOverdue || row.priority == TaskPriorityEntity.URGENT)
+                    }
+                }
+                if (index < rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
     }
 }
 
@@ -184,68 +327,6 @@ fun InboxScreen(
 private fun SectionTitle(text: String) {
     Box(Modifier.fillMaxWidth().widthIn(max = 640.dp)) {
         SettingsSectionTitle(text, Modifier.padding(top = DailyMindSpacing.xs))
-    }
-}
-
-@Composable
-private fun CaptureCard(
-    state: InboxUiState,
-    onDraftChanged: (String) -> Unit,
-    onCapture: () -> Unit,
-    onResumeAi: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    InboxCard(modifier) {
-        Column(Modifier.padding(DailyMindSpacing.md), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)) {
-            OutlinedTextField(
-                value = state.draft,
-                onValueChange = onDraftChanged,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 112.dp),
-                placeholder = { Text("Paste a message, email or notice") },
-                enabled = !state.isCapturing,
-                minLines = 3,
-                maxLines = 8,
-                shape = ButtonShape,
-                colors = DailyMindFieldDefaults.outlinedColors()
-            )
-            when {
-                state.aiPaused -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Lucide.Pause, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Spacer(Modifier.size(DailyMindSpacing.xs))
-                    Text(
-                        "AI is paused",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(onClick = onResumeAi) { Text("Turn on") }
-                }
-                state.aiAvailable == false -> Text(
-                    "AI capture isn't set up on the server yet.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                else -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(
-                        onClick = { clipboardText(context)?.let { onDraftChanged(it) } },
-                        enabled = !state.isCapturing
-                    ) {
-                        Icon(Lucide.ClipboardPaste, null, Modifier.size(18.dp))
-                        Spacer(Modifier.size(DailyMindSpacing.xs))
-                        Text("Paste")
-                    }
-                    Spacer(Modifier.weight(1f))
-                    DailyMindPrimaryButton(
-                        text = if (state.isCapturing) "Reading…" else "Find tasks",
-                        icon = Lucide.ListChecks,
-                        onClick = onCapture,
-                        enabled = state.draft.isNotBlank() && !state.isCapturing,
-                        isLoading = state.isCapturing
-                    )
-                }
-            }
-        }
     }
 }
 
@@ -591,54 +672,6 @@ private fun FlagChip(flag: SuggestionFlag) {
 }
 
 @Composable
-private fun EarlierRow(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Unit, modifier: Modifier = Modifier) {
-    val added = item.extractions.count { it.reviewStatus == "APPROVED" }
-    val status = when {
-        item.extractions.isEmpty() -> "Nothing found"
-        added == 0 -> "Dismissed"
-        added == 1 -> "1 added"
-        else -> "$added added"
-    }
-    InboxCard(modifier) {
-        Row(Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f).padding(vertical = DailyMindSpacing.sm)) {
-                Text(
-                    item.rawContent.orEmpty().replace('\n', ' ').trim(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    "$status · ${relativeTime(item.submittedAtMs)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onDelete, enabled = !isBusy) {
-                Icon(Lucide.Trash2, "Delete capture", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyHint(modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxWidth().padding(vertical = DailyMindSpacing.lg),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
-    ) {
-        DailyMindIconTile(Lucide.Share2)
-        Text("Share to DailyMind from any app", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Or paste text above. You review every suggestion.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-    }
-}
-
-@Composable
 private fun NoticeRow(icon: ImageVector, text: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -659,12 +692,6 @@ private fun InboxCard(modifier: Modifier = Modifier, content: @Composable () -> 
     )
 }
 
-private fun clipboardText(context: Context): String? {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
-    val clip = clipboard.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
-}
 
 private fun relativeTime(epochMs: Long): String =
     DateUtils.getRelativeTimeSpanString(epochMs, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()

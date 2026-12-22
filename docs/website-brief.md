@@ -37,7 +37,7 @@ The user picks a role at setup; the app adapts its wording and defaults:
 ## Available now
 
 ### 1. AI capture (Inbox): the main feature
-- Share text into DailyMind from any app (Share → DailyMind), or paste it into the Inbox.
+- Share text into DailyMind from any app (Share → DailyMind), or paste it into the Assistant.
 - AI reads it and suggests tasks, events, deadlines and reminders, with dates and times worked
   out from words like "tomorrow", "next Friday" or "kal 3 baje" (Hinglish works).
 - Nothing is saved automatically. Each suggestion has **Add**, **Edit** and **Dismiss**.

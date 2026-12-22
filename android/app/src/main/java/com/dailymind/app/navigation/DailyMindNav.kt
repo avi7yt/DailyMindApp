@@ -216,6 +216,14 @@ fun DailyMindAppShell(
             selectTab(TopLevelDestination.INBOX)
         }
     }
+    // Text shared from another app goes to the Assistant, which turns it into tasks and events.
+    val openAssistantRequested by sharedTextBus.openAssistant.collectAsStateWithLifecycle()
+    LaunchedEffect(openAssistantRequested) {
+        if (openAssistantRequested) {
+            sharedTextBus.consumeOpenAssistant()
+            selectTab(TopLevelDestination.ASSISTANT)
+        }
+    }
     // A tap on the daily briefing notification lands on Today.
     val openTodayRequested by sharedTextBus.openToday.collectAsStateWithLifecycle()
     LaunchedEffect(openTodayRequested) {
@@ -275,7 +283,7 @@ fun DailyMindAppShell(
                                             pendingOpenCalendarCreate = true
                                             selectTab(TopLevelDestination.CALENDAR)
                                         },
-                                        onAddInfoClick = { selectTab(TopLevelDestination.INBOX) },
+                                        onAddInfoClick = { selectTab(TopLevelDestination.ASSISTANT) },
                                         onAskAiClick = { selectTab(TopLevelDestination.ASSISTANT) },
                                         onOpenWorkClick = { selectTab(TopLevelDestination.WORK) },
                                         onOpenInboxClick = { selectTab(TopLevelDestination.INBOX) },
@@ -361,13 +369,13 @@ fun DailyMindAppShell(
                                 ) {
                                     InboxScreen(
                                         state = inboxState,
-                                        onDraftChanged = inboxViewModel::onDraftChanged,
-                                        onCapture = { inboxViewModel.capture() },
                                         onApprove = inboxViewModel::approve,
                                         onDismiss = inboxViewModel::dismiss,
                                         onRetry = inboxViewModel::retry,
                                         onDelete = inboxViewModel::delete,
-                                        onResumeAi = inboxViewModel::resumeAi,
+                                        onFilterSelected = inboxViewModel::setFilter,
+                                        onOpenSettings = openSettings,
+                                        onOpenAssistant = { selectTab(TopLevelDestination.ASSISTANT) },
                                         onRefresh = inboxViewModel::pullRefresh
                                     )
                                 }
@@ -389,7 +397,8 @@ fun DailyMindAppShell(
                                         onDismiss = assistantViewModel::dismiss,
                                         onRetry = assistantViewModel::retry,
                                         onClear = assistantViewModel::clearChat,
-                                        onOpenSettings = openSettings
+                                        onOpenSettings = openSettings,
+                                        onDraftConsumed = assistantViewModel::consumeDraft
                                     )
                                 }
                             }

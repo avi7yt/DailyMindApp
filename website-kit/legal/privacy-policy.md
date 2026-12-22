@@ -27,7 +27,7 @@ You can also add a **role** (for example Student or Freelancer) and a **display 
 We store the **tasks, subtasks, events, reminders, categories and preferences** you create (such as work hours, briefing time and theme), so they sync across your devices and are kept safe if you change phones.
 
 ### Text you share for AI capture
-When you paste or share text into the Inbox, we store **that text and the suggestions the AI made from it** (titles, dates, times, priority and notes), so you can review them. You decide which suggestions to add. You can switch AI capture off at any time with **Pause AI**.
+When you paste or share text into DailyMind, it goes to the **Assistant**, which suggests tasks and events from it. You confirm each one before it's added. Like other Assistant messages, this text is **not stored on our servers**. Text you pasted into the Inbox in earlier versions is kept, with the suggestions the AI made from it, until you delete it. You can switch AI off at any time with **Pause AI**.
 
 ### Assistant questions
 When you ask the Assistant something, we send your question, the recent conversation, and a list of your tasks (open ones, plus those completed in the last 7 days) and events (from 7 days ago to 30 days ahead) to the AI service so it can answer. **Assistant conversations are not stored on our servers.**

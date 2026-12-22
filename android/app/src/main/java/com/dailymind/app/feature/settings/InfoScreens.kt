@@ -35,7 +35,7 @@ fun DataAccessScreen(modifier: Modifier = Modifier) {
         SettingsGroup("DailyMind reads") {
             InfoRow(Lucide.ListChecks, "Tasks and events", "Only the ones you add.")
             SettingsDivider()
-            InfoRow(Lucide.Inbox, "Inbox items", "Text you paste or share into DailyMind.")
+            InfoRow(Lucide.Inbox, "Inbox items", "Important email summaries, and text you pasted into the Inbox before.")
             SettingsDivider()
             InfoRow(Lucide.Plug, "Connected apps", "Your Google Calendar events, tasks from the one Notion database you choose, and your last 3 days of inbox email to find tasks, only after you connect them. You can disconnect anytime.")
         }

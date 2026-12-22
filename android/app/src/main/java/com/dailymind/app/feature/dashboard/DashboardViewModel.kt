@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.core.inbox.InboxRepository
 import com.dailymind.app.core.notion.NotionTasks
 import com.dailymind.app.core.time.DueLabels
 import com.dailymind.app.designsystem.component.initialsFor
@@ -54,6 +55,20 @@ data class DashboardBriefing(
     val explanation: String? = null
 )
 
+enum class ImportantSource { EMAIL, NOTION }
+
+/** One row of Today's "Important" section: a deadline or an email that needs the user now. */
+data class ImportantItem(
+    val key: String,
+    val source: ImportantSource,
+    val title: String,
+    val meta: String,
+    val dueAtEpochMs: Long? = null,
+    val urgent: Boolean = false,
+    /** Notion: the page link, for "Open in Notion". */
+    val url: String? = null
+)
+
 data class DashboardUiState(
     /** First load only (shows skeletons). */
     val isLoading: Boolean = false,
@@ -81,6 +96,8 @@ data class DashboardUiState(
     val todaySchedule: List<CalendarScheduleItem> = emptyList(),
     val recentInformation: List<CapturedInboxItem> = emptyList(),
     val integrations: List<IntegrationItem> = emptyList(),
+    /** At most a few things that need attention now: email deadlines, urgent Notion tasks, fresh important email. */
+    val important: List<ImportantItem> = emptyList(),
     val today: LocalDate = LocalDate.now()
 ) {
     val role: UserRole get() = configuration.role
@@ -98,23 +115,20 @@ data class DashboardUiState(
             }
             return parts.joinToString(" · ").ifEmpty { "Nothing due today" }
         }
-    /** Open tasks imported from Notion, in the same order as [priorities]. */
-    val notionTasks: List<WorkItem>
-        get() = priorities.filter { it.source?.application == NotionTasks.SOURCE_NAME }
-
     /** Priorities that started in DailyMind; Notion tasks get their own section. */
     val ownPriorities: List<WorkItem>
         get() = priorities.filter { it.source?.application != NotionTasks.SOURCE_NAME }
 
     val hasWorkContent: Boolean
-        get() = priorities.isNotEmpty() || todaySchedule.isNotEmpty() || recentInformation.isNotEmpty()
+        get() = priorities.isNotEmpty() || todaySchedule.isNotEmpty() || recentInformation.isNotEmpty() || important.isNotEmpty()
 }
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     preferencesRepository: AppPreferencesRepository,
     private val productivityRepository: ProductivityRepository,
-    private val demoModeController: DemoModeController
+    private val demoModeController: DemoModeController,
+    private val inboxRepository: InboxRepository
 ) : ViewModel() {
 
     private val isRefreshing = MutableStateFlow(false)
@@ -124,9 +138,11 @@ class DashboardViewModel @Inject constructor(
         productivityRepository.observeTasks(),
         productivityRepository.observeEvents(),
         demoModeController.isEnabled,
-        isRefreshing
-    ) { preferences, tasks, events, isDemo, refreshing ->
-        buildUiState(preferences, tasks, events, isDemo, refreshing)
+        combine(isRefreshing, inboxRepository.items) { refreshing, inbox -> refreshing to inbox }
+    ) { preferences, tasks, events, isDemo, (refreshing, inbox) ->
+        val state = buildUiState(preferences, tasks, events, isDemo, refreshing)
+        if (state.isShowingDemoData) state
+        else state.copy(important = ImportantPicker.pick(state.priorities, inbox, System.currentTimeMillis()))
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -139,13 +155,22 @@ class DashboardViewModel @Inject constructor(
     init {
         // Quietly push anything saved offline and pull the latest server data when Today opens.
         // No loading state here: if the backend is unreachable the local data stays on screen.
-        viewModelScope.launch { productivityRepository.syncWithBackend() }
+        viewModelScope.launch {
+            productivityRepository.syncWithBackend()
+            loadInbox()
+        }
+    }
+
+    /** Important email lives on the server; Today shows the latest list Inbox also uses. */
+    private suspend fun loadInbox() {
+        if (productivityRepository.hasBackendSession()) runCatching { inboxRepository.list() }
     }
 
     fun refreshDashboard() {
         viewModelScope.launch {
             isRefreshing.value = true
             productivityRepository.syncWithBackend()
+            loadInbox()
             isRefreshing.value = false
         }
     }

@@ -1,5 +1,10 @@
 package com.dailymind.app.feature.assistant
 
+import androidx.compose.material3.IconButton
+import com.composables.icons.lucide.ClipboardPaste
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -100,9 +105,17 @@ fun AssistantScreen(
     onRetry: (ChatMessage) -> Unit,
     onClear: () -> Unit,
     onOpenSettings: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onDraftConsumed: () -> Unit = {}
 ) {
     var input by rememberSaveable { mutableStateOf("") }
+    // Shared text that couldn't be sent straight away lands in the composer.
+    LaunchedEffect(state.draft) {
+        state.draft?.let {
+            input = it
+            onDraftConsumed()
+        }
+    }
     val listState = rememberLazyListState()
     val send = {
         if (input.isNotBlank()) {
@@ -181,7 +194,7 @@ fun AssistantScreen(
             state.aiPaused -> NoticeBar("AI is paused. The assistant is off until you turn AI back on.", "Settings", onOpenSettings)
             else -> InputBar(
                 value = input,
-                onValueChange = { input = it.take(2000) },
+                onValueChange = { input = it.take(ASSISTANT_MAX_CHARS) },
                 onSend = send,
                 sending = state.isThinking
             )
@@ -200,7 +213,7 @@ private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, mod
         Text("Ask about your day", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(DailyMindSpacing.xs))
         Text(
-            "Answers come only from your tasks and calendar. Changes wait for your OK.",
+            "Ask about your tasks and calendar, or paste a message to turn it into reminders. Changes wait for your OK.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -365,6 +378,7 @@ private fun ThinkingDots() {
 
 @Composable
 private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () -> Unit, sending: Boolean) {
+    val context = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
             modifier = Modifier
@@ -376,7 +390,17 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
-                placeholder = { Text("Ask or tell DailyMind…") },
+                placeholder = { Text("Ask, or paste a message…") },
+                // Paste a message, email or notice; the assistant turns it into tasks and events.
+                leadingIcon = if (value.isEmpty()) {
+                    {
+                        IconButton(onClick = { clipboardText(context)?.let { onValueChange(it) } }) {
+                            Icon(Lucide.ClipboardPaste, contentDescription = "Paste", modifier = Modifier.size(20.dp))
+                        }
+                    }
+                } else {
+                    null
+                },
                 modifier = Modifier.weight(1f),
                 shape = MaterialTheme.shapes.medium,
                 colors = DailyMindFieldDefaults.outlinedColors(),
@@ -414,4 +438,11 @@ private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)
             }
         }
     }
+}
+
+private fun clipboardText(context: Context): String? {
+    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
+    val clip = clipboard.primaryClip ?: return null
+    if (clip.itemCount == 0) return null
+    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
 }

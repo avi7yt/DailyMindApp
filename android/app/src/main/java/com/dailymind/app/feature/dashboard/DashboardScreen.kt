@@ -56,6 +56,10 @@ import com.composables.icons.lucide.FlaskConical
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
+import com.dailymind.app.core.notion.NotionTasks
+import com.dailymind.app.core.model.SourceReference
+import com.composables.icons.lucide.NotebookText
+import com.composables.icons.lucide.Mail
 import com.composables.icons.lucide.MessagesSquare
 import com.composables.icons.lucide.Sun
 import com.dailymind.app.core.model.CalendarScheduleItem
@@ -289,7 +293,20 @@ private fun DashboardContent(
     onAskAiClick: () -> Unit,
     onOpenProfileClick: () -> Unit
 ) {
-    // Week stats live on Profile and connected apps in Settings.
+    // Week stats live on Profile and connected apps in Settings. What needs attention now leads.
+    ImportantSection(
+        items = uiState.important,
+        onEmailClick = onOpenInboxClick,
+        onNotionClick = { item ->
+            onItemClick(
+                SelectedSourcePayload(
+                    title = item.title,
+                    detail = item.meta,
+                    source = SourceReference(application = NotionTasks.SOURCE_NAME, originalUrl = item.url)
+                )
+            )
+        }
+    )
     if (!uiState.hasWorkContent) {
         TodayEmptyState()
         return
@@ -301,12 +318,6 @@ private fun DashboardContent(
             DashboardSection.PRIORITIES -> {
                 PrioritiesSection(
                     priorities = uiState.ownPriorities,
-                    onItemClick = onItemClick,
-                    onOpenWorkClick = onOpenWorkClick
-                )
-                // Tasks imported from Notion sit right under the user's own priorities.
-                NotionSection(
-                    tasks = uiState.notionTasks,
                     onItemClick = onItemClick,
                     onOpenWorkClick = onOpenWorkClick
                 )
@@ -543,33 +554,63 @@ private fun PrioritiesSection(
     }
 }
 
-/** Open tasks imported from the Notion database the user picked, soonest first. */
+/**
+ * "Important": at most five things that need the user now (email deadlines, urgent Notion tasks,
+ * fresh important email). Everything else from email and Notion lives in Inbox.
+ */
 @Composable
-private fun NotionSection(
-    tasks: List<WorkItem>,
-    onItemClick: (SelectedSourcePayload) -> Unit,
-    onOpenWorkClick: () -> Unit
+private fun ImportantSection(
+    items: List<ImportantItem>,
+    onEmailClick: () -> Unit,
+    onNotionClick: (ImportantItem) -> Unit
 ) {
-    if (tasks.isEmpty()) return
+    if (items.isEmpty()) return
     SlipSection(
-        title = "From Notion",
-        trailing = {
-            if (tasks.size > NOTION_LIMIT) {
-                TextButton(onClick = onOpenWorkClick) { Text("View all ${tasks.size}") }
-            } else {
-                Text(
-                    tasks.size.toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        title = "Important",
+        trailing = { TextButton(onClick = onEmailClick) { Text("Open Inbox") } }
+    ) {
+        DailyMindListCard(items) { item ->
+            Surface(
+                onClick = { if (item.source == ImportantSource.EMAIL) onEmailClick() else onNotionClick(item) },
+                modifier = Modifier.fillMaxWidth(),
+                color = Color.Transparent
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp)
+                        .padding(start = DailyMindSpacing.md, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
+                ) {
+                    Icon(
+                        if (item.source == ImportantSource.EMAIL) Lucide.Mail else Lucide.NotebookText,
+                        contentDescription = if (item.source == ImportantSource.EMAIL) "Email" else "Notion",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            item.title,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            item.meta,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (item.urgent) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    item.dueAtEpochMs?.let { due -> Postmark(epochMs = due, urgent = item.urgent) }
+                }
             }
         }
-    ) {
-        DailyMindListCard(tasks.take(NOTION_LIMIT)) { task -> TaskSlip(task, onItemClick) }
     }
 }
-
-private const val NOTION_LIMIT = 5
 
 /** A task row: the postmark carries the due date, so the meta line only adds priority and status. */
 @Composable

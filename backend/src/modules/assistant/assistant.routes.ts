@@ -29,9 +29,10 @@ const assistantLimiter = rateLimit({
 });
 
 const askSchema = z.object({
-  message: z.string().trim().min(1, 'Ask something').max(2000),
+  // Long enough for a pasted email or notice.
+  message: z.string().trim().min(1, 'Ask something').max(6000),
   history: z
-    .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(4000) }))
+    .array(z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(6000) }))
     .max(20)
     .default([]),
   timezone: z.string().max(64).optional(),

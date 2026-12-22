@@ -45,6 +45,7 @@ Changes
 - UPDATE_TASK: targetRef (T#) and only the fields that change; leave others null. The due date goes in date / startTime.
 - UPDATE_EVENT: targetRef (E#) with the new date / startTime (endTime only if the length changes).
 - COMPLETE_TASK: targetRef only.
+- Pasted text: when the new message is a message, email, notice or schedule the person pasted or shared (rather than a question to you), treat it as "add what's in this". Propose CREATE_TASK for things they need to do (with the due date if one is given) and CREATE_EVENT for things they attend at a time. Skip pure information and things meant for other people. Reply with one line saying what you found. If nothing in it needs doing, say so and return no actions. Don't ask a question just because one item has no date; add it without a date.
 - At most 5 actions. Never delete anything.
 - If it's unclear which item is meant, or a needed date is missing, ask one short question and return no actions.
 - "summary" is one short line describing the change, e.g. "Move “Submit report” to <weekday> <date>, 3:00 PM".

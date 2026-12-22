@@ -1,69 +1,79 @@
 package com.dailymind.app.feature.inbox
 
-import android.content.Context
 import android.util.Log
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.dailymind.app.core.datastore.AppPreferencesRepository
-import com.dailymind.app.core.inbox.AiUnavailableException
-import com.dailymind.app.core.inbox.InboxNotifications
+import com.dailymind.app.core.database.TaskPriorityEntity
+import com.dailymind.app.core.database.TaskStatusEntity
 import com.dailymind.app.core.inbox.InboxRepository
-import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.core.inbox.SuggestionKind
 import com.dailymind.app.core.inbox.kindEnum
 import com.dailymind.app.core.network.ExtractionDto
 import com.dailymind.app.core.network.InboxItemDto
+import com.dailymind.app.core.notion.NotionTasks
+import com.dailymind.app.data.repository.ProductivityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
 import javax.inject.Inject
 
+enum class InboxFilter(val label: String) { ALL("All"), EMAIL("Email"), NOTION("Notion") }
+
+/** An open task imported from Notion, as Inbox lists it. */
+data class NotionRow(
+    val id: String,
+    val title: String,
+    val dueAtEpochMs: Long?,
+    val isOverdue: Boolean,
+    val inProgress: Boolean,
+    val priority: TaskPriorityEntity,
+    val url: String?
+)
+
 data class InboxUiState(
     val isLoading: Boolean = true,
-    /** Pull-to-refresh: checking Gmail and reloading the list. */
+    /** Pull-to-refresh: checking Gmail and Notion, then reloading. */
     val isRefreshing: Boolean = false,
-    /** null until the server has answered. */
-    val aiAvailable: Boolean? = null,
-    val aiPaused: Boolean = false,
     val isOffline: Boolean = false,
-    val draft: String = "",
-    val isCapturing: Boolean = false,
     val items: List<InboxItemDto> = emptyList(),
+    val notion: List<NotionRow> = emptyList(),
+    /** null until the server has answered. */
+    val gmailConnected: Boolean? = null,
+    val notionConnected: Boolean? = null,
+    val filter: InboxFilter = InboxFilter.ALL,
     /** Suggestion or inbox-item ids with a request in flight. */
     val busyIds: Set<String> = emptySet()
 ) {
     /** Important emails from Gmail, newest first; each stays until the user dismisses it. */
     val emails: List<InboxItemDto>
         get() = items.filter { it.sourceType == "GMAIL" }
-    val toReview: List<InboxItemDto>
+
+    /** Suggestions from text pasted before the Assistant took that over, still waiting for review. */
+    val pasted: List<InboxItemDto>
         get() = items.filter { item ->
             item.sourceType != "GMAIL" && (
                 item.processingStatus == "FAILED" ||
                     item.extractions.any { it.reviewStatus == "PENDING_REVIEW" }
                 )
         }
-    val earlier: List<InboxItemDto>
-        get() = items.filter { it.sourceType != "GMAIL" && it !in toReview && it.processingStatus == "COMPLETED" }
+
+    val showEmail: Boolean get() = filter != InboxFilter.NOTION
+    val showNotion: Boolean get() = filter != InboxFilter.EMAIL
+    val nothingConnected: Boolean get() = gmailConnected == false && notionConnected == false
 }
 
 @HiltViewModel
 class InboxViewModel @Inject constructor(
-    @ApplicationContext private val appContext: Context,
     private val repository: InboxRepository,
-    private val preferencesRepository: AppPreferencesRepository,
-    private val sharedTextBus: SharedTextBus
+    private val productivityRepository: ProductivityRepository
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(InboxUiState())
@@ -74,28 +84,44 @@ class InboxViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            preferencesRepository.preferencesFlow.collect { prefs ->
-                _state.update { it.copy(aiPaused = prefs.aiPaused) }
-            }
+            repository.items.collect { items -> _state.update { it.copy(items = items) } }
         }
         viewModelScope.launch {
-            refresh()
-            // Text shared from another app: capture it straight away (it was an explicit action).
-            sharedTextBus.sharedText.collect { text ->
-                if (text != null) {
-                    sharedTextBus.consumeSharedText()
-                    _state.update { it.copy(draft = text) }
-                    capture(shared = true)
-                }
+            productivityRepository.observeTasks().collect { tasks ->
+                val now = System.currentTimeMillis()
+                val rows = tasks.map { it.task }
+                    .filter {
+                        it.deletedAtEpochMs == null &&
+                            (it.status == TaskStatusEntity.TODO || it.status == TaskStatusEntity.IN_PROGRESS) &&
+                            NotionTasks.isFromNotion(it.description)
+                    }
+                    .sortedWith(compareBy(nullsLast()) { it.dueAtEpochMs })
+                    .map {
+                        NotionRow(
+                            id = it.id,
+                            title = it.title,
+                            dueAtEpochMs = it.dueAtEpochMs,
+                            isOverdue = it.dueAtEpochMs != null && it.dueAtEpochMs < now,
+                            inProgress = it.status == TaskStatusEntity.IN_PROGRESS,
+                            priority = it.priority,
+                            url = NotionTasks.pageUrl(it.description)
+                        )
+                    }
+                _state.update { it.copy(notion = rows) }
             }
         }
+        refresh()
+    }
+
+    fun setFilter(filter: InboxFilter) {
+        _state.update { it.copy(filter = filter) }
     }
 
     fun refresh() {
         viewModelScope.launch { load() }
     }
 
-    /** Pull-to-refresh: checks recent Gmail first (when connected), then reloads the list. */
+    /** Pull-to-refresh: checks recent Gmail and Notion first, then reloads the list. */
     fun pullRefresh() {
         if (_state.value.isRefreshing) return
         viewModelScope.launch {
@@ -107,6 +133,8 @@ class InboxViewModel @Inject constructor(
             } else {
                 null
             }
+            // Pulls Notion changes too (the server imports them during sync).
+            productivityRepository.syncWithBackend()
             load()
             _state.update { it.copy(isRefreshing = false) }
             when {
@@ -119,97 +147,42 @@ class InboxViewModel @Inject constructor(
     }
 
     private suspend fun load() {
-        _state.update { it.copy(isLoading = it.items.isEmpty()) }
-        runCatching {
-            val available = repository.aiEnabled()
-            val items = repository.list()
-            available to items
-        }.onSuccess { (available, items) ->
-            _state.update { it.copy(isLoading = false, isOffline = false, aiAvailable = available, items = items) }
-        }.onFailure { error ->
-            Log.w(TAG, "Inbox refresh failed", error)
-            _state.update { it.copy(isLoading = false, isOffline = error is IOException || !repository.hasSession()) }
-        }
-    }
-
-    fun onDraftChanged(value: String) {
-        _state.update { it.copy(draft = value.take(MAX_CHARS)) }
-    }
-
-    fun capture(shared: Boolean = false) {
-        val current = _state.value
-        val text = current.draft.trim()
-        if (text.isEmpty() || current.isCapturing) return
-        if (current.aiPaused) {
-            _messages.tryEmit("AI is paused. Turn it on to find tasks.")
+        if (!repository.hasSession()) {
+            _state.update { it.copy(isLoading = false, isOffline = true) }
             return
         }
-        viewModelScope.launch {
-            _state.update { it.copy(isCapturing = true) }
-            val timezone = preferencesRepository.preferencesFlow.first().timezone
-            runCatching { repository.capture(text, shared, timezone) }
-                .onSuccess { item ->
-                    _state.update {
-                        it.copy(isCapturing = false, draft = "", items = listOf(item) + it.items.filterNot { old -> old.id == item.id })
-                    }
-                    val found = item.extractions.count { e -> e.reviewStatus == "PENDING_REVIEW" }
-                    when {
-                        item.processingStatus == "FAILED" -> Unit // shown on the card with Retry
-                        found == 0 -> _messages.tryEmit("No tasks or events found")
-                        !isAppInForeground() -> notifyFound(found)
-                    }
+        _state.update { it.copy(isLoading = it.items.isEmpty() && it.notion.isEmpty()) }
+        val connections = repository.connections()
+        runCatching { repository.list() }
+            .onSuccess {
+                _state.update {
+                    it.copy(
+                        isLoading = false,
+                        isOffline = false,
+                        gmailConnected = connections?.first ?: it.gmailConnected,
+                        notionConnected = connections?.second ?: it.notionConnected
+                    )
                 }
-                .onFailure { error ->
-                    Log.w(TAG, "Capture failed", error)
-                    _state.update { it.copy(isCapturing = false) }
-                    if (error is AiUnavailableException) _state.update { it.copy(aiAvailable = false) }
-                    _messages.tryEmit(errorText(error))
-                }
-        }
+            }
+            .onFailure { error ->
+                Log.w(TAG, "Inbox refresh failed", error)
+                _state.update { it.copy(isLoading = false, isOffline = error is IOException) }
+            }
     }
 
-    fun retry(item: InboxItemDto) = withBusy(item.id) {
-        val updated = repository.retry(item.id)
-        replaceItem(updated)
-    }
+    fun retry(item: InboxItemDto) = withBusy(item.id) { repository.retry(item.id) }
 
-    fun delete(item: InboxItemDto) = withBusy(item.id) {
-        repository.delete(item.id)
-        _state.update { s -> s.copy(items = s.items.filterNot { it.id == item.id }) }
-    }
+    fun delete(item: InboxItemDto) = withBusy(item.id) { repository.delete(item.id) }
 
     fun approve(extraction: ExtractionDto) = withBusy(extraction.id) {
         repository.approve(extraction)
-        markReviewed(extraction, "APPROVED")
         _messages.tryEmit(
             if (extraction.kindEnum == SuggestionKind.EVENT && extraction.suggestedDate != null) "Added to Calendar"
-            else "Added to Work"
+            else "Reminder set"
         )
     }
 
-    fun dismiss(extraction: ExtractionDto) = withBusy(extraction.id) {
-        repository.dismiss(extraction)
-        markReviewed(extraction, "REJECTED")
-    }
-
-    fun resumeAi() {
-        viewModelScope.launch { preferencesRepository.setAiPaused(false) }
-    }
-
-    private fun markReviewed(extraction: ExtractionDto, status: String) {
-        _state.update { s ->
-            s.copy(items = s.items.map { item ->
-                if (item.id != extraction.inboxItemId) item
-                else item.copy(extractions = item.extractions.map {
-                    if (it.id == extraction.id) it.copy(reviewStatus = status) else it
-                })
-            })
-        }
-    }
-
-    private fun replaceItem(updated: InboxItemDto) {
-        _state.update { s -> s.copy(items = s.items.map { if (it.id == updated.id) updated else it }) }
-    }
+    fun dismiss(extraction: ExtractionDto) = withBusy(extraction.id) { repository.dismiss(extraction) }
 
     private fun withBusy(id: String, block: suspend () -> Unit) {
         if (id in _state.value.busyIds) return
@@ -223,25 +196,13 @@ class InboxViewModel @Inject constructor(
         }
     }
 
-    private suspend fun notifyFound(count: Int) {
-        if (preferencesRepository.preferencesFlow.first().notificationPreferences.newTasksFoundEnabled) {
-            InboxNotifications.showFound(appContext, count)
-        }
-    }
-
-    private fun isAppInForeground(): Boolean =
-        ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)
-
     private fun errorText(error: Throwable): String = when {
-        error is AiUnavailableException -> "AI capture isn't set up on the server yet."
         error is IOException -> "Can't reach DailyMind. Check your connection."
-        error is HttpException && error.code() == 429 -> "Too many captures. Try again in a few minutes."
         error is HttpException && error.code() == 401 -> "Please sign in again."
         else -> "Something went wrong. Try again."
     }
 
     private companion object {
         const val TAG = "DailyMindInbox"
-        const val MAX_CHARS = 20_000
     }
 }

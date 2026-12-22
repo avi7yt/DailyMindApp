@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailymind.app.core.assistant.AssistantActionApplier
 import com.dailymind.app.core.datastore.AppPreferencesRepository
+import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.core.network.AssistantActionDto
 import com.dailymind.app.core.network.AssistantAskRequest
 import com.dailymind.app.core.network.ChatTurnDto
@@ -21,6 +22,9 @@ import java.io.IOException
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
+
+/** Matches the server limit: long enough for a pasted email or notice. */
+const val ASSISTANT_MAX_CHARS = 6000
 
 enum class ActionState { PENDING, APPLYING, APPLIED, DISMISSED, FAILED }
 
@@ -40,7 +44,9 @@ data class AssistantUiState(
     val messages: List<ChatMessage> = emptyList(),
     val isThinking: Boolean = false,
     val aiPaused: Boolean = false,
-    val signedIn: Boolean = true
+    val signedIn: Boolean = true,
+    /** Shared text that couldn't be sent straight away (AI paused or busy): goes into the composer. */
+    val draft: String? = null
 )
 
 @HiltViewModel
@@ -48,7 +54,8 @@ class AssistantViewModel @Inject constructor(
     private val api: DailyMindApiService,
     private val applier: AssistantActionApplier,
     private val productivityRepository: ProductivityRepository,
-    preferencesRepository: AppPreferencesRepository
+    preferencesRepository: AppPreferencesRepository,
+    private val sharedTextBus: SharedTextBus
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AssistantUiState(signedIn = productivityRepository.hasBackendSession()))
@@ -58,6 +65,20 @@ class AssistantViewModel @Inject constructor(
         viewModelScope.launch {
             preferencesRepository.preferencesFlow.collect { prefs -> _state.update { it.copy(aiPaused = prefs.aiPaused) } }
         }
+        // Text shared from another app (an explicit action): ask about it straight away.
+        viewModelScope.launch {
+            sharedTextBus.sharedText.collect { shared ->
+                val text = shared?.trim()?.take(ASSISTANT_MAX_CHARS) ?: return@collect
+                sharedTextBus.consumeSharedText()
+                val current = _state.value
+                if (current.signedIn && !current.aiPaused && !current.isThinking) ask(text)
+                else _state.update { it.copy(draft = text) }
+            }
+        }
+    }
+
+    fun consumeDraft() {
+        _state.update { it.copy(draft = null) }
     }
 
     fun ask(rawText: String) {
