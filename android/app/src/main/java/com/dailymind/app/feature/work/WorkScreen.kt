@@ -21,6 +21,9 @@ import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import com.dailymind.app.core.time.DueLabels
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -121,6 +124,7 @@ fun WorkScreen(
     onCreateTask: (String, String?, TaskPriorityEntity, TaskStatusEntity, Long?, String?, String, List<String>, List<NewReminderDraft>) -> Unit,
     onUpdateTask: (String, String, String?, TaskPriorityEntity, TaskStatusEntity, Long?, String?, String) -> Unit,
     onToggleTaskCompleted: (TaskEntity) -> Unit,
+    onSetTaskStatus: (TaskEntity, TaskStatusEntity) -> Unit,
     onDeleteTask: (String) -> Unit,
     onAddSubtask: (String, String) -> Unit,
     onToggleSubtask: (SubtaskEntity) -> Unit,
@@ -179,10 +183,11 @@ fun WorkScreen(
                     horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
                 ) {
                     TaskFilterOption.entries.forEach { option ->
+                        val count = uiState.filterCounts[option] ?: 0
                         DailyMindFilterChip(
                             selected = uiState.selectedFilter == option,
                             onClick = { onFilterSelected(option) },
-                            label = { Text(option.label) }
+                            label = { Text(if (count > 0) "${option.label} $count" else option.label) }
                         )
                     }
                 }
@@ -236,7 +241,9 @@ fun WorkScreen(
                         TaskSlip(
                             relation = relation,
                             timezone = uiState.timezone,
+                            nowMs = uiState.nowMs,
                             onToggleComplete = { onToggleTaskCompleted(relation.task) },
+                            onSetStatus = { onSetTaskStatus(relation.task, it) },
                             onClick = { editingTaskId = relation.task.id }
                         )
                     }
@@ -277,16 +284,25 @@ fun WorkScreen(
                             }
                         }
                     }
-                } else if (uiState.searchQuery.isNotBlank() || uiState.selectedFilter != TaskFilterOption.ALL) {
+                } else if (uiState.searchQuery.isNotBlank() || uiState.selectedFilter != TaskFilterOption.CURRENT) {
                     DailyMindEmptyState(
                         icon = Lucide.Search,
                         title = "No matching tasks",
                         description = "Try another search or filter.",
-                        actionLabel = "Show all tasks",
+                        actionLabel = "Show current tasks",
                         onAction = {
                             onSearchQueryChanged("")
-                            onFilterSelected(TaskFilterOption.ALL)
+                            onFilterSelected(TaskFilterOption.CURRENT)
                         }
+                    )
+                } else if (uiState.filterCounts.values.any { it > 0 }) {
+                    // Everything is finished: the list is clear, the history is under Done.
+                    DailyMindEmptyState(
+                        icon = Lucide.Check,
+                        title = "All clear",
+                        description = "Nothing open right now. Finished tasks are under Done and Cancelled.",
+                        actionLabel = "Show done",
+                        onAction = { onFilterSelected(TaskFilterOption.COMPLETED) }
                     )
                 } else {
                     DailyMindEmptyState(
@@ -369,28 +385,31 @@ fun WorkScreen(
 }
 
 /**
- * A task row: checkbox, title, one meta line, and the due time stamped as a postmark.
- * Overdue and urgent work stamps in post-box red; finished work drops the stamp.
+ * A task row: checkbox, title, a colored status badge with one meta line, and the due time as a postmark.
+ * Long press opens a quick status menu; tap opens the editor.
  */
 @Composable
 private fun TaskSlip(
     relation: TaskWithRelations,
     timezone: String,
+    nowMs: Long,
     onToggleComplete: () -> Unit,
+    onSetStatus: (TaskStatusEntity) -> Unit,
     onClick: () -> Unit
 ) {
     val task = relation.task
-    val isDone = task.status == TaskStatusEntity.COMPLETED
     val zone = remember(timezone) {
         runCatching { ZoneId.of(timezone) }.getOrElse { ZoneId.of("Asia/Kolkata") }
     }
-    val isOverdue = !isDone && task.dueAtEpochMs != null && task.dueAtEpochMs < System.currentTimeMillis()
-    val urgent = isOverdue || task.priority == TaskPriorityEntity.URGENT
+    val status = TaskDisplayStatus.of(task, nowMs, zone)
+    val isDone = status == TaskDisplayStatus.DONE
+    val isCancelled = status == TaskDisplayStatus.CANCELLED
+    val urgent = status == TaskDisplayStatus.OVERDUE || (status.isOpen && task.priority == TaskPriorityEntity.URGENT)
     val completedSubtasks = relation.subtasks.count { it.isCompleted }
+    var menuOpen by remember { mutableStateOf(false) }
+    val haptics = LocalHapticFeedback.current
 
     val meta = listOfNotNull(
-        if (isOverdue) "Overdue" else null,
-        if (task.dueAtEpochMs == null && !isDone) "No due date" else null,
         when (task.priority) {
             TaskPriorityEntity.URGENT -> "Urgent"
             TaskPriorityEntity.HIGH -> "High priority"
@@ -402,10 +421,17 @@ private fun TaskSlip(
         relation.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" }
     ).joinToString(" · ")
 
-    Surface(
-        onClick = onClick,
-        modifier = Modifier.fillMaxWidth(),
-        color = Color.Transparent
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = onClick,
+                onLongClickLabel = "Change status",
+                onLongClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    menuOpen = true
+                }
+            )
     ) {
         Row(
             modifier = Modifier
@@ -420,25 +446,31 @@ private fun TaskSlip(
             )
             Column(
                 modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
                     text = task.title,
                     style = MaterialTheme.typography.bodyLarge.copy(
-                        textDecoration = if (isDone) TextDecoration.LineThrough else TextDecoration.None
+                        textDecoration = if (isDone || isCancelled) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (isDone) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    color = if (status.isOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                if (meta.isNotEmpty()) {
-                    Text(
-                        text = meta,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isOverdue) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+                ) {
+                    TaskStatusBadge(status)
+                    if (meta.isNotEmpty()) {
+                        Text(
+                            text = meta,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
                 if (task.syncState != SyncState.SYNCED) {
                     Text(
@@ -448,9 +480,37 @@ private fun TaskSlip(
                     )
                 }
             }
-            if (!isDone && task.dueAtEpochMs != null) {
+            if (status.isOpen && task.dueAtEpochMs != null) {
                 Spacer(Modifier.width(DailyMindSpacing.sm))
                 Postmark(epochMs = task.dueAtEpochMs, urgent = urgent, zone = zone)
+            }
+        }
+
+        DropdownMenu(
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false },
+            containerColor = DailyMindTheme.colors.cardSurface,
+            border = DailyMindTheme.cardBorder,
+            shape = ButtonShape
+        ) {
+            TaskStatusEntity.entries.forEach { option ->
+                val shown = when (option) {
+                    TaskStatusEntity.TODO -> TaskDisplayStatus.of(task.copy(status = TaskStatusEntity.TODO), nowMs, zone)
+                    TaskStatusEntity.IN_PROGRESS -> TaskDisplayStatus.IN_PROGRESS
+                    TaskStatusEntity.COMPLETED -> TaskDisplayStatus.DONE
+                    TaskStatusEntity.CANCELLED -> TaskDisplayStatus.CANCELLED
+                }
+                DropdownMenuItem(
+                    text = { Text(if (option == TaskStatusEntity.TODO) "Not started (${shown.label})" else shown.label) },
+                    leadingIcon = { StatusDot(statusColors(shown).content, Modifier.size(10.dp)) },
+                    trailingIcon = if (task.status == option) {
+                        { Icon(Lucide.Check, contentDescription = "Current", modifier = Modifier.size(16.dp)) }
+                    } else null,
+                    onClick = {
+                        menuOpen = false
+                        onSetStatus(option)
+                    }
+                )
             }
         }
     }
@@ -568,7 +628,7 @@ private fun TaskEditorSheet(
                         label = {
                             Text(
                                 when (s) {
-                                    TaskStatusEntity.TODO -> "Todo"
+                                    TaskStatusEntity.TODO -> "To do"
                                     TaskStatusEntity.IN_PROGRESS -> "In progress"
                                     TaskStatusEntity.COMPLETED -> "Completed"
                                     TaskStatusEntity.CANCELLED -> "Cancelled"
@@ -577,6 +637,25 @@ private fun TaskEditorSheet(
                         }
                     )
                 }
+            }
+
+            // Show the badge the task will get, and why: To do turns Active on its due day.
+            val previewStatus = TaskDisplayStatus.of(
+                (existing?.task ?: placeholderTask).copy(status = status, dueAtEpochMs = dueAtMs),
+                System.currentTimeMillis(),
+                zone
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+            ) {
+                Text("Shows as", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                TaskStatusBadge(previewStatus)
+                Text(
+                    TaskDisplayStatus.explain(previewStatus),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
 
             Row(
@@ -859,3 +938,11 @@ private fun TaskEditorSheet(
         )
     }
 }
+
+/** Stand-in for a task that isn't saved yet, only used to preview its badge. */
+private val placeholderTask = TaskEntity(
+    id = "",
+    title = "",
+    createdAtEpochMs = 0L,
+    updatedAtEpochMs = 0L
+)

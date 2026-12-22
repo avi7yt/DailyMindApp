@@ -26,14 +26,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.ZoneId
 import javax.inject.Inject
 
+/** Current is the default: open work plus what was finished today. Finished tasks live in Done and Cancelled. */
 enum class TaskFilterOption(val label: String) {
-    ALL("All"),
+    CURRENT("Current"),
     ACTIVE("Active"),
+    UPCOMING("Upcoming"),
     IN_PROGRESS("In progress"),
-    COMPLETED("Completed"),
-    CANCELLED("Cancelled")
+    COMPLETED("Done"),
+    CANCELLED("Cancelled");
+
+    fun matches(task: TaskEntity, status: TaskDisplayStatus, nowMs: Long): Boolean = when (this) {
+        CURRENT -> task.isCurrent(nowMs)
+        // Needs attention now: due today or already late.
+        ACTIVE -> status == TaskDisplayStatus.ACTIVE || status == TaskDisplayStatus.OVERDUE
+        UPCOMING -> status == TaskDisplayStatus.UPCOMING || status == TaskDisplayStatus.TODO
+        IN_PROGRESS -> status == TaskDisplayStatus.IN_PROGRESS
+        COMPLETED -> status == TaskDisplayStatus.DONE
+        CANCELLED -> status == TaskDisplayStatus.CANCELLED
+    }
 }
 
 enum class TaskSortOption(val label: String) {
@@ -46,7 +59,11 @@ data class WorkUiState(
     val role: UserRole = UserRole.STUDENT,
     val timezone: String = "Asia/Kolkata",
     val searchQuery: String = "",
-    val selectedFilter: TaskFilterOption = TaskFilterOption.ALL,
+    val selectedFilter: TaskFilterOption = TaskFilterOption.CURRENT,
+    /** Tasks per filter, before search, for the chip counts. */
+    val filterCounts: Map<TaskFilterOption, Int> = emptyMap(),
+    /** Taken when the list was built, so badges and filters agree. */
+    val nowMs: Long = System.currentTimeMillis(),
     val selectedSort: TaskSortOption = TaskSortOption.DUE_DATE,
     val tasks: List<TaskWithRelations> = emptyList(),
     val demoItems: List<WorkItem> = emptyList(),
@@ -64,7 +81,7 @@ class WorkViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val queryState = MutableStateFlow("")
-    private val filterState = MutableStateFlow(TaskFilterOption.ALL)
+    private val filterState = MutableStateFlow(TaskFilterOption.CURRENT)
     private val sortState = MutableStateFlow(TaskSortOption.DUE_DATE)
     private val syncState = MutableStateFlow(false)
     private val errorState = MutableStateFlow<String?>(null)
@@ -89,17 +106,16 @@ class WorkViewModel @Inject constructor(
         val syncing = values[6] as Boolean
         val error = values[7] as String?
 
+        val nowMs = System.currentTimeMillis()
+        val zone = runCatching { ZoneId.of(prefs.timezone.ifBlank { "Asia/Kolkata" }) }.getOrElse { ZoneId.of("Asia/Kolkata") }
+        val statuses = allTasks.associate { it.task.id to TaskDisplayStatus.of(it.task, nowMs, zone) }
+        fun statusOf(rel: TaskWithRelations) = statuses.getValue(rel.task.id)
+        val counts = TaskFilterOption.entries.associateWith { option ->
+            allTasks.count { option.matches(it.task, statusOf(it), nowMs) }
+        }
+
         val filtered = allTasks
-            .filter { rel ->
-                when (filter) {
-                    TaskFilterOption.ALL -> true
-                    TaskFilterOption.ACTIVE ->
-                        rel.task.status == TaskStatusEntity.TODO || rel.task.status == TaskStatusEntity.IN_PROGRESS
-                    TaskFilterOption.IN_PROGRESS -> rel.task.status == TaskStatusEntity.IN_PROGRESS
-                    TaskFilterOption.COMPLETED -> rel.task.status == TaskStatusEntity.COMPLETED
-                    TaskFilterOption.CANCELLED -> rel.task.status == TaskStatusEntity.CANCELLED
-                }
-            }
+            .filter { rel -> filter.matches(rel.task, statusOf(rel), nowMs) }
             .filter { rel ->
                 if (query.isBlank()) true
                 else {
@@ -124,12 +140,16 @@ class WorkViewModel @Inject constructor(
                     TaskSortOption.UPDATED -> list.sortedByDescending { it.task.updatedAtEpochMs }
                 }
             }
+            // In Current, today's finished tasks sink below the open ones.
+            .let { list -> if (filter == TaskFilterOption.CURRENT) list.sortedBy { !statusOf(it).isOpen } else list }
 
         WorkUiState(
             role = prefs.role,
             timezone = prefs.timezone,
             searchQuery = query,
             selectedFilter = filter,
+            filterCounts = counts,
+            nowMs = nowMs,
             selectedSort = sort,
             tasks = filtered,
             demoItems = if (allTasks.isEmpty() && isDemo) RoleDemoCatalog.workItemsFor(prefs.role) else emptyList(),
@@ -223,6 +243,23 @@ class WorkViewModel @Inject constructor(
                 dueAtEpochMs = dueAtEpochMs,
                 category = category,
                 tags = tagsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+            )
+        }
+    }
+
+    /** Quick status change from a long press, keeping everything else as it is. */
+    fun setTaskStatus(task: TaskEntity, status: TaskStatusEntity) {
+        if (task.status == status) return
+        viewModelScope.launch {
+            repository.updateTask(
+                taskId = task.id,
+                title = task.title,
+                description = task.description,
+                priority = task.priority,
+                status = status,
+                dueAtEpochMs = task.dueAtEpochMs,
+                category = task.category,
+                tags = task.tagsCsv.split(",").map { it.trim() }.filter { it.isNotEmpty() }
             )
         }
     }

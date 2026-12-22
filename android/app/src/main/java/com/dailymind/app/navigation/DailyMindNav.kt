@@ -341,6 +341,7 @@ fun DailyMindAppShell(
                                         onCreateTask = workViewModel::createTask,
                                         onUpdateTask = workViewModel::updateTask,
                                         onToggleTaskCompleted = workViewModel::toggleTaskCompleted,
+                                        onSetTaskStatus = workViewModel::setTaskStatus,
                                         onDeleteTask = workViewModel::deleteTask,
                                         onAddSubtask = workViewModel::addSubtask,
                                         onToggleSubtask = workViewModel::toggleSubtask,
