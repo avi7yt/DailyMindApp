@@ -44,8 +44,8 @@ jobs:
 
           "$SDKMANAGER" --install \
             "platform-tools" \
-            "platforms;android-36-ext1" \
-            "build-tools;36.0.0"
+            "platforms;android-36.1" \
+            "build-tools;36.1.0"
        
 
       - name: Setup Gradle 8.13
