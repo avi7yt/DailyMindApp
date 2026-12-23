@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.designsystem.component.BadgeTone
+import com.dailymind.app.designsystem.component.DailyMindBadge
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.AnimatedVisibility
@@ -71,7 +73,6 @@ import com.dailymind.app.designsystem.component.DailyMindIconTile
 import com.dailymind.app.designsystem.component.DailyMindListCard
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSkeletonCard
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.Postmark
 import com.dailymind.app.designsystem.component.ProfileAvatar
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
@@ -474,7 +475,7 @@ private fun BriefingCard(
     SlipSection(
         title = "Daily briefing",
         trailing = {
-            if (briefing.isAiGenerated) DailyMindStatusChip(label = "AI suggestion")
+            if (briefing.isAiGenerated) DailyMindBadge(label = "AI suggestion", tone = BadgeTone.Accent)
             if (hasExplanation) {
                 IconButton(onClick = { expanded = !expanded }) {
                     Icon(

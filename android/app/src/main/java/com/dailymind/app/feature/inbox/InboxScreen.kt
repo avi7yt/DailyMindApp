@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.inbox
 
+import com.dailymind.app.designsystem.component.BadgeTone
+import com.dailymind.app.designsystem.component.DailyMindBadge
 import com.dailymind.app.core.links.ExternalLinks
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
@@ -247,7 +249,7 @@ private fun NothingConnected(onOpenSettings: () -> Unit, onOpenAssistant: () -> 
             textAlign = TextAlign.Center
         )
         Spacer(Modifier.size(DailyMindSpacing.xs))
-        Button(onClick = onOpenSettings, shape = ButtonShape) { Text("Connect apps") }
+        DailyMindPrimaryButton(text = "Connect apps", onClick = onOpenSettings)
         TextButton(onClick = onOpenAssistant) { Text("Paste a message in Assistant instead") }
     }
 }
@@ -497,15 +499,12 @@ private fun EmailAction(
                 } else {
                     TextButton(onClick = onNotNeeded, enabled = !isBusy) { Text("Not needed") }
                     Spacer(Modifier.size(DailyMindSpacing.xxs))
-                    Button(onClick = onSetReminder, enabled = !isBusy, shape = ButtonShape) {
-                        if (isBusy) {
-                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                        } else {
-                            Icon(if (isEvent) Lucide.CalendarDays else Lucide.AlarmClock, null, Modifier.size(16.dp))
-                            Spacer(Modifier.size(DailyMindSpacing.xxs))
-                            Text(if (isEvent) "Add to calendar" else "Set reminder")
-                        }
-                    }
+                    DailyMindPrimaryButton(
+                        text = if (isEvent) "Add to calendar" else "Set reminder",
+                        onClick = onSetReminder,
+                        isLoading = isBusy,
+                        icon = if (isEvent) Lucide.CalendarDays else Lucide.AlarmClock
+                    )
                 }
             }
         }
@@ -610,13 +609,7 @@ private fun SuggestionRow(
                 Text("Edit")
             }
             Spacer(Modifier.size(DailyMindSpacing.xs))
-            Button(onClick = onApprove, enabled = !isBusy, shape = ButtonShape) {
-                if (isBusy) {
-                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
-                } else {
-                    Text("Add")
-                }
-            }
+            DailyMindPrimaryButton(text = "Add", onClick = onApprove, isLoading = isBusy)
         }
     }
 }
@@ -655,19 +648,7 @@ private fun flagsFor(e: ExtractionDto): List<SuggestionFlag> = buildList {
 
 @Composable
 private fun FlagChip(flag: SuggestionFlag) {
-    Surface(
-        shape = MaterialTheme.shapes.extraSmall,
-        color = if (flag.warning) DailyMindTheme.colors.warningContainer else MaterialTheme.colorScheme.surfaceContainer
-    ) {
-        Text(
-            flag.text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (flag.warning) DailyMindTheme.colors.warning else MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp).widthIn(max = 240.dp)
-        )
-    }
+    DailyMindBadge(label = flag.text, tone = if (flag.warning) BadgeTone.Warning else BadgeTone.Neutral)
 }
 
 @Composable

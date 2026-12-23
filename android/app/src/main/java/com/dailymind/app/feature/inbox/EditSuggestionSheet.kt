@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.inbox
 
+import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
 import android.text.format.DateFormat
@@ -199,7 +200,7 @@ fun EditSuggestionSheet(
                 )
                 TextButton(onClick = onDismissRequest) { Text("Cancel") }
                 Spacer(Modifier.size(DailyMindSpacing.xs))
-                Button(onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null, shape = ButtonShape) { Text("Add") }
+                DailyMindPrimaryButton(text = "Add", onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null)
             }
         }
     }

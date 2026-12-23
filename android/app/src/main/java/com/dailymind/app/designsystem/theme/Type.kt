@@ -9,26 +9,26 @@ import androidx.compose.ui.unit.sp
 import com.dailymind.app.R
 
 /**
- * Hind (Indian Type Foundry): a sturdy, plain UI face drawn for Latin and Devanagari, so English,
- * Hindi and Hinglish text in captured messages and the Assistant share one voice.
+ * Inter (Rasmus Andersson, OFL): drawn for screens, very readable at 12-16sp, with tabular figures.
+ * Latin only: Hindi (Devanagari) text in messages falls back to the system's Noto Sans Devanagari.
  */
-val HindFontFamily = FontFamily(
-    Font(R.font.hind_regular, FontWeight.Normal),
-    Font(R.font.hind_medium, FontWeight.Medium),
-    Font(R.font.hind_semibold, FontWeight.SemiBold)
+val InterFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold)
 )
 
 /**
  * Barlow Condensed: used only inside the postmark (stamped date and time).
- * It has tabular figures, so times line up in a column; Hind's digits are proportional.
+ * Condensed figures fit the stamp; Inter carries every other number.
  */
 val PostmarkFontFamily = FontFamily(
     Font(R.font.barlow_condensed_medium, FontWeight.Medium),
     Font(R.font.barlow_condensed_semibold, FontWeight.SemiBold)
 )
 
-private fun hind(weight: FontWeight, size: Int, lineHeight: Int, letterSpacing: Float = 0f) = TextStyle(
-    fontFamily = HindFontFamily,
+private fun inter(weight: FontWeight, size: Int, lineHeight: Int, letterSpacing: Float = 0f) = TextStyle(
+    fontFamily = InterFontFamily,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = lineHeight.sp,
@@ -46,27 +46,28 @@ val FigureStyle = TextStyle(
 )
 
 /**
- * One scale, three weights. Headings are semibold and slightly tightened (shadcn/ui); body is
- * regular; controls are medium. Hierarchy comes from size, weight and the muted text colour.
+ * One scale, three weights. Headings are semibold and tightened in proportion to size (Inter's
+ * display tracking); body is regular at 1.5 line height; labels and controls are medium.
+ * Hierarchy comes from size, weight and the muted text colour, never from extra bold.
  */
 val DailyMindTypography = Typography(
-    displayLarge = hind(FontWeight.SemiBold, 40, 46, -0.8f),
-    displayMedium = hind(FontWeight.SemiBold, 34, 40, -0.7f),
-    displaySmall = hind(FontWeight.SemiBold, 30, 36, -0.6f),
+    displayLarge = inter(FontWeight.SemiBold, 40, 48, -1.0f),
+    displayMedium = inter(FontWeight.SemiBold, 34, 40, -0.8f),
+    displaySmall = inter(FontWeight.SemiBold, 30, 36, -0.7f),
 
-    headlineLarge = hind(FontWeight.SemiBold, 28, 34, -0.5f),
-    headlineMedium = hind(FontWeight.SemiBold, 24, 30, -0.4f),
-    headlineSmall = hind(FontWeight.SemiBold, 20, 26, -0.2f),
+    headlineLarge = inter(FontWeight.SemiBold, 28, 34, -0.6f),
+    headlineMedium = inter(FontWeight.SemiBold, 24, 30, -0.45f),
+    headlineSmall = inter(FontWeight.SemiBold, 20, 26, -0.3f),
 
-    titleLarge = hind(FontWeight.SemiBold, 18, 24),
-    titleMedium = hind(FontWeight.SemiBold, 16, 22),
-    titleSmall = hind(FontWeight.SemiBold, 14, 20),
+    titleLarge = inter(FontWeight.SemiBold, 18, 24, -0.2f),
+    titleMedium = inter(FontWeight.SemiBold, 16, 22, -0.1f),
+    titleSmall = inter(FontWeight.SemiBold, 14, 20),
 
-    bodyLarge = hind(FontWeight.Normal, 16, 24),
-    bodyMedium = hind(FontWeight.Normal, 14, 20),
-    bodySmall = hind(FontWeight.Normal, 12, 16, 0.1f),
+    bodyLarge = inter(FontWeight.Normal, 16, 24),
+    bodyMedium = inter(FontWeight.Normal, 14, 20),
+    bodySmall = inter(FontWeight.Normal, 12, 16, 0.1f),
 
-    labelLarge = hind(FontWeight.Medium, 14, 20),
-    labelMedium = hind(FontWeight.Medium, 12, 16),
-    labelSmall = hind(FontWeight.Medium, 11, 16, 0.1f)
+    labelLarge = inter(FontWeight.Medium, 14, 20),
+    labelMedium = inter(FontWeight.Medium, 12, 16, 0.1f),
+    labelSmall = inter(FontWeight.Medium, 11, 16, 0.2f)
 )

@@ -259,3 +259,38 @@ object RoleDashboardDefaults {
     fun encodeCategories(categories: List<InformationCategory>): String =
         categories.distinct().joinToString(separator = ",") { it.id }
 }
+
+/**
+ * Category suggestions per role, so a new user sees relevant choices first. They are only
+ * suggestions: nothing is created until the user picks one, and the user's own categories
+ * always come before these.
+ */
+object RoleCategoryDefaults {
+    fun taskCategories(role: UserRole): List<String> = when (role) {
+        UserRole.STUDENT -> listOf("Assignments", "Exams", "Projects", "Personal")
+        UserRole.FREELANCER -> listOf("Client work", "Invoices", "Proposals", "Admin")
+        UserRole.STARTUP_FOUNDER -> listOf("Product", "Hiring", "Fundraising", "Operations")
+        UserRole.PROFESSIONAL -> listOf("Work", "Follow-ups", "Reviews", "Personal")
+        UserRole.TEAM_MANAGER -> listOf("Team", "Approvals", "Reports", "Hiring")
+    }
+
+    fun eventCategories(role: UserRole): List<String> = when (role) {
+        UserRole.STUDENT -> listOf("Classes", "Exams", "Labs", "Clubs")
+        UserRole.FREELANCER -> listOf("Client calls", "Deadlines", "Meetings")
+        UserRole.STARTUP_FOUNDER -> listOf("Investor meetings", "Team syncs", "Demos")
+        UserRole.PROFESSIONAL -> listOf("Meetings", "1:1s", "Training")
+        UserRole.TEAM_MANAGER -> listOf("1:1s", "Team meetings", "Reviews")
+    }
+
+    /**
+     * The user's own categories first (most used first, as given), then the role's suggestions
+     * that aren't already there (case-insensitive), up to [limit].
+     */
+    fun merge(own: List<String>, roleDefaults: List<String>, limit: Int = 8): List<String> {
+        val seen = mutableSetOf<String>()
+        return (own + roleDefaults)
+            .map(String::trim)
+            .filter { it.isNotEmpty() && seen.add(it.lowercase()) }
+            .take(limit)
+    }
+}

@@ -423,32 +423,6 @@ fun DailyMindSearchField(
 }
 
 @Composable
-fun DailyMindStatusChip(
-    label: String,
-    modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
-    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant
-) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(6.dp),
-        color = containerColor
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor,
-                maxLines = 1
-            )
-        }
-    }
-}
-
-@Composable
 fun DailyMindTextField(
     value: String,
     onValueChange: (String) -> Unit,

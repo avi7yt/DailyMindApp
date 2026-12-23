@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.designsystem.component.BadgeTone
+import com.dailymind.app.designsystem.component.DailyMindBadge
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextDecoration
 import com.dailymind.app.core.database.EventStatusEntity
@@ -106,7 +108,6 @@ import com.dailymind.app.designsystem.component.DailyMindEmptyState
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSecondaryButton
 import com.dailymind.app.designsystem.component.DailyMindSectionHeader
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
@@ -328,7 +329,7 @@ fun CalendarScreen(
                                 ) {
                                     Row(modifier = Modifier.fillMaxWidth()) {
                                         Text(item.title, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                        DailyMindStatusChip(label = item.category)
+                                        DailyMindBadge(label = item.category)
                                     }
                                     Text("${item.dayGroup} · ${item.timeLabel}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     SourceMetadataLine(item.source)
@@ -413,6 +414,7 @@ fun CalendarScreen(
             initialDate = uiState.selectedDate,
             timezone = uiState.timezone,
             categories = uiState.categories,
+            suggestedCategories = uiState.suggestedCategories,
             existing = null,
             onDismiss = { showCreateSheet = false },
             onSaveNew = { title, desc, loc, startMs, endMs, allDay, cat, rrule, reminders ->
@@ -431,6 +433,7 @@ fun CalendarScreen(
             initialDate = uiState.selectedDate,
             timezone = uiState.timezone,
             categories = uiState.categories,
+            suggestedCategories = uiState.suggestedCategories,
             existing = relation,
             onDismiss = { editingEventId = null },
             onSaveNew = { _, _, _, _, _, _, _, _, _ -> },
@@ -728,11 +731,7 @@ private fun EventSlip(
     val cancelled = event.status == EventStatusEntity.CANCELLED
     val done = event.status == EventStatusEntity.COMPLETED
     val meta = listOfNotNull(
-        when {
-            cancelled -> event.cancelReason?.let { "Cancelled · $it" } ?: "Cancelled"
-            done -> "Done"
-            else -> null
-        },
+        if (cancelled) event.cancelReason else null,
         if (event.isAllDay) "All day" else "until ${endZdt.format(DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH))}",
         event.location?.takeIf(String::isNotBlank),
         event.categoryName,
@@ -764,13 +763,25 @@ private fun EventSlip(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = meta,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+                ) {
+                    if (cancelled || done) {
+                        DailyMindBadge(
+                            label = if (cancelled) "Cancelled" else "Done",
+                            tone = if (cancelled) BadgeTone.Neutral else BadgeTone.Success,
+                            dot = true
+                        )
+                    }
+                    Text(
+                        text = meta,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
                 if (event.syncState != SyncState.SYNCED) {
                     Text(
                         text = "Not synced yet",
@@ -790,6 +801,7 @@ private fun EventEditorSheet(
     initialDate: LocalDate,
     timezone: String,
     categories: List<EventCategoryEntity>,
+    suggestedCategories: List<String>,
     existing: EventWithReminders?,
     onDismiss: () -> Unit,
     onSaveNew: (String, String?, String?, Long, Long, Boolean, EventCategoryEntity?, String?, List<NewReminderDraft>) -> Unit,
@@ -817,6 +829,8 @@ private fun EventEditorSheet(
     var startsAtMs by remember(existing?.event?.id) { mutableStateOf(defaultStartMs) }
     var endsAtMs by remember(existing?.event?.id) { mutableStateOf(defaultEndMs) }
     var selectedCategoryId by remember(existing?.event?.id) { mutableStateOf(existing?.event?.categoryId) }
+    // A role suggestion the user picked; it becomes a real category when the event is saved.
+    var selectedSuggestion by remember(existing?.event?.id) { mutableStateOf<String?>(null) }
     var recurrenceRule by remember(existing?.event?.id) { mutableStateOf(existing?.event?.recurrenceRule) }
     var titleError by remember { mutableStateOf<String?>(null) }
 
@@ -926,22 +940,30 @@ private fun EventEditorSheet(
                 TextButton(onClick = { pickingStart = false; showDatePicker = true }) { Text("Change") }
             }
 
-            if (categories.isNotEmpty()) {
+            if (categories.isNotEmpty() || suggestedCategories.isNotEmpty()) {
                 Text("Category", style = MaterialTheme.typography.labelLarge)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
                     verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
                 ) {
                     DailyMindFilterChip(
-                        selected = selectedCategoryId == null,
-                        onClick = { selectedCategoryId = null },
+                        selected = selectedCategoryId == null && selectedSuggestion == null,
+                        onClick = { selectedCategoryId = null; selectedSuggestion = null },
                         label = { Text("None") }
                     )
+                    // Your own categories first, then suggestions for your role.
                     categories.forEach { cat ->
                         DailyMindFilterChip(
                             selected = selectedCategoryId == cat.id,
-                            onClick = { selectedCategoryId = cat.id },
+                            onClick = { selectedCategoryId = cat.id; selectedSuggestion = null },
                             label = { Text(cat.name) }
+                        )
+                    }
+                    suggestedCategories.forEach { name ->
+                        DailyMindFilterChip(
+                            selected = selectedSuggestion == name,
+                            onClick = { selectedSuggestion = name; selectedCategoryId = null },
+                            label = { Text(name) }
                         )
                     }
                 }
@@ -1010,6 +1032,10 @@ private fun EventEditorSheet(
             }
 
             val chosenCat = categories.firstOrNull { it.id == selectedCategoryId }
+                ?: selectedSuggestion?.let { name ->
+                    // Draft (empty id): the view model creates it when saving.
+                    EventCategoryEntity(id = "", name = name, createdAtEpochMs = 0L, updatedAtEpochMs = 0L)
+                }
             DailyMindPrimaryButton(
                 text = if (existing == null) "Save event" else "Update event",
                 modifier = Modifier.fillMaxWidth(),

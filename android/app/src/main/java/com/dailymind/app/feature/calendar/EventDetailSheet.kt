@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.designsystem.component.BadgeTone
+import com.dailymind.app.designsystem.component.DailyMindBadge
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +47,6 @@ import com.dailymind.app.core.database.EventWithReminders
 import com.dailymind.app.designsystem.component.DailyMindFilterChip
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSecondaryButton
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import java.time.Instant
@@ -103,7 +104,11 @@ internal fun EventDetailSheet(
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                 if (cancelled || done) {
-                    DailyMindStatusChip(label = if (cancelled) "Cancelled" else "Done")
+                    DailyMindBadge(
+                        label = if (cancelled) "Cancelled" else "Done",
+                        tone = if (cancelled) BadgeTone.Neutral else BadgeTone.Success,
+                        dot = true
+                    )
                 }
                 Text(
                     text = event.title,

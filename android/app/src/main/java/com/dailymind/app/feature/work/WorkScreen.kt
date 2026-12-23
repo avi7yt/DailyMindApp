@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.work
 
+import com.dailymind.app.designsystem.component.DailyMindBadge
+import com.dailymind.app.designsystem.component.toneColors
+import com.dailymind.app.designsystem.component.StatusDot
 import com.dailymind.app.designsystem.component.keepHorizontalScroll
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
 import com.composables.icons.lucide.Trash2
@@ -94,7 +97,6 @@ import com.dailymind.app.designsystem.component.DailyMindEmptyState
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSecondaryButton
 import com.dailymind.app.designsystem.component.DailyMindSectionHeader
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
@@ -276,7 +278,7 @@ fun WorkScreen(
                                         )
                                         SourceMetadataLine(item.source)
                                     }
-                                    DailyMindStatusChip(label = item.priorityLabel)
+                                    DailyMindBadge(label = item.priorityLabel)
                                 }
                             }
                             if (index < uiState.demoItems.lastIndex) {
@@ -336,6 +338,7 @@ fun WorkScreen(
     if (showCreateSheet) {
         TaskEditorSheet(
             timezone = uiState.timezone,
+            categorySuggestions = uiState.categorySuggestions,
             existing = null,
             onDismiss = { showCreateSheet = false },
             onSaveNew = { title, desc, priority, status, dueMs, category, tags, subtasks, reminders ->
@@ -355,6 +358,7 @@ fun WorkScreen(
     activeEditingTask?.let { relation ->
         TaskEditorSheet(
             timezone = uiState.timezone,
+            categorySuggestions = uiState.categorySuggestions,
             existing = relation,
             onDismiss = { editingTaskId = null },
             onSaveNew = { _, _, _, _, _, _, _, _, _ -> },
@@ -502,7 +506,7 @@ private fun TaskSlip(
                 }
                 DropdownMenuItem(
                     text = { Text(if (option == TaskStatusEntity.TODO) "Not started (${shown.label})" else shown.label) },
-                    leadingIcon = { StatusDot(statusColors(shown).content, Modifier.size(10.dp)) },
+                    leadingIcon = { StatusDot(toneColors(shown.tone).content, Modifier.size(10.dp)) },
                     trailingIcon = if (task.status == option) {
                         { Icon(Lucide.Check, contentDescription = "Current", modifier = Modifier.size(16.dp)) }
                     } else null,
@@ -520,6 +524,7 @@ private fun TaskSlip(
 @Composable
 private fun TaskEditorSheet(
     timezone: String,
+    categorySuggestions: List<String>,
     existing: TaskWithRelations?,
     onDismiss: () -> Unit,
     onSaveNew: (String, String?, TaskPriorityEntity, TaskStatusEntity, Long?, String?, String, List<String>, List<NewReminderDraft>) -> Unit,
@@ -690,8 +695,27 @@ private fun TaskEditorSheet(
                 value = category,
                 onValueChange = { category = it },
                 label = "Category (Optional)",
-                placeholder = "e.g., Academics, Client, Product"
+                placeholder = "e.g., " + (categorySuggestions.take(2).joinToString(", ").ifEmpty { "Work" })
             )
+            if (categorySuggestions.isNotEmpty()) {
+                // Quick picks fill the field; typing your own still works.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .keepHorizontalScroll()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+                ) {
+                    categorySuggestions.forEach { name ->
+                        val selected = category.trim().equals(name, ignoreCase = true)
+                        DailyMindFilterChip(
+                            selected = selected,
+                            onClick = { category = if (selected) "" else name },
+                            label = { Text(name) }
+                        )
+                    }
+                }
+            }
 
             DailyMindTextField(
                 value = tagsCsv,

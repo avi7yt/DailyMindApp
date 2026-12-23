@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.work
 
+import com.dailymind.app.core.profile.RoleCategoryDefaults
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.dailymind.app.BuildConfig
@@ -66,6 +67,8 @@ data class WorkUiState(
     val nowMs: Long = System.currentTimeMillis(),
     val selectedSort: TaskSortOption = TaskSortOption.DUE_DATE,
     val tasks: List<TaskWithRelations> = emptyList(),
+    /** Category quick picks: categories the user already uses, then ones suggested for their role. */
+    val categorySuggestions: List<String> = emptyList(),
     val demoItems: List<WorkItem> = emptyList(),
     val isDemoModeEnabled: Boolean = false,
     val isDebugBuild: Boolean = BuildConfig.DEBUG,
@@ -152,6 +155,11 @@ class WorkViewModel @Inject constructor(
             nowMs = nowMs,
             selectedSort = sort,
             tasks = filtered,
+            categorySuggestions = RoleCategoryDefaults.merge(
+                own = allTasks.mapNotNull { it.task.category?.trim()?.takeIf(String::isNotEmpty) }
+                    .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key },
+                roleDefaults = RoleCategoryDefaults.taskCategories(prefs.role)
+            ),
             demoItems = if (allTasks.isEmpty() && isDemo) RoleDemoCatalog.workItemsFor(prefs.role) else emptyList(),
             isDemoModeEnabled = isDemo,
             isSyncing = syncing,

@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.onboarding
 
+import com.dailymind.app.designsystem.component.BadgeTone
+import com.dailymind.app.designsystem.component.DailyMindBadge
 import com.composables.icons.lucide.ListTodo
 import com.composables.icons.lucide.Lucide
 import androidx.compose.animation.animateColorAsState
@@ -48,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.dailymind.app.core.profile.UserRole
 import com.dailymind.app.designsystem.component.DailyMindCard
 import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
-import com.dailymind.app.designsystem.component.DailyMindStatusChip
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import kotlinx.coroutines.launch
 
@@ -165,11 +166,7 @@ fun OnboardingScreen(
                         }
 
                         Spacer(modifier = Modifier.height(DailyMindSpacing.md))
-                        DailyMindStatusChip(
-                            label = page.badge,
-                            containerColor = MaterialTheme.colorScheme.primaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
+                        DailyMindBadge(label = page.badge, tone = BadgeTone.Accent)
                         Spacer(modifier = Modifier.height(DailyMindSpacing.sm))
 
                         Text(

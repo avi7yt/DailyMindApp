@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.core.profile.RoleCategoryDefaults
 import com.dailymind.app.core.database.EventStatusEntity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,6 +45,8 @@ data class CalendarUiState(
     val searchQuery: String = "",
     val selectedCategoryId: String? = null,
     val categories: List<EventCategoryEntity> = emptyList(),
+    /** Role-suggested category names the user doesn't have yet; picking one creates it on save. */
+    val suggestedCategories: List<String> = emptyList(),
     val events: List<EventWithReminders> = emptyList(),
     val eventDates: Set<LocalDate> = emptySet(),
     /** Events starting on each date, for the marks in month and week cells. */
@@ -143,6 +146,12 @@ class CalendarViewModel @Inject constructor(
             searchQuery = query,
             selectedCategoryId = categoryId,
             categories = categories,
+            suggestedCategories = RoleCategoryDefaults.merge(
+                own = emptyList(),
+                roleDefaults = RoleCategoryDefaults.eventCategories(prefs.role).filter { name ->
+                    categories.none { it.name.equals(name, ignoreCase = true) }
+                }
+            ),
             events = filtered,
             eventDates = eventDates,
             eventCounts = eventCounts,
@@ -222,7 +231,7 @@ class CalendarViewModel @Inject constructor(
                 endsAtEpochMs = endsAtEpochMs,
                 isAllDay = isAllDay,
                 timezone = timezone,
-                category = category,
+                category = resolveCategory(category),
                 recurrenceRule = recurrenceRule,
                 reminders = reminders
             )
@@ -252,10 +261,20 @@ class CalendarViewModel @Inject constructor(
                 endsAtEpochMs = endsAtEpochMs,
                 isAllDay = isAllDay,
                 timezone = timezone,
-                category = category,
+                category = resolveCategory(category),
                 recurrenceRule = recurrenceRule
             )
         }
+    }
+
+    /**
+     * A suggested category arrives as a draft with an empty id: create it now (or reuse one with
+     * the same name), so it only exists once the user saves an event with it.
+     */
+    private suspend fun resolveCategory(category: EventCategoryEntity?): EventCategoryEntity? {
+        if (category == null || category.id.isNotEmpty()) return category
+        val existing = uiState.value.categories.firstOrNull { it.name.equals(category.name, ignoreCase = true) }
+        return existing ?: repository.createCategory(category.name)
     }
 
     fun deleteEvent(eventId: String) {

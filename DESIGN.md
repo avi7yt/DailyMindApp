@@ -33,39 +33,41 @@ colors:
   error-dark: "#FFB4AB"
 typography:
   display:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "30sp"
     fontWeight: 600
     lineHeight: "36sp"
-    letterSpacing: "-0.6sp"
+    letterSpacing: "-0.7sp"
   headline:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "24sp"
     fontWeight: 600
     lineHeight: "30sp"
-    letterSpacing: "-0.4sp"
+    letterSpacing: "-0.45sp"
   title:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "16sp"
     fontWeight: 600
     lineHeight: "22sp"
+    letterSpacing: "-0.1sp"
   title-bar:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "18sp"
     fontWeight: 600
     lineHeight: "24sp"
+    letterSpacing: "-0.2sp"
   body:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "16sp"
     fontWeight: 400
     lineHeight: "24sp"
   body-meta:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "14sp"
     fontWeight: 400
     lineHeight: "20sp"
   label:
-    fontFamily: "Hind"
+    fontFamily: "Inter"
     fontSize: "14sp"
     fontWeight: 500
     lineHeight: "20sp"
@@ -179,7 +181,7 @@ Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components
 
 ## Typography
 
-Hind for all UI text (Latin and Devanagari); Barlow Condensed only inside the postmark. Headings are SemiBold with slight negative tracking, body Regular, controls Medium. Tab titles use headlineMedium, pushed screens titleLarge, section heads titleMedium. Every Text uses a typography role.
+Inter (static 400/500/600 TTFs in `res/font`, OFL licence in `android/third_party/fonts`) for all UI text; Devanagari falls back to the system Noto font. Barlow Condensed only inside the postmark. Headings are SemiBold with negative tracking that loosens as size drops (display −1.0sp to title 0); text 12sp and below gets slight positive tracking. Body Regular, controls Medium, never Bold. (Replaced Hind, 2026-12-23.) Tab titles use headlineMedium, pushed screens titleLarge, section heads titleMedium. Every Text uses a typography role.
 
 ## Layout
 
@@ -203,6 +205,8 @@ Flat: 1dp borders, no card shadow. Two raised elements: the floating tab bar (6d
 - **Buttons**: `DailyMindPrimaryButton` (solid ink, one per view) and `DailyMindSecondaryButton` (outline). Text buttons for section actions.
 - **DailyMindTabs**: muted track, selected tab raised on card colour. Used for Calendar views.
 - **DailyMindFilterChip**: outlined; solid ink when selected.
+- **DailyMindBadge** (`DailyMindBadge.kt`): the only status/label pill. Tinted container, 6dp corners, 22dp min height, labelMedium, optional 6dp dot. Six tones from `BadgeTone`: Neutral (to do, cancelled, plain labels), Accent (upcoming, AI suggestion), Info (in progress), Success (done), Warning (active, due today), Danger (overdue; post-box red). Task statuses map through `TaskDisplayStatus.tone`; never invent a colour per screen.
+- **Category suggestions**: task and event editors offer quick-pick chips: the user's own categories first, then role defaults from `RoleCategoryDefaults` (`core/profile/WorkProfile.kt`), max 8. Nothing is created until a chip is picked and saved.
 - **Inputs**: `OutlinedTextField` with `DailyMindFieldDefaults.outlinedColors()`; search is `DailyMindSearchField`.
 - **DailyMindEmptyState**: `DailyMindIconTile`, title, one sentence, optional outline action. A filtered list with no results offers to clear the filter.
 - **FloatingTabBar**: a rounded pill (64dp, max 480dp wide) floating 12dp above the system bar, card colour, hairline border, soft neutral shadow. An ink pill sits under the selected tab and follows the swipe finger exactly; on a jump (tapping a far tab, Back to Today) it springs there instead, and a new drag interrupts the spring. Labels are drawn twice, white ones clipped to the pill, and the pill position is read only in layout and draw, so swiping never recomposes the bar. Hidden on pushed screens and while the keyboard is open.
