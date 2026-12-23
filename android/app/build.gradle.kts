@@ -33,7 +33,9 @@ android {
         // Google Sign-In: the *Web application* OAuth client ID (same value as the backend's
         // GOOGLE_CLIENT_ID). Set `dailymind.googleWebClientId=...apps.googleusercontent.com`
         // in local.properties. Empty = Google sign-in disabled (debug builds fall back to dev sign-in).
-        val googleWebClientId = localProps.getProperty("dailymind.googleWebClientId") ?: ""
+        // CI reads it from the DAILYMIND_GOOGLE_WEB_CLIENT_ID environment variable instead.
+        val googleWebClientId = localProps.getProperty("dailymind.googleWebClientId")
+            ?: System.getenv("DAILYMIND_GOOGLE_WEB_CLIENT_ID") ?: ""
         buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$googleWebClientId\"")
     }
 
@@ -46,8 +48,26 @@ android {
     val releaseApiBaseUrl = localProps.getProperty("dailymind.releaseApiBaseUrl")
         ?: "https://dailymind-api.onrender.com/api/v1/"
 
+    // Release signing: local.properties `dailymind.release.*` on a dev machine, or the
+    // DAILYMIND_RELEASE_* environment variables in CI. Without them the release APK is unsigned.
+    fun releaseProp(key: String, env: String): String? =
+        localProps.getProperty("dailymind.release.$key") ?: System.getenv(env)?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = releaseProp("storeFile", "DAILYMIND_RELEASE_STORE_FILE")
+
+    signingConfigs {
+        if (releaseStoreFile != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseStoreFile)
+                storePassword = releaseProp("storePassword", "DAILYMIND_RELEASE_STORE_PASSWORD")
+                keyAlias = releaseProp("keyAlias", "DAILYMIND_RELEASE_KEY_ALIAS")
+                keyPassword = releaseProp("keyPassword", "DAILYMIND_RELEASE_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
             buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
             isMinifyEnabled = true
             isShrinkResources = true

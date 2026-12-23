@@ -1,0 +1,79 @@
+# Builds a signed release APK and attaches it to a GitHub Release, so anyone can
+# download it from the repo's Releases page and install it on an Android phone.
+#
+# Run it: push a tag like `v1.0.1` (git tag v1.0.1 && git push origin v1.0.1),
+# or start it by hand from the Actions tab (that uploads the APK as a build artifact only).
+#
+# Needs these repository secrets (Settings > Secrets and variables > Actions):
+#   DAILYMIND_RELEASE_KEYSTORE_BASE64   base64 of android/keystore/dailymind-release.jks
+#   DAILYMIND_RELEASE_STORE_PASSWORD    from android/local.properties
+#   DAILYMIND_RELEASE_KEY_ALIAS         from android/local.properties
+#   DAILYMIND_RELEASE_KEY_PASSWORD      from android/local.properties
+#   DAILYMIND_GOOGLE_WEB_CLIENT_ID      from android/local.properties (dailymind.googleWebClientId)
+name: Android release APK
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+
+      - name: Restore signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.DAILYMIND_RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::Secret DAILYMIND_RELEASE_KEYSTORE_BASE64 is missing"; exit 1
+          fi
+          mkdir -p keystore
+          echo "$KEYSTORE_BASE64" | base64 --decode > keystore/dailymind-release.jks
+
+      - name: Build signed APK
+        env:
+          DAILYMIND_RELEASE_STORE_FILE: keystore/dailymind-release.jks
+          DAILYMIND_RELEASE_STORE_PASSWORD: ${{ secrets.DAILYMIND_RELEASE_STORE_PASSWORD }}
+          DAILYMIND_RELEASE_KEY_ALIAS: ${{ secrets.DAILYMIND_RELEASE_KEY_ALIAS }}
+          DAILYMIND_RELEASE_KEY_PASSWORD: ${{ secrets.DAILYMIND_RELEASE_KEY_PASSWORD }}
+          DAILYMIND_GOOGLE_WEB_CLIENT_ID: ${{ secrets.DAILYMIND_GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          gradle --no-daemon assembleRelease
+          name="DailyMind-${GITHUB_REF_NAME}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$name"
+          echo "APK_NAME=$name" >> "$GITHUB_ENV"
+
+      - name: Remove signing key
+        if: always()
+        run: rm -f keystore/dailymind-release.jks
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK_NAME }}
+          path: android/${{ env.APK_NAME }}
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/${{ env.APK_NAME }}
+          generate_release_notes: true
