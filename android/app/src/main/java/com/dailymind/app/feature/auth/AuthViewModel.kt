@@ -32,7 +32,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 data class AuthUiState(
@@ -360,13 +364,31 @@ class AuthViewModel @Inject constructor(
 
     fun signOut() {
         hasSeededProfile = false
+        val accessToken = authTokenStore.currentTokensSync().accessToken
+        // Tell the server in the background. Waiting for it made sign-out hang for up to a
+        // minute when the API was asleep or the phone offline. Best effort: if it fails, the
+        // server session simply expires on its own.
+        if (!accessToken.isNullOrBlank()) {
+            signOutScope.launch {
+                withTimeoutOrNull(SERVER_LOGOUT_TIMEOUT_MS) {
+                    runCatching { apiService.logout("Bearer $accessToken") }
+                }
+            }
+        }
         viewModelScope.launch {
-            runCatching { apiService.logout() }
-            GoogleSignInClient.clearCredentialState(appContext)
+            // Flip the session first so the sign-in screen shows at once, then clean up.
+            preferencesRepository.signOut()
             authTokenStore.clear()
             productivityRepository.clearLocalUserData()
             profilePhotoStore.deleteAll()
-            preferencesRepository.signOut()
+            GoogleSignInClient.clearCredentialState(appContext)
         }
+    }
+
+    private companion object {
+        const val SERVER_LOGOUT_TIMEOUT_MS = 60_000L // room for a sleeping Render server to wake
+
+        /** Outlives the screen, so the server logout still finishes after the shell is gone. */
+        val signOutScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     }
 }

@@ -5,6 +5,7 @@ import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.PUT
+import retrofit2.http.Header
 import retrofit2.http.POST
 import retrofit2.http.Query
 import retrofit2.http.Path
@@ -20,8 +21,9 @@ interface DailyMindApiService {
     @POST("auth/refresh")
     suspend fun refreshToken(@Body request: RefreshTokenRequest): ApiEnvelope<AuthSessionDto>
 
+    /** Takes the token explicitly: sign-out clears the token store before this call finishes. */
     @POST("auth/logout")
-    suspend fun logout(): ApiEnvelope<Map<String, Boolean>>
+    suspend fun logout(@Header("Authorization") authorization: String): ApiEnvelope<Map<String, Boolean>>
 
     @GET("inbox/status")
     suspend fun getInboxStatus(): ApiEnvelope<InboxStatusDto>
