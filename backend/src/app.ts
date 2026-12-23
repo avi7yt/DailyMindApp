@@ -13,6 +13,7 @@ import { assistantRouter } from './modules/assistant/assistant.routes.js';
 import { authRouter } from './modules/auth/auth.routes.js';
 import { eventsRouter } from './modules/events/events.routes.js';
 import { inboxRouter } from './modules/inbox/inbox.routes.js';
+import { inboundRouter } from './modules/inbound/inbound.routes.js';
 import { integrationsRouter, notionCallbackHandler } from './modules/integrations/integrations.routes.js';
 import { remindersRouter } from './modules/reminders/reminders.routes.js';
 import { tasksRouter } from './modules/tasks/tasks.routes.js';
@@ -31,6 +32,9 @@ export function createApp() {
       credentials: true,
     })
   );
+  // Forwarded email from the Cloudflare worker: signed, read as raw bytes, and outside the
+  // per-IP rate limit (all worker traffic shares a few IPs). Must come before express.json.
+  app.use(`${env.API_PREFIX}/inbound`, inboundRouter);
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 

@@ -284,7 +284,10 @@ data class InboxItemDto(
     val errorMessage: String? = null,
     val submittedAt: String,
     val extractions: List<ExtractionDto> = emptyList()
-)
+) {
+    /** Mail from the Gmail scan or forwarded to the user's DailyMind address. */
+    val isEmail: Boolean get() = sourceType == "GMAIL" || sourceType == "EMAIL_FORWARD"
+}
 
 @Serializable
 data class ExtractionDto(
@@ -319,6 +322,19 @@ data class GoogleCalendarStatusDto(
     val googleEmail: String? = null,
     val lastSyncedAt: String? = null,
     val needsReconnect: Boolean = false
+)
+
+@Serializable
+data class EmailForwardStatusDto(
+    /** The server has a forwarding domain and AI set up. */
+    val available: Boolean = false,
+    /** The user's private address, e.g. k7f3q9xw2m4p@in.example.com; null until turned on. */
+    val address: String? = null,
+    /** Gmail's forwarding confirmation code, shown while the user confirms it in Gmail. */
+    val confirmationCode: String? = null,
+    val confirmationReceivedAt: String? = null,
+    val lastReceivedAt: String? = null,
+    val dailyLimit: Int = 200
 )
 
 @Serializable

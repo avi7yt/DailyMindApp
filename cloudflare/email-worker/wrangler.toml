@@ -1,0 +1,8 @@
+# Receives mail for <token>@<your inbound domain> and posts it to the DailyMind API.
+# Setup: see README.md. The secret is set with `npx wrangler secret put INBOUND_WEBHOOK_SECRET`.
+name = "dailymind-email-worker"
+main = "src/index.ts"
+compatibility_date = "2025-01-01"
+
+[vars]
+API_URL = "https://dailymind-api.onrender.com/api/v1/inbound/email"

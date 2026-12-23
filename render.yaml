@@ -52,3 +52,8 @@ services:
         value: gemini-flash-latest
       - key: DEFAULT_TIMEZONE
         value: Asia/Kolkata
+      # Email forwarding (cloudflare/email-worker/README.md). Leave unset to keep it off.
+      - key: INBOUND_EMAIL_DOMAIN
+        sync: false
+      - key: INBOUND_WEBHOOK_SECRET
+        sync: false

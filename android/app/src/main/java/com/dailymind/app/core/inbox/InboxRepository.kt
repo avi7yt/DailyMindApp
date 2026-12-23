@@ -59,9 +59,14 @@ class InboxRepository @Inject constructor(
 
     suspend fun list(): List<InboxItemDto> = api.getInbox().data.orEmpty().also { _items.value = it }
 
-    /** Whether Gmail and Notion are connected; null when the server can't be reached. */
+    /**
+     * Whether email (Gmail or forwarding) and Notion are connected; null when the server can't
+     * be reached.
+     */
     suspend fun connections(): Pair<Boolean, Boolean>? = runCatching {
-        val gmail = api.getGmailStatus().data?.connected == true
+        // An older server without forwarding answers 404 here; that just means "not set up".
+        val forwarding = runCatching { api.getEmailForwardStatus().data?.address != null }.getOrDefault(false)
+        val gmail = forwarding || api.getGmailStatus().data?.connected == true
         val notion = api.getNotionStatus().data?.connected == true
         gmail to notion
     }.getOrNull()

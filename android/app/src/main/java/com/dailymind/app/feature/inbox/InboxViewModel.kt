@@ -52,14 +52,14 @@ data class InboxUiState(
     /** Suggestion or inbox-item ids with a request in flight. */
     val busyIds: Set<String> = emptySet()
 ) {
-    /** Important emails from Gmail, newest first; each stays until the user dismisses it. */
+    /** Important emails (Gmail scan or forwarded), newest first; each stays until the user dismisses it. */
     val emails: List<InboxItemDto>
-        get() = items.filter { it.sourceType == "GMAIL" }
+        get() = items.filter { it.isEmail }
 
     /** Suggestions from text pasted before the Assistant took that over, still waiting for review. */
     val pasted: List<InboxItemDto>
         get() = items.filter { item ->
-            item.sourceType != "GMAIL" && (
+            !item.isEmail && (
                 item.processingStatus == "FAILED" ||
                     item.extractions.any { it.reviewStatus == "PENDING_REVIEW" }
                 )

@@ -26,7 +26,7 @@ object ImportantPicker {
         val notionSoon = notion.filter {
             it.urgency != WorkUrgency.OVERDUE && it.dueAtEpochMs != null && it.dueAtEpochMs - nowMs <= NOTION_SOON_MS
         }
-        val emails = inbox.filter { it.sourceType == "GMAIL" }
+        val emails = inbox.filter { it.isEmail }
 
         // Email deadlines: dated suggestions not yet set as a reminder or dismissed, and not long past.
         val emailDeadlines = emails.flatMap { email ->

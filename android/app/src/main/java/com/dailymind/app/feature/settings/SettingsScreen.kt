@@ -175,6 +175,8 @@ fun SettingsScreen(
             )
         }
 
+        EmailForwardingSection()
+
         SettingsGroup("Notifications") {
             ReminderAccessRows()
             SettingsSwitchRow(

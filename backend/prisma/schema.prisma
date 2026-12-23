@@ -56,6 +56,7 @@ enum InboxSourceType {
   PASTE
   SHARE_INTENT
   GMAIL
+  EMAIL_FORWARD
   PDF
   DOCUMENT
 }
@@ -121,6 +122,8 @@ model User {
   notion            NotionLink?
   gmail             GmailLink?
   gmailSeen         GmailSeenMessage[]
+  emailForward      EmailForwardAddress?
+  emailForwardSeen  EmailForwardSeen[]
 }
 
 model UserProfile {
@@ -278,6 +281,40 @@ model GmailSeenMessage {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([userId, messageId])
+  @@index([userId, seenAt])
+}
+
+/// The user's private DailyMind address for forwarding email (token@INBOUND_EMAIL_DOMAIN).
+/// Only mail sent or auto-forwarded from the user's own account is accepted. The email itself is
+/// never stored: only the AI summary and any dated suggestions, as an Inbox item.
+model EmailForwardAddress {
+  id                     String    @id @default(uuid())
+  userId                 String    @unique
+  token                  String    @unique
+  /// Gmail's forwarding confirmation code, captured so the app can show it during setup.
+  confirmationCode       String?
+  confirmationReceivedAt DateTime?
+  lastReceivedAt         DateTime?
+  /// Emails accepted today (dailyCountDate, UTC YYYY-MM-DD), for the per-user daily cap.
+  dailyCount             Int       @default(0)
+  dailyCountDate         String?
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Forwarded emails already handled (a hash of the Message-ID), so a retry or double forward
+/// is read by the AI only once. Kept for 14 days.
+model EmailForwardSeen {
+  id         String   @id @default(uuid())
+  userId     String
+  messageKey String
+  seenAt     DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, messageKey])
   @@index([userId, seenAt])
 }
 

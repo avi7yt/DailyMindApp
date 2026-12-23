@@ -517,14 +517,14 @@ private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Un
         Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs, top = DailyMindSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val fromGmail = item.sourceType == "GMAIL"
+        val fromGmail = item.isEmail
         Icon(
             when (item.sourceType) {
                 "SHARE_INTENT" -> Lucide.Share2
-                "GMAIL" -> Lucide.Mail
+                "GMAIL", "EMAIL_FORWARD" -> Lucide.Mail
                 else -> Lucide.ClipboardPaste
             },
-            contentDescription = if (fromGmail) "From Gmail" else null,
+            contentDescription = if (fromGmail) "Email" else null,
             modifier = Modifier.size(14.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )

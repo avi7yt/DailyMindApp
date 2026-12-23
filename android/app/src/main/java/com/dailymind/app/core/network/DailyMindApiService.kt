@@ -81,6 +81,19 @@ interface DailyMindApiService {
     @DELETE("integrations/gmail")
     suspend fun disconnectGmail(): ApiEnvelope<GmailStatusDto>
 
+    // Email forwarding: a private address the user forwards mail to (no Gmail access needed)
+    @GET("integrations/email-forward")
+    suspend fun getEmailForwardStatus(): ApiEnvelope<EmailForwardStatusDto>
+
+    @POST("integrations/email-forward")
+    suspend fun enableEmailForward(): ApiEnvelope<EmailForwardStatusDto>
+
+    @POST("integrations/email-forward/regenerate")
+    suspend fun regenerateEmailForward(): ApiEnvelope<EmailForwardStatusDto>
+
+    @DELETE("integrations/email-forward")
+    suspend fun disableEmailForward(): ApiEnvelope<Map<String, Boolean>>
+
     @LongRunning
     @POST("integrations/google-calendar/sync")
     suspend fun syncGoogleCalendar(): ApiEnvelope<GoogleCalendarStatusDto>

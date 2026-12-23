@@ -25,6 +25,12 @@ import {
   scanUser as scanGmail,
   startScan as startGmailScan,
 } from '../../services/gmail/sync.js';
+import {
+  disable as disableEmailForward,
+  enable as enableEmailForward,
+  getStatus as getEmailForwardStatus,
+  regenerate as regenerateEmailForward,
+} from '../../services/emailForward/service.js';
 import { logger } from '../../config/logger.js';
 import { sendSuccess } from '../../utils/apiResponse.js';
 import type { Request, Response } from 'express';
@@ -67,6 +73,32 @@ integrationsRouter.delete('/google-calendar', async (req, res) => {
 });
 
 // ---- Gmail: read-only scan of recent inbox mail into Inbox suggestions ----
+
+/** Email forwarding: the user's private DailyMind address and Gmail's setup code. */
+integrationsRouter.get('/email-forward', async (req, res) => {
+  sendSuccess(res, await getEmailForwardStatus(req.auth!.userId));
+});
+
+integrationsRouter.post('/email-forward', async (req, res) => {
+  const userId = req.auth!.userId;
+  const status = await enableEmailForward(userId);
+  await recordAuditLog({ userId, action: 'integration.email_forward.enable', resource: 'EmailForwardAddress' });
+  sendSuccess(res, status);
+});
+
+integrationsRouter.post('/email-forward/regenerate', async (req, res) => {
+  const userId = req.auth!.userId;
+  const status = await regenerateEmailForward(userId);
+  await recordAuditLog({ userId, action: 'integration.email_forward.regenerate', resource: 'EmailForwardAddress' });
+  sendSuccess(res, status);
+});
+
+integrationsRouter.delete('/email-forward', async (req, res) => {
+  const userId = req.auth!.userId;
+  await disableEmailForward(userId);
+  await recordAuditLog({ userId, action: 'integration.email_forward.disable', resource: 'EmailForwardAddress' });
+  sendSuccess(res, { disabled: true });
+});
 
 integrationsRouter.get('/gmail', async (req, res) => {
   sendSuccess(res, await getGmailStatus(req.auth!.userId));
