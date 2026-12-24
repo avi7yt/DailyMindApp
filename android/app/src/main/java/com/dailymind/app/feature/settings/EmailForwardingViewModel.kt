@@ -48,13 +48,24 @@ class EmailForwardingViewModel @Inject constructor(
         api.enableEmailForward().data
     }
 
+    /** The user finished Gmail's confirmation page. */
+    fun markConfirmed() = act("Couldn't save that. Check your connection.") {
+        api.confirmEmailForward().data
+    }
+
     fun newAddress() = act("Couldn't make a new address. Check your connection.") {
         api.regenerateEmailForward().data
     }
 
     fun turnOff() = act("Couldn't turn off forwarding. Check your connection.") {
         api.disableEmailForward()
-        _state.value.status?.copy(address = null, confirmationCode = null, confirmationUrl = null, lastReceivedAt = null)
+        _state.value.status?.copy(
+            address = null,
+            confirmationCode = null,
+            confirmationUrl = null,
+            confirmed = false,
+            lastReceivedAt = null
+        )
     }
 
     fun clearError() = _state.update { it.copy(error = null) }

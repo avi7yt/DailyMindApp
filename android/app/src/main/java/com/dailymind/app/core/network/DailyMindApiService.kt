@@ -88,6 +88,9 @@ interface DailyMindApiService {
     @POST("integrations/email-forward")
     suspend fun enableEmailForward(): ApiEnvelope<EmailForwardStatusDto>
 
+    @POST("integrations/email-forward/confirmed")
+    suspend fun confirmEmailForward(): ApiEnvelope<EmailForwardStatusDto>
+
     @POST("integrations/email-forward/regenerate")
     suspend fun regenerateEmailForward(): ApiEnvelope<EmailForwardStatusDto>
 

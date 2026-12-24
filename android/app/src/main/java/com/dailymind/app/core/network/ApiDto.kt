@@ -335,6 +335,8 @@ data class EmailForwardStatusDto(
     /** Gmail's confirmation link (Gmail now sends a link instead of a code); opened in the browser. */
     val confirmationUrl: String? = null,
     val confirmationReceivedAt: String? = null,
+    /** Gmail forwarding is set up: the user confirmed it, or their mail has arrived. */
+    val confirmed: Boolean = false,
     val lastReceivedAt: String? = null,
     val dailyLimit: Int = 200
 )

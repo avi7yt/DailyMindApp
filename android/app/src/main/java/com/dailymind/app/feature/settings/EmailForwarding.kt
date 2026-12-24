@@ -76,7 +76,7 @@ fun EmailForwardingSection(viewModel: EmailForwardingViewModel = hiltViewModel()
             title = "Forward email to DailyMind",
             value = when {
                 !status.available -> "Not available"
-                state.isOn && status.lastReceivedAt != null -> "On"
+                state.isOn && status.confirmed -> "On"
                 state.isOn -> "Set up"
                 else -> "Off"
             },
@@ -91,6 +91,7 @@ fun EmailForwardingSection(viewModel: EmailForwardingViewModel = hiltViewModel()
             onDismiss = { open = false },
             onRefresh = viewModel::refresh,
             onTurnOn = viewModel::turnOn,
+            onConfirmed = viewModel::markConfirmed,
             onNewAddress = viewModel::newAddress,
             onTurnOff = viewModel::turnOff,
             onClearError = viewModel::clearError
@@ -105,6 +106,7 @@ private fun EmailForwardingSheet(
     onDismiss: () -> Unit,
     onRefresh: () -> Unit,
     onTurnOn: () -> Unit,
+    onConfirmed: () -> Unit,
     onNewAddress: () -> Unit,
     onTurnOff: () -> Unit,
     onClearError: () -> Unit
@@ -114,8 +116,8 @@ private fun EmailForwardingSheet(
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
 
     // While the address is new, look for Gmail's confirmation every few seconds.
-    val waitingForCode = state.isOn && status.confirmationCode == null && status.confirmationUrl == null &&
-        status.lastReceivedAt == null
+    val waitingForCode = state.isOn && !status.confirmed && status.confirmationCode == null &&
+        status.confirmationUrl == null
     LaunchedEffect(waitingForCode) {
         while (waitingForCode) {
             delay(CODE_POLL_MS)
@@ -143,9 +145,17 @@ private fun EmailForwardingSheet(
                         "any email to DailyMind from the Gmail app."
                 )
                 !state.isOn -> TurnOnContent(state.busy, onTurnOn)
+                status.confirmed -> DoneContent(
+                    status = status,
+                    context = context,
+                    onNewAddress = { confirm = "new" },
+                    onTurnOff = { confirm = "off" },
+                    busy = state.busy
+                )
                 else -> SetupContent(
                     status = status,
                     context = context,
+                    onConfirmed = onConfirmed,
                     onNewAddress = { confirm = "new" },
                     onTurnOff = { confirm = "off" },
                     busy = state.busy
@@ -211,6 +221,7 @@ private fun TurnOnContent(busy: Boolean, onTurnOn: () -> Unit) {
 private fun SetupContent(
     status: EmailForwardStatusDto,
     context: Context,
+    onConfirmed: () -> Unit,
     onNewAddress: () -> Unit,
     onTurnOff: () -> Unit,
     busy: Boolean
@@ -218,22 +229,7 @@ private fun SetupContent(
     val address = status.address ?: return
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
 
-    if (status.lastReceivedAt != null) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
-            DailyMindBadge(label = "Working", tone = BadgeTone.Success, dot = true)
-            Text("Last email ${relative(status.lastReceivedAt)}", style = MaterialTheme.typography.bodyMedium, color = muted)
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
-        Text("Your DailyMind address", style = MaterialTheme.typography.titleSmall)
-        CopyField(value = address, label = "address", context = context, monospace = true)
-        Text(
-            "Keep it private: only mail from your own account is accepted.",
-            style = MaterialTheme.typography.bodySmall,
-            color = muted
-        )
-    }
+    AddressField(address, context)
 
     Step(1, "Open Gmail's forwarding settings", "On this phone it opens in the browser; Gmail's app can't change this setting.") {
         DailyMindSecondaryButton(
@@ -256,10 +252,11 @@ private fun SetupContent(
                     onClick = { openInBrowser(context, link) }
                 )
                 Text(
-                    "Gmail sent a confirmation link. It opens in the browser; tap Confirm there.",
+                    "Gmail sent a confirmation link. It opens in the browser; tap Confirm there, then come back.",
                     style = MaterialTheme.typography.bodySmall,
                     color = muted
                 )
+                ConfirmedButton(busy, onConfirmed)
             }
             code != null -> {
                 CopyField(value = code, label = "code", context = context, monospace = true)
@@ -268,6 +265,7 @@ private fun SetupContent(
                     style = MaterialTheme.typography.bodySmall,
                     color = muted
                 )
+                ConfirmedButton(busy, onConfirmed)
             }
             else -> Text(
                 "Waiting for Gmail's confirmation… It shows here a few seconds after step 2.",
@@ -295,6 +293,81 @@ private fun SetupContent(
             Text("Turn off", color = MaterialTheme.colorScheme.error)
         }
     }
+}
+
+/** Shown once Gmail forwarding is confirmed: what happens now, and how to change it. */
+@Composable
+private fun DoneContent(
+    status: EmailForwardStatusDto,
+    context: Context,
+    onNewAddress: () -> Unit,
+    onTurnOff: () -> Unit,
+    busy: Boolean
+) {
+    val address = status.address ?: return
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val lastReceivedAt = status.lastReceivedAt
+
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        DailyMindBadge(label = "Forwarding on", tone = BadgeTone.Success, dot = true)
+        Text(
+            if (lastReceivedAt != null) "Last email ${relative(lastReceivedAt)}" else "Waiting for the first email",
+            style = MaterialTheme.typography.bodyMedium,
+            color = muted
+        )
+    }
+    Body(
+        "Gmail now forwards your mail to DailyMind. Important emails show up in Inbox with a short summary " +
+            "and reminders for any dates. Newsletters and offers are skipped."
+    )
+
+    AddressField(address, context)
+
+    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        Text("Change what's forwarded", style = MaterialTheme.typography.titleSmall)
+        Text(
+            "Forward everything, or only some mail with a Gmail filter.",
+            style = MaterialTheme.typography.bodySmall,
+            color = muted
+        )
+        Row {
+            TextButton(onClick = { openInBrowser(context, GMAIL_FORWARDING_SETTINGS) }) { Text("Gmail settings") }
+            TextButton(onClick = { openInBrowser(context, GMAIL_FILTER_SETTINGS) }) { Text("Set up a filter") }
+        }
+    }
+
+    PrivacyNote()
+
+    Row(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        TextButton(onClick = onNewAddress, enabled = !busy) { Text("New address") }
+        TextButton(onClick = onTurnOff, enabled = !busy) {
+            Text("Turn off", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+@Composable
+private fun AddressField(address: String, context: Context) {
+    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+        Text("Your DailyMind address", style = MaterialTheme.typography.titleSmall)
+        CopyField(value = address, label = "address", context = context, monospace = true)
+        Text(
+            "Keep it private: only mail from your own account is accepted.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+}
+
+/** Gmail can't tell DailyMind when the user confirms, so the user says so here. */
+@Composable
+private fun ConfirmedButton(busy: Boolean, onConfirmed: () -> Unit) {
+    DailyMindPrimaryButton(
+        text = "I've confirmed it",
+        onClick = onConfirmed,
+        isLoading = busy,
+        modifier = Modifier.fillMaxWidth()
+    )
 }
 
 @Composable

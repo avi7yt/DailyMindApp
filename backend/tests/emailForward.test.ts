@@ -14,7 +14,7 @@ const { mockPrisma, readEmailMock } = vi.hoisted(() => {
       $disconnect: vi.fn(),
       $transaction: vi.fn().mockResolvedValue([]),
       $executeRaw: vi.fn(),
-      emailForwardAddress: { findUnique: vi.fn(), update: vi.fn(), create: vi.fn() },
+      emailForwardAddress: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
       emailForwardSeen: { findUnique: vi.fn(), create: vi.fn(), delete: vi.fn(), deleteMany: vi.fn() },
       inboxItem: { create: vi.fn(), deleteMany: vi.fn() },
       aIExtraction: { createMany: vi.fn() },
@@ -204,6 +204,21 @@ describe('receive', () => {
     mockPrisma.userProfile.findUnique.mockResolvedValue({ timezone: 'Asia/Kolkata' });
     mockPrisma.inboxItem.create.mockResolvedValue({ id: 'item-1' });
     readEmailMock.mockResolvedValue({ important: true, summary: 'Physics exam on 5 Jan at 10 AM.', items: [] });
+  });
+
+  it('marks forwarding confirmed when mail from the owner first arrives', async () => {
+    await receive(email());
+    expect(mockPrisma.emailForwardAddress.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { confirmedAt: expect.any(Date) } }),
+    );
+
+    vi.mocked(mockPrisma.emailForwardAddress.update).mockClear();
+    mockPrisma.emailForwardAddress.findUnique.mockResolvedValue({ ...address, confirmedAt: new Date() });
+    await receive(email({ messageId: '<other@mail.gmail.com>' }));
+    const confirmedAgain = mockPrisma.emailForwardAddress.update.mock.calls.some(
+      ([arg]: [{ data: Record<string, unknown> }]) => 'confirmedAt' in arg.data,
+    );
+    expect(confirmedAgain).toBe(false);
   });
 
   it('saves only the summary card for important mail, never the body', async () => {

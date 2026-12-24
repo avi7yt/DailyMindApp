@@ -39,6 +39,8 @@ export interface EmailForwardStatus {
   /** Gmail's confirmation link; opening it while signed in to Gmail confirms forwarding. */
   confirmationUrl: string | null;
   confirmationReceivedAt: string | null;
+  /** Gmail forwarding is set up: the user confirmed it, or mail from them has arrived. */
+  confirmed: boolean;
   lastReceivedAt: string | null;
   dailyLimit: number;
 }
@@ -66,10 +68,17 @@ export async function regenerate(userId: string): Promise<EmailForwardStatus> {
       confirmationCode: null,
       confirmationUrl: null,
       confirmationReceivedAt: null,
+      confirmedAt: null,
       lastReceivedAt: null,
     },
   });
   return toStatus(row);
+}
+
+/** The user finished Gmail's confirmation; the app then shows forwarding as set up. */
+export async function markConfirmed(userId: string): Promise<EmailForwardStatus> {
+  await prisma.emailForwardAddress.updateMany({ where: { userId, confirmedAt: null }, data: { confirmedAt: new Date() } });
+  return getStatus(userId);
 }
 
 export async function disable(userId: string): Promise<void> {
@@ -124,6 +133,11 @@ export async function receive(email: InboundEmail): Promise<InboundOutcome> {
       data: { confirmationCode: code, confirmationUrl: url, confirmationReceivedAt: new Date() },
     });
     return 'confirmation-code';
+  }
+
+  if (!address.confirmedAt) {
+    // Mail from the user's own account proves Gmail forwarding works.
+    await prisma.emailForwardAddress.update({ where: { userId }, data: { confirmedAt: new Date() } });
   }
 
   const key = messageKey(email);
@@ -246,6 +260,7 @@ function toStatus(
     confirmationCode: string | null;
     confirmationUrl: string | null;
     confirmationReceivedAt: Date | null;
+    confirmedAt: Date | null;
     lastReceivedAt: Date | null;
   } | null,
 ): EmailForwardStatus {
@@ -255,6 +270,7 @@ function toStatus(
     confirmationCode: row?.confirmationCode ?? null,
     confirmationUrl: row?.confirmationUrl ?? null,
     confirmationReceivedAt: row?.confirmationReceivedAt?.toISOString() ?? null,
+    confirmed: Boolean(row?.confirmedAt ?? row?.lastReceivedAt),
     lastReceivedAt: row?.lastReceivedAt?.toISOString() ?? null,
     dailyLimit: DAILY_LIMIT,
   };

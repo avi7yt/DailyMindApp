@@ -29,6 +29,7 @@ import {
   disable as disableEmailForward,
   enable as enableEmailForward,
   getStatus as getEmailForwardStatus,
+  markConfirmed as markEmailForwardConfirmed,
   regenerate as regenerateEmailForward,
 } from '../../services/emailForward/service.js';
 import { logger } from '../../config/logger.js';
@@ -90,6 +91,13 @@ integrationsRouter.post('/email-forward/regenerate', async (req, res) => {
   const userId = req.auth!.userId;
   const status = await regenerateEmailForward(userId);
   await recordAuditLog({ userId, action: 'integration.email_forward.regenerate', resource: 'EmailForwardAddress' });
+  sendSuccess(res, status);
+});
+
+integrationsRouter.post('/email-forward/confirmed', async (req, res) => {
+  const userId = req.auth!.userId;
+  const status = await markEmailForwardConfirmed(userId);
+  await recordAuditLog({ userId, action: 'integration.email_forward.confirm', resource: 'EmailForwardAddress' });
   sendSuccess(res, status);
 });
 
