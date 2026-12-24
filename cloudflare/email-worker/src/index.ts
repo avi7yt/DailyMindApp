@@ -79,6 +79,13 @@ export default {
       return;
     }
     const result = (await response.json().catch(() => null)) as { data?: { outcome?: string } } | null;
+    // Outcome plus which sender-check headers arrived (names and pass/fail only, no addresses),
+    // so a refused email can be explained from the Worker's logs.
+    console.log('DailyMind outcome', result?.data?.outcome ?? 'unknown', {
+      authHeaders: Object.keys(headers).filter((name) => name.includes('authentication') || name === 'received-spf'),
+      spf: /\bspf=(\w+)/i.exec(headers['authentication-results'] ?? headers['arc-authentication-results'] ?? '')?.[1] ?? null,
+      dkim: /\bdkim=(\w+)/i.exec(headers['authentication-results'] ?? headers['arc-authentication-results'] ?? '')?.[1] ?? null,
+    });
     if (result?.data?.outcome === 'unknown-address') {
       // Tell the sender the address doesn't exist (e.g. it was regenerated or turned off).
       message.setReject('Unknown DailyMind address');

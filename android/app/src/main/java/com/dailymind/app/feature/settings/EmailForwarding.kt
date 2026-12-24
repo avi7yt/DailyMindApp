@@ -113,8 +113,9 @@ private fun EmailForwardingSheet(
     val context = LocalContext.current
     var confirm by rememberSaveable { mutableStateOf<String?>(null) }
 
-    // While the address is new, look for Gmail's confirmation code every few seconds.
-    val waitingForCode = state.isOn && status.confirmationCode == null && status.lastReceivedAt == null
+    // While the address is new, look for Gmail's confirmation every few seconds.
+    val waitingForCode = state.isOn && status.confirmationCode == null && status.confirmationUrl == null &&
+        status.lastReceivedAt == null
     LaunchedEffect(waitingForCode) {
         while (waitingForCode) {
             delay(CODE_POLL_MS)
@@ -244,18 +245,32 @@ private fun SetupContent(
 
     Step(2, "Add your address", "Tap \"Add a forwarding address\", paste your DailyMind address and tap Next, then Proceed.")
 
-    Step(3, "Enter Gmail's code", null) {
+    Step(3, "Confirm in Gmail", null) {
+        val link = status.confirmationUrl
         val code = status.confirmationCode
-        if (code != null) {
-            CopyField(value = code, label = "code", context = context, monospace = true)
-            Text(
-                "Paste it in Gmail and tap Verify.",
-                style = MaterialTheme.typography.bodySmall,
-                color = muted
-            )
-        } else {
-            Text(
-                "Waiting for Gmail's code… It shows here a few seconds after step 2.",
+        when {
+            link != null -> {
+                DailyMindSecondaryButton(
+                    text = "Confirm in Gmail",
+                    icon = Lucide.ExternalLink,
+                    onClick = { openInBrowser(context, link) }
+                )
+                Text(
+                    "Gmail sent a confirmation link. It opens in the browser; tap Confirm there.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
+            }
+            code != null -> {
+                CopyField(value = code, label = "code", context = context, monospace = true)
+                Text(
+                    "Paste it in Gmail and tap Verify.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted
+                )
+            }
+            else -> Text(
+                "Waiting for Gmail's confirmation… It shows here a few seconds after step 2.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted
             )

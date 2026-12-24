@@ -11,6 +11,7 @@ import {
   emailText,
   forwardingAddress,
   gmailConfirmationCode,
+  gmailConfirmationLink,
   gmailSearchLink,
   messageKey,
   newToken,
@@ -35,6 +36,8 @@ export interface EmailForwardStatus {
   address: string | null;
   /** Gmail's setup code, shown while the user confirms forwarding in Gmail. */
   confirmationCode: string | null;
+  /** Gmail's confirmation link; opening it while signed in to Gmail confirms forwarding. */
+  confirmationUrl: string | null;
   confirmationReceivedAt: string | null;
   lastReceivedAt: string | null;
   dailyLimit: number;
@@ -58,7 +61,13 @@ export async function regenerate(userId: string): Promise<EmailForwardStatus> {
   const row = await prisma.emailForwardAddress.upsert({
     where: { userId },
     create: { userId, token: newToken() },
-    update: { token: newToken(), confirmationCode: null, confirmationReceivedAt: null, lastReceivedAt: null },
+    update: {
+      token: newToken(),
+      confirmationCode: null,
+      confirmationUrl: null,
+      confirmationReceivedAt: null,
+      lastReceivedAt: null,
+    },
   });
   return toStatus(row);
 }
@@ -105,10 +114,14 @@ export async function receive(email: InboundEmail): Promise<InboundOutcome> {
 
   if (sender === 'gmail-confirmation') {
     const code = gmailConfirmationCode(email);
-    if (!code) return 'filtered';
+    const url = gmailConfirmationLink(email);
+    if (!code && !url) {
+      logger.warn({ userId }, 'Gmail confirmation email had no code or link');
+      return 'filtered';
+    }
     await prisma.emailForwardAddress.update({
       where: { userId },
-      data: { confirmationCode: code, confirmationReceivedAt: new Date() },
+      data: { confirmationCode: code, confirmationUrl: url, confirmationReceivedAt: new Date() },
     });
     return 'confirmation-code';
   }
@@ -231,6 +244,7 @@ function toStatus(
   row: {
     token: string;
     confirmationCode: string | null;
+    confirmationUrl: string | null;
     confirmationReceivedAt: Date | null;
     lastReceivedAt: Date | null;
   } | null,
@@ -239,6 +253,7 @@ function toStatus(
     available: isEmailForwardAvailable(),
     address: row && env.INBOUND_EMAIL_DOMAIN ? forwardingAddress(row.token, env.INBOUND_EMAIL_DOMAIN) : null,
     confirmationCode: row?.confirmationCode ?? null,
+    confirmationUrl: row?.confirmationUrl ?? null,
     confirmationReceivedAt: row?.confirmationReceivedAt?.toISOString() ?? null,
     lastReceivedAt: row?.lastReceivedAt?.toISOString() ?? null,
     dailyLimit: DAILY_LIMIT,

@@ -108,12 +108,21 @@ export function checkSender(
   return isConfirmation ? 'gmail-confirmation' : 'owner';
 }
 
-/** Gmail's setup email: "(#123456789) Gmail Forwarding Confirmation - Receive Mail from x@gmail.com". */
+/** Older Gmail setup email: "(#123456789) Gmail Forwarding Confirmation - Receive Mail from x@gmail.com". */
 export function gmailConfirmationCode(email: InboundEmail): string | null {
   const fromSubject = email.subject?.match(/\(#(\d{6,12})\)/);
   if (fromSubject) return fromSubject[1]!;
   const fromBody = email.text.match(/Confirmation code:\s*(\d{6,12})/i);
   return fromBody ? fromBody[1]! : null;
+}
+
+/**
+ * Gmail's current setup email has no code, only a link: https://mail.google.com/mail/vf-...
+ * Only that exact Google address is accepted, because the app opens it in the browser.
+ */
+export function gmailConfirmationLink(email: InboundEmail): string | null {
+  const match = email.text.match(/https:\/\/mail\.google\.com\/mail\/vf-[A-Za-z0-9%_\-.~]+/);
+  return match && match[0].length <= 1000 ? match[0] : null;
 }
 
 /** Words that keep a bulk-looking email in, because bills and notices often come from mailing systems. */

@@ -293,6 +293,8 @@ model EmailForwardAddress {
   token                  String    @unique
   /// Gmail's forwarding confirmation code, captured so the app can show it during setup.
   confirmationCode       String?
+  /// Gmail's forwarding confirmation link (Gmail now sends a link instead of a code).
+  confirmationUrl        String?
   confirmationReceivedAt DateTime?
   lastReceivedAt         DateTime?
   /// Emails accepted today (dailyCountDate, UTC YYYY-MM-DD), for the per-user daily cap.

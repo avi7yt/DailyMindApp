@@ -38,6 +38,7 @@ import {
   canonicalAddress,
   checkSender,
   gmailConfirmationCode,
+  gmailConfirmationLink,
   isAuthenticated,
   messageKey,
   newToken,
@@ -126,6 +127,21 @@ describe('gmailConfirmationCode', () => {
     ).toBe('123456789');
     expect(gmailConfirmationCode(email({ subject: 'Gmail Forwarding', text: 'Confirmation code: 987654321' }))).toBe('987654321');
     expect(gmailConfirmationCode(email({ subject: 'Hello', text: 'no code' }))).toBeNull();
+  });
+});
+
+describe('gmailConfirmationLink', () => {
+  const body = 'To allow priya.shah@gmail.com to automatically forward mail to your address,\n' +
+    'please click the link below to confirm the request:\n\nhttps://mail.google.com/mail/vf-%5BANGjdJ8fp-LaAiWq%5D-caHYTrxS4m_hO32DOaiNrZVZRxw\n\nIf you click the link';
+
+  it('reads the link from the current Gmail confirmation email', () => {
+    expect(gmailConfirmationLink(email({ text: body }))).toBe('https://mail.google.com/mail/vf-%5BANGjdJ8fp-LaAiWq%5D-caHYTrxS4m_hO32DOaiNrZVZRxw');
+  });
+
+  it('ignores links to any other address', () => {
+    expect(gmailConfirmationLink(email({ text: 'https://evil.example/mail/vf-abc' }))).toBeNull();
+    expect(gmailConfirmationLink(email({ text: 'https://mail.google.com.evil.example/mail/vf-abc' }))).toBeNull();
+    expect(gmailConfirmationLink(email({ text: 'https://mail.google.com/mail/u/0/#inbox' }))).toBeNull();
   });
 });
 
@@ -230,6 +246,22 @@ describe('receive', () => {
     );
     expect(result).toBe('confirmation-code');
     expect(mockPrisma.emailForwardAddress.update.mock.calls[0]![0].data.confirmationCode).toBe('123456789');
+    expect(readEmailMock).not.toHaveBeenCalled();
+  });
+
+  it('keeps the Gmail confirmation link when the email has no code', async () => {
+    const result = await receive(
+      email({
+        envelopeFrom: 'forwarding-noreply@google.com',
+        subject: '(Gmail Forwarding Confirmation - Receive Mail from priya.shah@gmail.com',
+        text: 'please click the link below to confirm the request:\n\nhttps://mail.google.com/mail/vf-%5BANGjdJ8fp-LaAiWq%5D-caHYTrxS4m_hO32DOaiNrZVZRxw\n',
+        headers: { 'authentication-results': 'mx; dkim=pass header.d=google.com' },
+      }),
+    );
+    expect(result).toBe('confirmation-code');
+    const data = mockPrisma.emailForwardAddress.update.mock.calls[0]![0].data;
+    expect(data.confirmationUrl).toBe('https://mail.google.com/mail/vf-%5BANGjdJ8fp-LaAiWq%5D-caHYTrxS4m_hO32DOaiNrZVZRxw');
+    expect(data.confirmationCode).toBeNull();
     expect(readEmailMock).not.toHaveBeenCalled();
   });
 

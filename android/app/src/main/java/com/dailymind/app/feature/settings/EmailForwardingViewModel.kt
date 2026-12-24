@@ -54,7 +54,7 @@ class EmailForwardingViewModel @Inject constructor(
 
     fun turnOff() = act("Couldn't turn off forwarding. Check your connection.") {
         api.disableEmailForward()
-        _state.value.status?.copy(address = null, confirmationCode = null, lastReceivedAt = null)
+        _state.value.status?.copy(address = null, confirmationCode = null, confirmationUrl = null, lastReceivedAt = null)
     }
 
     fun clearError() = _state.update { it.copy(error = null) }
