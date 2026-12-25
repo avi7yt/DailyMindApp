@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.core.inbox.SharedTextBus
+
 import com.dailymind.app.core.profile.RoleCategoryDefaults
 import com.dailymind.app.core.database.EventStatusEntity
 import androidx.lifecycle.ViewModel
@@ -24,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.time.Instant
@@ -70,7 +73,8 @@ class CalendarViewModel @Inject constructor(
     private val repository: ProductivityRepository,
     preferencesRepository: AppPreferencesRepository,
     private val demoModeController: DemoModeController,
-    private val api: DailyMindApiService
+    private val api: DailyMindApiService,
+    private val sharedTextBus: SharedTextBus
 ) : ViewModel() {
 
     private val calendarConnectedState = MutableStateFlow<Boolean?>(null)
@@ -93,6 +97,17 @@ class CalendarViewModel @Inject constructor(
     private val searchState = MutableStateFlow("")
     private val selectedCategoryState = MutableStateFlow<String?>(null)
     private val syncState = MutableStateFlow(false)
+
+    init {
+        // A day tapped on Profile → Months opens here in the month view.
+        viewModelScope.launch {
+            sharedTextBus.calendarDay.filterNotNull().collect { day ->
+                viewModeState.value = CalendarViewMode.MONTH
+                onDateSelected(day)
+                sharedTextBus.consumeCalendarDay()
+            }
+        }
+    }
 
     val uiState: StateFlow<CalendarUiState> = combine(
         preferencesRepository.preferencesFlow,
@@ -135,7 +150,9 @@ class CalendarViewModel @Inject constructor(
         val dayStatus = DayStatus.byDay(
             tasks = allTasks.filter { it.task.deletedAtEpochMs == null }
                 .map { it.task.dueAtEpochMs to it.task.status },
-            events = allEvents.map { it.event.startsAtEpochMs to it.event.status },
+            events = System.currentTimeMillis().let { nowMs ->
+                allEvents.map { it.event.startsAtEpochMs to DayStatus.eventState(it.event.status, it.event.endsAtEpochMs, nowMs) }
+            },
             zone = zone
         )
 

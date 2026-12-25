@@ -1,6 +1,7 @@
 package com.dailymind.app.feature.profile
 
 import com.dailymind.app.core.profile.StatsPeriod
+import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.core.profile.WeekStats
 import com.dailymind.app.core.profile.WeekStatsCalculator
 import kotlinx.coroutines.flow.map
@@ -89,7 +90,8 @@ class ProfileViewModel @Inject constructor(
     private val authTokenStore: AuthTokenStore,
     private val productivityRepository: ProductivityRepository,
     private val photoStore: ProfilePhotoStore,
-    private val dataExporter: DataExporter
+    private val dataExporter: DataExporter,
+    private val sharedTextBus: SharedTextBus
 ) : ViewModel() {
 
     val preferences: StateFlow<AppSessionPreferences> = preferencesRepository.preferencesFlow.stateIn(
@@ -107,6 +109,26 @@ class ProfileViewModel @Inject constructor(
 
     fun setStatsPeriod(period: StatsPeriod) {
         statsPeriod.value = period
+    }
+
+    private val monthFilter = MutableStateFlow(MonthFilter.ALL)
+
+    /** The last four months side by side, for Profile → Months. */
+    val monthStats: StateFlow<MonthStats> = combine(
+        productivityRepository.observeTasks(),
+        productivityRepository.observeEvents(),
+        monthFilter
+    ) { tasks, events, filter ->
+        MonthStatsCalculator.compute(tasks.map { it.task }, events.map { it.event }, ZonedDateTime.now(), filter)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MonthStats())
+
+    fun setMonthFilter(filter: MonthFilter) {
+        monthFilter.value = filter
+    }
+
+    /** Shows [day] in the Calendar tab. */
+    fun openCalendarDay(day: java.time.LocalDate) {
+        sharedTextBus.requestCalendarDay(day)
     }
 
     private val calendarStatus = MutableStateFlow<GoogleCalendarStatusDto?>(null)

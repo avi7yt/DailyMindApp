@@ -234,6 +234,15 @@ fun DailyMindAppShell(
         }
     }
 
+    // A day tapped on Profile → Months opens the Calendar tab; the Calendar shows that day.
+    val openCalendarRequested by sharedTextBus.openCalendar.collectAsStateWithLifecycle()
+    LaunchedEffect(openCalendarRequested) {
+        if (openCalendarRequested) {
+            sharedTextBus.consumeOpenCalendar()
+            selectTab(TopLevelDestination.CALENDAR)
+        }
+    }
+
     // Back from any tab returns to Today before leaving the app.
     BackHandler(enabled = onTabs && pagerState.currentPage != TopLevelDestination.TODAY.ordinal) {
         selectTab(TopLevelDestination.TODAY)
@@ -420,6 +429,9 @@ fun DailyMindAppShell(
                             weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
                             today = java.time.LocalDate.now(),
                             onStatsPeriodChange = profileViewModel::setStatsPeriod,
+                            monthStats = profileViewModel.monthStats.collectAsStateWithLifecycle().value,
+                            onMonthFilterChange = profileViewModel::setMonthFilter,
+                            onOpenCalendarDay = profileViewModel::openCalendarDay,
                             onEditProfileClick = {
                                 navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
                             },

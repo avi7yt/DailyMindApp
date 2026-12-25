@@ -73,6 +73,9 @@ fun ProfileScreen(
     weekStats: WeekStats,
     today: LocalDate,
     onStatsPeriodChange: (StatsPeriod) -> Unit,
+    monthStats: MonthStats,
+    onMonthFilterChange: (MonthFilter) -> Unit,
+    onOpenCalendarDay: (LocalDate) -> Unit,
     onEditProfileClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -90,6 +93,13 @@ fun ProfileScreen(
         }
 
         WeekStatsCard(stats = weekStats, today = today, onPeriodChange = onStatsPeriodChange)
+
+        MonthsCard(
+            stats = monthStats,
+            today = today,
+            onFilterChange = onMonthFilterChange,
+            onOpenDay = onOpenCalendarDay
+        )
     }
 }
 

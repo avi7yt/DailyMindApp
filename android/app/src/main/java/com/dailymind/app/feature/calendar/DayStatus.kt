@@ -41,6 +41,13 @@ data class DayStatus(
             TaskStatusEntity.CANCELLED -> DayStatus(cancelled = 1)
         }
 
+        /**
+         * How an event counts: a scheduled event that has already ended counts as done, since it
+         * happened; one still to come counts as to do.
+         */
+        fun eventState(status: EventStatusEntity, endsAtEpochMs: Long, nowMs: Long): EventStatusEntity =
+            if (status == EventStatusEntity.SCHEDULED && endsAtEpochMs <= nowMs) EventStatusEntity.COMPLETED else status
+
         fun of(status: EventStatusEntity) = when (status) {
             EventStatusEntity.COMPLETED -> DayStatus(done = 1)
             EventStatusEntity.SCHEDULED -> DayStatus(toDo = 1)

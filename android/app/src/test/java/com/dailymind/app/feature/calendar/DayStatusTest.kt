@@ -48,4 +48,12 @@ class DayStatusTest {
     fun describesOnlyTheNonEmptyParts() {
         assertEquals("2 done, 3 in progress, 4 cancelled", DayStatus(done = 2, inProgress = 3, cancelled = 4).describe())
     }
+
+    @Test
+    fun aScheduledEventCountsAsDoneOnceItHasEnded() {
+        val now = at(25, 12)
+        assertEquals(EventStatusEntity.COMPLETED, DayStatus.eventState(EventStatusEntity.SCHEDULED, at(25, 11), now))
+        assertEquals(EventStatusEntity.SCHEDULED, DayStatus.eventState(EventStatusEntity.SCHEDULED, at(25, 13), now))
+        assertEquals(EventStatusEntity.CANCELLED, DayStatus.eventState(EventStatusEntity.CANCELLED, at(24), now))
+    }
 }

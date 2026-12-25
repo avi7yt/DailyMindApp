@@ -53,4 +53,24 @@ class SharedTextBus @Inject constructor() {
     fun consumeOpenInbox() {
         _openInbox.value = false
     }
+
+    /** A day tapped outside the Calendar (Profile → Months) to show in the Calendar. */
+    private val _calendarDay = MutableStateFlow<java.time.LocalDate?>(null)
+    val calendarDay: StateFlow<java.time.LocalDate?> = _calendarDay.asStateFlow()
+
+    private val _openCalendar = MutableStateFlow(false)
+    val openCalendar: StateFlow<Boolean> = _openCalendar.asStateFlow()
+
+    fun requestCalendarDay(day: java.time.LocalDate) {
+        _calendarDay.value = day
+        _openCalendar.value = true
+    }
+
+    fun consumeCalendarDay() {
+        _calendarDay.value = null
+    }
+
+    fun consumeOpenCalendar() {
+        _openCalendar.value = false
+    }
 }

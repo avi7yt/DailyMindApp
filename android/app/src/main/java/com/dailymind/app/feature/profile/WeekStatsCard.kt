@@ -397,4 +397,4 @@ private fun periodComparison(done: Int, previous: Int, period: StatsPeriod): Str
 }
 
 /** Digits of equal width, so figures don't shift sideways when they change. */
-private fun ComposeTextStyle.tabular() = copy(fontFeatureSettings = "tnum")
+internal fun ComposeTextStyle.tabular() = copy(fontFeatureSettings = "tnum")
