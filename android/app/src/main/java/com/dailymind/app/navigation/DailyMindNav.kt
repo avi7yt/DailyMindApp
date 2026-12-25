@@ -78,6 +78,7 @@ import com.dailymind.app.R
 import com.dailymind.app.core.auth.GoogleCalendarAuthorizer
 import com.dailymind.app.core.auth.rememberGoogleCalendarConnector
 import com.dailymind.app.core.auth.rememberGmailConnector
+import com.dailymind.app.core.auth.rememberGoogleAccountSwitcher
 import com.dailymind.app.core.briefing.BriefingScheduler
 import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.designsystem.component.FloatingTab
@@ -466,12 +467,32 @@ fun DailyMindAppShell(
                             GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
                         }
                     }
-                    val gmailCallbacks = remember(profileViewModel, connectGmail) {
+                    // "Change account": pick another Google account, then replace the old connection.
+                    val switchCalendarAccount = rememberGoogleAccountSwitcher(GoogleCalendarAuthorizer.CALENDAR_SCOPE) { outcome ->
+                        when (outcome) {
+                            is GoogleCalendarAuthorizer.Outcome.Code ->
+                                profileViewModel.switchGoogleCalendarAccount(outcome.serverAuthCode)
+                            is GoogleCalendarAuthorizer.Outcome.Failed ->
+                                profileViewModel.reportCalendarProblem(outcome.message)
+                            GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
+                        }
+                    }
+                    val switchGmailAccount = rememberGoogleAccountSwitcher(GoogleCalendarAuthorizer.GMAIL_SCOPE) { outcome ->
+                        when (outcome) {
+                            is GoogleCalendarAuthorizer.Outcome.Code ->
+                                profileViewModel.switchGmailAccount(outcome.serverAuthCode)
+                            is GoogleCalendarAuthorizer.Outcome.Failed ->
+                                profileViewModel.reportCalendarProblem(outcome.message)
+                            GoogleCalendarAuthorizer.Outcome.Cancelled -> Unit
+                        }
+                    }
+                    val gmailCallbacks = remember(profileViewModel, connectGmail, switchGmailAccount) {
                         GmailCallbacks(
                             connect = connectGmail,
                             scan = profileViewModel::scanGmailNow,
                             openInbox = { selectTab(TopLevelDestination.INBOX) },
-                            disconnect = profileViewModel::disconnectGmail
+                            disconnect = profileViewModel::disconnectGmail,
+                            changeAccount = switchGmailAccount
                         )
                     }
                     // Coming back from Notion's consent page (in the browser) re-reads the Notion status.
@@ -488,7 +509,8 @@ fun DailyMindAppShell(
                             closeDatabases = profileViewModel::closeNotionDatabases,
                             selectDatabase = profileViewModel::selectNotionDatabase,
                             sync = profileViewModel::syncNotionNow,
-                            disconnect = profileViewModel::disconnectNotion
+                            disconnect = profileViewModel::disconnectNotion,
+                            changeAccount = profileViewModel::switchNotionAccount
                         )
                     }
                     PushedPage("Settings", onBack = { navController.popBackStack() }) {
@@ -518,6 +540,7 @@ fun DailyMindAppShell(
                             onConnectGoogleCalendar = connectGoogleCalendar,
                             onSyncGoogleCalendar = profileViewModel::syncGoogleCalendarNow,
                             onDisconnectGoogleCalendar = profileViewModel::disconnectGoogleCalendar,
+                            onChangeGoogleCalendarAccount = switchCalendarAccount,
                             notionBusy = profileViewModel.notionBusy.collectAsStateWithLifecycle().value,
                             notionDatabases = profileViewModel.notionDatabases.collectAsStateWithLifecycle().value,
                             notion = notionCallbacks,

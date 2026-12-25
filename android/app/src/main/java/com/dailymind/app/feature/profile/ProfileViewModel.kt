@@ -187,6 +187,15 @@ class ProfileViewModel @Inject constructor(
         apiService.syncGoogleCalendar().data
     }
 
+    /**
+     * Switches to another Google account: the old link (and the events imported from it) goes first,
+     * so the two accounts' calendars never mix. [serverAuthCode] is for the newly picked account.
+     */
+    fun switchGoogleCalendarAccount(serverAuthCode: String) = calendarAction("Google Calendar switched to the new account") {
+        apiService.disconnectGoogleCalendar()
+        apiService.connectGoogleCalendar(ConnectGoogleCalendarRequest(serverAuthCode)).data
+    }
+
     fun disconnectGoogleCalendar() = calendarAction("Google Calendar disconnected") {
         apiService.disconnectGoogleCalendar().data
     }
@@ -216,11 +225,15 @@ class ProfileViewModel @Inject constructor(
 
     /** Opens Notion's consent page in the browser; Notion sends the user back to the app. */
     fun connectNotion() = notionAction(null) {
+        openNotionConsent()
+        null
+    }
+
+    private suspend fun openNotionConsent() {
         val url = apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link")
         appContext.startActivity(
             Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
-        null
     }
 
     fun loadNotionDatabases() {
@@ -251,6 +264,16 @@ class ProfileViewModel @Inject constructor(
     fun syncNotionNow() = notionAction("Notion synced") { apiService.syncNotion().data }
 
     fun disconnectNotion() = notionAction("Notion disconnected") { apiService.disconnectNotion().data }
+
+    /**
+     * Switches to another Notion account or workspace: the current link and its imported tasks go
+     * first (Notion's page keeps whatever the browser is signed in to), then Notion's page opens.
+     */
+    fun switchNotionAccount() = notionAction(null) {
+        apiService.disconnectNotion()
+        openNotionConsent()
+        apiService.getNotionStatus().data
+    }
 
     private fun notionAction(successMessage: String?, call: suspend () -> NotionStatusDto?) {
         if (_notionBusy.value) return
@@ -300,6 +323,12 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun disconnectGmail() = gmailAction("Gmail disconnected") { apiService.disconnectGmail().data }
+
+    /** Switches Gmail to another Google account; the old account's Inbox suggestions are removed first. */
+    fun switchGmailAccount(serverAuthCode: String) = gmailAction("Gmail switched to the new account") {
+        apiService.disconnectGmail()
+        apiService.connectGmail(ConnectGoogleCalendarRequest(serverAuthCode)).data
+    }
 
     private fun gmailAction(successMessage: String?, call: suspend () -> GmailStatusDto?) {
         if (_gmailBusy.value) return

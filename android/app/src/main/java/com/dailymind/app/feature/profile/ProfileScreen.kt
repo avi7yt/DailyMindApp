@@ -102,6 +102,7 @@ fun ConnectedAppsGroup(
     onConnectGoogleCalendar: () -> Unit,
     onSyncGoogleCalendar: () -> Unit,
     onDisconnectGoogleCalendar: () -> Unit,
+    onChangeGoogleCalendarAccount: (String?) -> Unit = {},
     notionBusy: Boolean = false,
     notionDatabases: NotionDatabasesState = NotionDatabasesState.Closed,
     notion: NotionCallbacks = NotionCallbacks(),
@@ -113,6 +114,7 @@ fun ConnectedAppsGroup(
     var confirmDisconnect by remember { mutableStateOf(false) }
     var confirmNotionDisconnect by remember { mutableStateOf(false) }
     var confirmGmailDisconnect by remember { mutableStateOf(false) }
+    var confirmSwitch by remember { mutableStateOf<ConnectableApp?>(null) }
 
     SettingsGroup(title = "Connected apps") {
         connectedApps.forEachIndexed { index, state ->
@@ -136,6 +138,7 @@ fun ConnectedAppsGroup(
                 onDismiss = { dialogApp = null },
                 onConnect = { dialogApp = null; onConnectGoogleCalendar() },
                 onSync = { dialogApp = null; onSyncGoogleCalendar() },
+                onChangeAccount = { dialogApp = null; confirmSwitch = ConnectableApp.GOOGLE_CALENDAR },
                 onDisconnect = { dialogApp = null; confirmDisconnect = true }
             )
         } else if (dialogState.app == ConnectableApp.NOTION && dialogState.isAvailable) {
@@ -146,6 +149,7 @@ fun ConnectedAppsGroup(
                 onConnect = { dialogApp = null; notion.connect() },
                 onChooseDatabase = { dialogApp = null; notion.loadDatabases() },
                 onSync = { dialogApp = null; notion.sync() },
+                onChangeAccount = { dialogApp = null; confirmSwitch = ConnectableApp.NOTION },
                 onDisconnect = { dialogApp = null; confirmNotionDisconnect = true }
             )
         } else if (dialogState.app == ConnectableApp.GMAIL && dialogState.isAvailable) {
@@ -156,6 +160,7 @@ fun ConnectedAppsGroup(
                 onConnect = { dialogApp = null; gmail.connect() },
                 onScan = { dialogApp = null; gmail.scan() },
                 onOpenInbox = { dialogApp = null; gmail.openInbox() },
+                onChangeAccount = { dialogApp = null; confirmSwitch = ConnectableApp.GMAIL },
                 onDisconnect = { dialogApp = null; confirmGmailDisconnect = true }
             )
         } else {
@@ -176,6 +181,38 @@ fun ConnectedAppsGroup(
             current = connectedApps.firstOrNull { it.app == ConnectableApp.NOTION }?.databaseTitle,
             onSelect = notion.selectDatabase,
             onDismiss = notion.closeDatabases
+        )
+    }
+
+    confirmSwitch?.let { app ->
+        val current = connectedApps.firstOrNull { it.app == app }?.accountLabel
+        val (title, body) = when (app) {
+            ConnectableApp.NOTION -> "Use a different Notion account?" to
+                "DailyMind disconnects ${current ?: "your current workspace"} and removes the tasks it brought in. " +
+                "Notion's page opens next: choose the workspace there. For a different Notion login, switch " +
+                "account on that page first."
+            ConnectableApp.GMAIL -> "Use a different Gmail account?" to
+                "Pick the account next. DailyMind then stops reading ${current ?: "the current account"} and " +
+                "removes its Inbox suggestions. Tasks you already added stay."
+            else -> "Use a different Google account?" to
+                "Pick the account next. Events that came from ${current ?: "the current account"} are removed " +
+                "from DailyMind (they stay in Google), then the new account's calendar is brought in."
+        }
+        AlertDialog(
+            onDismissRequest = { confirmSwitch = null },
+            title = { Text(title) },
+            text = { Text(body) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmSwitch = null
+                    when (app) {
+                        ConnectableApp.NOTION -> notion.changeAccount()
+                        ConnectableApp.GMAIL -> gmail.changeAccount(current)
+                        else -> onChangeGoogleCalendarAccount(current)
+                    }
+                }) { Text("Continue") }
+            },
+            dismissButton = { TextButton(onClick = { confirmSwitch = null }) { Text("Cancel") } }
         )
     }
 
@@ -244,6 +281,7 @@ private fun GoogleCalendarDialog(
     onDismiss: () -> Unit,
     onConnect: () -> Unit,
     onSync: () -> Unit,
+    onChangeAccount: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     AlertDialog(
@@ -257,9 +295,7 @@ private fun GoogleCalendarDialog(
                         "DailyMind lost access to your calendar. Connect again to keep syncing."
                     )
                     state.isConnected -> {
-                        state.accountLabel?.let {
-                            Text(it, style = MaterialTheme.typography.titleSmall)
-                        }
+                        AccountLine(state.accountLabel, busy, onChangeAccount)
                         Text(
                             state.lastSyncedAt?.let { "Last synced ${relativeTime(it)}." } ?: "Waiting for the first sync.",
                             color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -293,12 +329,27 @@ private fun GoogleCalendarDialog(
     )
 }
 
+/** The connected account, with a way to switch to another one. */
+@Composable
+private fun AccountLine(label: String?, busy: Boolean, onChangeAccount: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label ?: "Connected",
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.weight(1f)
+        )
+        TextButton(onClick = onChangeAccount, enabled = !busy) { Text("Change account") }
+    }
+}
+
 /** What the Connected apps group can ask the Gmail integration to do. */
 data class GmailCallbacks(
     val connect: () -> Unit = {},
     val scan: () -> Unit = {},
     val openInbox: () -> Unit = {},
-    val disconnect: () -> Unit = {}
+    val disconnect: () -> Unit = {},
+    /** Takes the email that's connected now. */
+    val changeAccount: (String?) -> Unit = {}
 )
 
 @Composable
@@ -309,6 +360,7 @@ private fun GmailDialog(
     onConnect: () -> Unit,
     onScan: () -> Unit,
     onOpenInbox: () -> Unit,
+    onChangeAccount: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     AlertDialog(
@@ -320,7 +372,7 @@ private fun GmailDialog(
                 when {
                     state.needsReconnect -> Text("DailyMind lost access to Gmail. Connect again to keep finding tasks in your email.")
                     state.isConnected -> {
-                        state.accountLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        AccountLine(state.accountLabel, busy, onChangeAccount)
                         Text(
                             when {
                                 state.scanning -> "Reading your recent email…"
@@ -398,7 +450,8 @@ data class NotionCallbacks(
     val closeDatabases: () -> Unit = {},
     val selectDatabase: (String) -> Unit = {},
     val sync: () -> Unit = {},
-    val disconnect: () -> Unit = {}
+    val disconnect: () -> Unit = {},
+    val changeAccount: () -> Unit = {}
 )
 
 @Composable
@@ -409,6 +462,7 @@ private fun NotionDialog(
     onConnect: () -> Unit,
     onChooseDatabase: () -> Unit,
     onSync: () -> Unit,
+    onChangeAccount: () -> Unit,
     onDisconnect: () -> Unit
 ) {
     val hasDatabase = state.databaseTitle != null && !state.databaseMissing
@@ -421,7 +475,7 @@ private fun NotionDialog(
                 when {
                     state.needsReconnect -> Text("DailyMind lost access to Notion. Connect again to keep importing.")
                     state.isConnected -> {
-                        state.accountLabel?.let { Text(it, style = MaterialTheme.typography.titleSmall) }
+                        AccountLine(state.accountLabel, busy, onChangeAccount)
                         when {
                             state.databaseMissing -> Text(
                                 "\"${state.databaseTitle}\" is no longer shared with DailyMind. Choose another " +
