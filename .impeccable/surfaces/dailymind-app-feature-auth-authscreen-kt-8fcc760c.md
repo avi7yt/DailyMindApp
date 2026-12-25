@@ -22,8 +22,8 @@ OWN-WORLD: Letter-blue top sheet (primaryContainer) holding one white slip shape
 
 STORY: The visitor sees a reminder for "Submit DBMS assignment, due 5:00 PM", reads that it came from a pasted message, reads the one-line promise, sees the privacy commitment, taps Continue with Google.
 
-FIRST VIEWPORT: Wordmark top-left on the blue sheet; "Example" label; the reminder slip at full width with its red postmark in the right column; a muted source line under it. Below on the page: headline, the sync sentence, privacy rows, and the full-width ink button anchored at the bottom.
+FIRST VIEWPORT: Wordmark top-left on the blue sheet; "Example" label; the reminder slip at full width with its red postmark in the right column; the pasted message above it, joined by a short hairline. Below on the page: headline, the sync sentence, privacy rows, and the full-width ink button anchored at the bottom.
 
-FORM: "The reminder that fires", candidate 7 of 7, seed:da16191b91b50e49. Signature motion: the postmark stamps onto the slip once on open (scale down and fade in), skipped when animations are off.
+FORM: "The reminder that fires", candidate 7 of 7, seed:3ef30635b2b8aa08. Signature motion: the postmark stamps onto the slip once on open (scale down and fade in), skipped when animations are off.
 
 FINISH: "unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance"

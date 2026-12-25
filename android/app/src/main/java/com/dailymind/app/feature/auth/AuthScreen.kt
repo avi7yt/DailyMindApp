@@ -2,9 +2,16 @@ package com.dailymind.app.feature.auth
 
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,6 +26,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -134,6 +142,16 @@ fun AuthScreen(
                     DailyMindPrimaryButton(
                         text = "Continue with Google",
                         isLoading = uiState.isSigningIn,
+                        leading = {
+                            // Google's full-colour G sits on a white disc against the ink button.
+                            Surface(shape = CircleShape, color = Color.White, modifier = Modifier.size(24.dp)) {
+                                Image(
+                                    painterResource(R.drawable.ic_google_g),
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(4.dp)
+                                )
+                            }
+                        },
                         modifier = Modifier.fillMaxWidth(),
                         onClick = { onGoogleSignInClick(context) }
                     )
@@ -215,24 +233,52 @@ private fun ExampleSheet(modifier: Modifier = Modifier) {
                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
             )
             Spacer(Modifier.height(DailyMindSpacing.xs))
+            PastedMessage()
+            // The paste becomes a reminder: a short hairline joins the two slips.
+            Box(
+                Modifier
+                    .padding(start = DailyMindSpacing.lg)
+                    .width(1.dp)
+                    .height(DailyMindSpacing.md)
+                    .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.32f))
+            )
             ExampleReminder()
-            Spacer(Modifier.height(DailyMindSpacing.sm))
-            Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
-                Icon(
-                    Lucide.ClipboardPaste,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                    modifier = Modifier.padding(top = 2.dp).size(16.dp)
+        }
+    }
+}
+
+/** The message as it arrived: what the person pasted, quoted, with where and when it came from. */
+@Composable
+private fun PastedMessage() {
+    Surface(
+        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.06f),
+        shape = MaterialTheme.shapes.large,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.12f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier.padding(DailyMindSpacing.md),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
+        ) {
+            Icon(
+                Lucide.ClipboardPaste,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier.padding(top = 2.dp).size(16.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Pasted from CSE-B group \u00b7 9:12 AM",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f)
                 )
                 Text(
-                    "From a message pasted at 9:12 AM: \u201cDBMS assignment due today 5pm, submit on portal\u201d",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.72f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+                    "\u201cDBMS assignment due today 5pm, submit on portal\u201d",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer
                 )
             }
-            Spacer(Modifier.weight(1f))
         }
     }
 }
@@ -249,7 +295,7 @@ private fun ExampleReminder() {
     }
     val stamp = remember { Animatable(if (animate) 0f else 1f) }
     LaunchedEffect(Unit) {
-        if (animate) stamp.animateTo(1f, tween(durationMillis = 420, delayMillis = 350))
+        if (animate) stamp.animateTo(1f, tween(durationMillis = 380, delayMillis = 350, easing = StampEasing))
     }
 
     Surface(
@@ -258,7 +304,7 @@ private fun ExampleReminder() {
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier
             .fillMaxWidth()
-            .semantics(mergeDescendants = true) {
+            .clearAndSetSemantics {
                 contentDescription = "Example reminder: Submit DBMS assignment, due today at 5 PM, from the CSE-B group"
             }
     ) {
@@ -293,7 +339,7 @@ private fun ExampleReminder() {
                     "Today \u00b7 from CSE-B group",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -330,3 +376,6 @@ private fun PrivacyLine(icon: ImageVector, title: String?, text: String) {
         }
     }
 }
+
+/** A sharp ease-out, so the postmark lands like a stamp hitting paper. */
+private val StampEasing = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)

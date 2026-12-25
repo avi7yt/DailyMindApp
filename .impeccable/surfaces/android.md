@@ -15,6 +15,8 @@ Constraints: Material 3 components and navigation; edge-to-edge insets; 48dp tar
 
 ## Direction contract
 
+> Superseded in part (2026-12-26): the app shell now uses the plain page from DESIGN.md (2026-12-23), not the inland-blue shell described below. The postmark signature, slips and red-only-for-urgent still hold. The sign-in screen's letter-blue sheet is the one approved exception; see its own brief.
+
 THESIS: DailyMind's screens are an inland letter: everything that arrives gets written on one pale blue sheet, and every deadline is stamped on it like a postmark. It refuses the category's white list with a coloured checkbox and a greeting headline.
 
 OWN-WORLD: Inland-letter blue ground for the shell (top area and navigation bar), paper-white slips for items, deep postmark ink (#1E2B5C family) for text and the primary action, post-box red only for urgent or overdue. Dark theme: night-ink blue ground, the same roles inverted. Inter for all UI text (Devanagari falls back to the system Noto font; replaced Hind 2026-12-23), Barlow Condensed only inside the postmark. Hairline borders at about 10% ink, radii 12dp slips and controls.

@@ -133,7 +133,9 @@ fun DailyMindPrimaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
-    icon: ImageVector? = null
+    icon: ImageVector? = null,
+    /** A leading mark that keeps its own colours, such as a brand logo; used instead of [icon]. */
+    leading: (@Composable () -> Unit)? = null
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Button(
@@ -158,6 +160,9 @@ fun DailyMindPrimaryButton(
                 strokeWidth = 2.dp,
                 color = MaterialTheme.colorScheme.onPrimary
             )
+            Spacer(modifier = Modifier.width(DailyMindSpacing.xs))
+        } else if (leading != null) {
+            leading()
             Spacer(modifier = Modifier.width(DailyMindSpacing.xs))
         } else if (icon != null) {
             Icon(
