@@ -5,6 +5,8 @@ import com.dailymind.app.designsystem.component.DailyMindBadge
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.style.TextDecoration
 import com.dailymind.app.core.database.EventStatusEntity
+import com.dailymind.app.core.database.TaskEntity
+import com.dailymind.app.core.database.TaskStatusEntity
 import com.dailymind.app.designsystem.component.keepHorizontalScroll
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
 import androidx.compose.ui.text.font.FontWeight
@@ -276,7 +278,7 @@ fun CalendarScreen(
                     }
                 }
 
-                if (uiState.events.isNotEmpty()) {
+                if (uiState.events.isNotEmpty() || uiState.dayTasks.isNotEmpty()) {
                     Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
                         Row(
                             modifier = Modifier
@@ -296,17 +298,30 @@ fun CalendarScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = uiState.events.size.toString(),
+                                text = (uiState.events.size + uiState.dayTasks.size).toString(),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        DailyMindListCard(uiState.events) { relation ->
-                            EventSlip(
-                                relation = relation,
-                                timezone = uiState.timezone,
-                                onClick = { viewingEventId = relation.event.id }
+                        if (uiState.events.isNotEmpty()) {
+                            DailyMindListCard(uiState.events) { relation ->
+                                EventSlip(
+                                    relation = relation,
+                                    timezone = uiState.timezone,
+                                    onClick = { viewingEventId = relation.event.id }
+                                )
+                            }
+                        }
+                        if (uiState.dayTasks.isNotEmpty()) {
+                            Text(
+                                "Tasks due",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = DailyMindSpacing.xs)
                             )
+                            DailyMindListCard(uiState.dayTasks) { task ->
+                                DayTaskRow(task, uiState.timezone, showDay = uiState.viewMode == CalendarViewMode.WEEK)
+                            }
                         }
                     }
                 } else if (uiState.demoItems.isNotEmpty()) {
@@ -361,8 +376,9 @@ fun CalendarScreen(
                             else -> "Nothing on this day"
                         },
                         description = "Tap + to add a class, meeting or deadline, with reminders and repeats.",
-                        actionLabel = "Connect a calendar",
-                        onAction = onConnectCalendarClick
+                        // Offer to connect only when the server says no calendar is linked.
+                        actionLabel = if (uiState.calendarConnected == false) "Connect a calendar" else null,
+                        onAction = if (uiState.calendarConnected == false) onConnectCalendarClick else null
                     )
                 }
             }
@@ -545,6 +561,42 @@ private fun DayBar(status: DayStatus, onInk: Boolean) {
                 Box(Modifier.weight(count.toFloat()).fillMaxHeight().background(color))
             }
         }
+    }
+}
+
+/** A task due on the selected day, with its state in the same colour as the day bar. */
+@Composable
+private fun DayTaskRow(task: TaskEntity, timezone: String, showDay: Boolean) {
+    val colors = dayBarColors()
+    val (label, color) = when (task.status) {
+        TaskStatusEntity.COMPLETED -> "Done" to colors.done
+        TaskStatusEntity.IN_PROGRESS -> "In progress" to colors.inProgress
+        TaskStatusEntity.TODO -> "To do" to colors.toDo
+        TaskStatusEntity.CANCELLED -> "Cancelled" to colors.cancelled
+    }
+    val zone = runCatching { java.time.ZoneId.of(timezone) }.getOrDefault(java.time.ZoneId.systemDefault())
+    val due = java.time.Instant.ofEpochMilli(task.dueAtEpochMs ?: 0L).atZone(zone)
+    val dueText = due.format(DateTimeFormatter.ofPattern(if (showDay) "EEE d MMM · h:mm a" else "h:mm a", Locale.ENGLISH))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.sm)
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
+    ) {
+        Box(Modifier.size(width = 4.dp, height = 32.dp).clip(RoundedCornerShape(2.dp)).background(color))
+        Column(Modifier.weight(1f)) {
+            Text(
+                task.title,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textDecoration = if (task.status == TaskStatusEntity.CANCELLED) TextDecoration.LineThrough else null
+            )
+            Text("Due $dueText", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

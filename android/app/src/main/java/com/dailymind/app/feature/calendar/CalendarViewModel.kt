@@ -16,6 +16,9 @@ import com.dailymind.app.core.model.CalendarScheduleItem
 import com.dailymind.app.core.profile.UserRole
 import com.dailymind.app.data.repository.NewReminderDraft
 import com.dailymind.app.data.repository.ProductivityRepository
+import com.dailymind.app.core.database.TaskEntity
+import com.dailymind.app.core.network.DailyMindApiService
+import android.util.Log
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -51,6 +54,10 @@ data class CalendarUiState(
     val eventDates: Set<LocalDate> = emptySet(),
     /** Each date's tasks (by due date) and events (by start) by state, for the bar in day cells. */
     val dayStatus: Map<LocalDate, DayStatus> = emptyMap(),
+    /** Tasks due on the selected day (week view: that week), so the day bar's counts can be seen. */
+    val dayTasks: List<TaskEntity> = emptyList(),
+    /** Google Calendar link: null until known (or offline), so "Connect" is offered only when false. */
+    val calendarConnected: Boolean? = null,
     val demoItems: List<CalendarScheduleItem> = emptyList(),
     val isDemoModeEnabled: Boolean = false,
     /** Pull-to-refresh sync in progress (content stays visible). */
@@ -62,8 +69,23 @@ data class CalendarUiState(
 class CalendarViewModel @Inject constructor(
     private val repository: ProductivityRepository,
     preferencesRepository: AppPreferencesRepository,
-    private val demoModeController: DemoModeController
+    private val demoModeController: DemoModeController,
+    private val api: DailyMindApiService
 ) : ViewModel() {
+
+    private val calendarConnectedState = MutableStateFlow<Boolean?>(null)
+
+    init {
+        refreshCalendarConnection()
+    }
+
+    private fun refreshCalendarConnection() {
+        viewModelScope.launch {
+            runCatching { api.getGoogleCalendarStatus().data }
+                .onSuccess { status -> if (status != null) calendarConnectedState.value = status.connected }
+                .onFailure { Log.w("CalendarViewModel", "Calendar status unavailable: ${it.message}") }
+        }
+    }
 
     private val viewModeState = MutableStateFlow(CalendarViewMode.MONTH)
     private val selectedMonthState = MutableStateFlow(YearMonth.now())
@@ -83,7 +105,8 @@ class CalendarViewModel @Inject constructor(
         searchState,
         selectedCategoryState,
         syncState,
-        repository.observeTasks()
+        repository.observeTasks(),
+        calendarConnectedState
     ) { values ->
         val prefs = values[0] as com.dailymind.app.core.datastore.AppSessionPreferences
         @Suppress("UNCHECKED_CAST")
@@ -99,6 +122,7 @@ class CalendarViewModel @Inject constructor(
         val syncing = values[9] as Boolean
         @Suppress("UNCHECKED_CAST")
         val allTasks = values[10] as List<com.dailymind.app.core.database.TaskWithRelations>
+        val calendarConnected = values[11] as Boolean?
 
         val zone = runCatching { ZoneId.of(prefs.timezone.ifBlank { "Asia/Kolkata" }) }
             .getOrElse { ZoneId.of("Asia/Kolkata") }
@@ -145,6 +169,23 @@ class CalendarViewModel @Inject constructor(
                 }
             }
 
+        // Tasks for the list under the calendar: the selected day (or week), like the events.
+        // A category filter is for events only, so it hides tasks.
+        val dayTasks = if (categoryId != null || viewMode == CalendarViewMode.AGENDA) emptyList() else {
+            val weekStart = selectedDate.minusDays(selectedDate.dayOfWeek.value.toLong() - 1L)
+            allTasks.asSequence()
+                .map { it.task }
+                .filter { it.deletedAtEpochMs == null && it.dueAtEpochMs != null }
+                .filter { task ->
+                    val due = Instant.ofEpochMilli(task.dueAtEpochMs!!).atZone(zone).toLocalDate()
+                    if (viewMode == CalendarViewMode.WEEK) !due.isBefore(weekStart) && !due.isAfter(weekStart.plusDays(6))
+                    else due == selectedDate
+                }
+                .filter { query.isBlank() || it.title.contains(query.trim(), ignoreCase = true) }
+                .sortedBy { it.dueAtEpochMs }
+                .toList()
+        }
+
         CalendarUiState(
             role = prefs.role,
             timezone = zone.id,
@@ -163,6 +204,8 @@ class CalendarViewModel @Inject constructor(
             events = filtered,
             eventDates = eventDates,
             dayStatus = dayStatus,
+            dayTasks = dayTasks,
+            calendarConnected = calendarConnected,
             demoItems = if (allEvents.isEmpty() && isDemo) RoleDemoCatalog.scheduleFor(prefs.role) else emptyList(),
             isDemoModeEnabled = isDemo,
             isSyncing = syncing
@@ -205,6 +248,7 @@ class CalendarViewModel @Inject constructor(
     fun syncCalendar() {
         viewModelScope.launch {
             syncState.value = true
+            refreshCalendarConnection()
             repository.syncWithBackend()
             syncState.value = false
         }
