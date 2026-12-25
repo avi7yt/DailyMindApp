@@ -1,0 +1,78 @@
+<h2>Month card: what should the colour show?</h2>
+<p class="subtitle">It sits below "Your stats" on Profile. All three have a Tasks / Events / All filter and a summary. They differ in where the colour goes. Sample data: December, 42 tasks.</p>
+
+<style>
+  .ph { width: 300px; background:#F6F7F9; border-radius:20px; padding:14px; font-family: system-ui, sans-serif; color:#16202E; }
+  .mc { background:#fff; border:1px solid #E3E7EE; border-radius:16px; padding:14px; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .chip { font-size:11px; padding:4px 9px; border-radius:999px; border:1px solid #D8DDE6; color:#16202E; }
+  .chip.on { background:#16202E; color:#fff; border-color:#16202E; }
+  .muted { color:#56637A; font-size:11px; }
+  .big { font-size:26px; font-weight:500; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:4px; margin-top:10px; }
+  .d { height:26px; border-radius:6px; font-size:11px; display:flex; align-items:flex-end; justify-content:flex-start; padding:2px 4px; color:#16202E; }
+  .bar { display:flex; height:8px; border-radius:4px; overflow:hidden; gap:2px; }
+  .done{background:#1F7A4D}.prog{background:#C98A1E}.todo{background:rgba(86,99,122,.45)}.canc{background:rgba(186,26,26,.6)}
+  .lg { display:flex; gap:10px; margin-top:8px; }
+  .lg span::before { content:""; display:inline-block; width:10px; height:4px; border-radius:2px; margin-right:4px; vertical-align:middle; background:var(--c); }
+</style>
+
+<div class="cards">
+
+  <div class="card" data-choice="a" onclick="toggleSelect(this)">
+    <div class="card-image" style="display:flex;justify-content:center;padding:12px">
+      <div class="ph"><div class="mc">
+        <div class="row"><b style="flex:1">December</b><span class="muted">‹ ›</span></div>
+        <div class="row" style="margin-top:8px"><span class="chip on">All</span><span class="chip">Tasks</span><span class="chip">Events</span></div>
+        <div class="grid">
+          <div class="d" style="background:#D7EEE2">1</div><div class="d" style="background:#1F7A4D;color:#fff">2</div><div class="d" style="background:#F6E7C8">3</div><div class="d" style="background:#EEF0F3">4</div><div class="d" style="background:#9FD3B6">5</div><div class="d" style="background:#EEF0F3">6</div><div class="d" style="background:#EEF0F3">7</div>
+          <div class="d" style="background:#1F7A4D;color:#fff">8</div><div class="d" style="background:#9FD3B6">9</div><div class="d" style="background:#F6E7C8">10</div><div class="d" style="background:#D7EEE2">11</div><div class="d" style="background:#F2D3D3">12</div><div class="d" style="background:#EEF0F3">13</div><div class="d" style="background:#EEF0F3">14</div>
+          <div class="d" style="background:#9FD3B6">15</div><div class="d" style="background:#1F7A4D;color:#fff">16</div><div class="d" style="background:#1F7A4D;color:#fff">17</div><div class="d" style="background:#F6E7C8">18</div><div class="d" style="background:#D7EEE2">19</div><div class="d" style="background:#EEF0F3">20</div><div class="d" style="background:#EEF0F3">21</div>
+          <div class="d" style="background:#9FD3B6">22</div><div class="d" style="background:#F6E7C8">23</div><div class="d" style="background:#1F7A4D;color:#fff">24</div><div class="d" style="background:#E6E9EE;outline:2px solid #16202E">25</div><div class="d" style="background:#fff;border:1px dashed #D8DDE6">26</div><div class="d" style="background:#fff;border:1px dashed #D8DDE6">27</div><div class="d" style="background:#fff;border:1px dashed #D8DDE6">28</div>
+        </div>
+        <div class="row" style="margin-top:10px;justify-content:space-between"><span><span class="big">28</span> <span class="muted">of 42 done</span></span><span class="muted">+6 vs Nov</span></div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>A. Each day is coloured</h3>
+      <p>A month grid where every day takes the colour of how that day went: deeper green = more done, amber = mostly in progress, grey = still to do, red tint = cancelled. The card itself stays white. You compare days and weeks at a glance, and swipe to last month to compare months.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="b" onclick="toggleSelect(this)">
+    <div class="card-image" style="display:flex;justify-content:center;padding:12px">
+      <div class="ph"><div class="mc" style="background:#E3F3EA;border-color:#B9DEC9">
+        <div class="row"><b style="flex:1">December</b><span class="chip" style="background:#1F7A4D;color:#fff;border-color:#1F7A4D">On track</span></div>
+        <div class="row" style="margin-top:8px"><span class="chip on">All</span><span class="chip">Tasks</span><span class="chip">Events</span></div>
+        <div style="margin-top:14px"><span class="big" style="font-size:34px">67%</span> <span class="muted">done · 28 of 42</span></div>
+        <div class="bar" style="margin-top:10px"><div class="done" style="flex:28"></div><div class="prog" style="flex:6"></div><div class="todo" style="flex:6"></div><div class="canc" style="flex:2"></div></div>
+        <div class="lg muted"><span style="--c:#1F7A4D">28 done</span><span style="--c:#C98A1E">6 active</span><span style="--c:rgba(86,99,122,.45)">6 to do</span></div>
+        <div class="muted" style="margin-top:10px">November was 52% · you're up 15 points</div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>B. The whole card changes colour</h3>
+      <p>The card background turns green when most of the month is done, amber when lots is still in progress, grey when most is still to do. Inside: one big percent, a split bar and a line comparing to last month. Simple and bold, but you can't see which days went well.</p>
+    </div>
+  </div>
+
+  <div class="card" data-choice="c" onclick="toggleSelect(this)">
+    <div class="card-image" style="display:flex;justify-content:center;padding:12px">
+      <div class="ph"><div class="mc">
+        <div class="row"><b style="flex:1">Months</b><span class="muted">last 4</span></div>
+        <div class="row" style="margin-top:8px"><span class="chip on">All</span><span class="chip">Tasks</span><span class="chip">Events</span></div>
+        <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+          <div><div class="row" style="justify-content:space-between"><b style="font-size:12px">December</b><span class="muted">28 / 42 · 67%</span></div><div class="bar" style="margin-top:4px"><div class="done" style="flex:28"></div><div class="prog" style="flex:6"></div><div class="todo" style="flex:6"></div><div class="canc" style="flex:2"></div></div></div>
+          <div><div class="row" style="justify-content:space-between"><b style="font-size:12px">November</b><span class="muted">22 / 42 · 52%</span></div><div class="bar" style="margin-top:4px"><div class="done" style="flex:22"></div><div class="prog" style="flex:4"></div><div class="todo" style="flex:12"></div><div class="canc" style="flex:4"></div></div></div>
+          <div><div class="row" style="justify-content:space-between"><b style="font-size:12px">October</b><span class="muted">25 / 38 · 66%</span></div><div class="bar" style="margin-top:4px"><div class="done" style="flex:25"></div><div class="prog" style="flex:3"></div><div class="todo" style="flex:7"></div><div class="canc" style="flex:3"></div></div></div>
+          <div><div class="row" style="justify-content:space-between"><b style="font-size:12px">September</b><span class="muted">14 / 30 · 47%</span></div><div class="bar" style="margin-top:4px"><div class="done" style="flex:14"></div><div class="prog" style="flex:5"></div><div class="todo" style="flex:9"></div><div class="canc" style="flex:2"></div></div></div>
+        </div>
+      </div></div>
+    </div>
+    <div class="card-body">
+      <h3>C. Months side by side</h3>
+      <p>One coloured bar per month (done / active / to do / cancelled), the newest on top. Best for comparing month against month, but it doesn't show days.</p>
+    </div>
+  </div>
+
+</div>
