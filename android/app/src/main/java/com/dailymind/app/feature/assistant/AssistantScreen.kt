@@ -1,5 +1,24 @@
 package com.dailymind.app.feature.assistant
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.core.content.ContextCompat
+import com.composables.icons.lucide.Mic
+import com.composables.icons.lucide.MicOff
+import com.composables.icons.lucide.VolumeX
+import com.dailymind.app.feature.assistant.voice.TalkEvent
+import com.dailymind.app.feature.assistant.voice.TalkState
+import com.dailymind.app.feature.assistant.voice.rememberTalkController
 import androidx.compose.material3.IconButton
 import com.composables.icons.lucide.ClipboardPaste
 import androidx.compose.ui.platform.LocalContext
@@ -106,9 +125,44 @@ fun AssistantScreen(
     onClear: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    onDraftConsumed: () -> Unit = {}
+    onDraftConsumed: () -> Unit = {},
+    /** False while another tab is showing: talk mode stops. */
+    isActive: Boolean = true
 ) {
     var input by rememberSaveable { mutableStateOf("") }
+    val context = LocalContext.current
+
+    // Talk mode: speak a question, hear the reply, keep talking. Changes still need a tap.
+    val canSend = state.signedIn && !state.aiPaused && !state.isThinking
+    val talk = rememberTalkController(canSend = { canSend }, onAsk = onAsk)
+    var micRefused by rememberSaveable { mutableStateOf(false) }
+    val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micRefused = !granted
+        if (granted) talk?.dispatch(TalkEvent.MicTapped)
+    }
+    val onMic: (() -> Unit)? = talk?.let { controller ->
+        {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                PackageManager.PERMISSION_GRANTED
+            when {
+                // Waiting for a reply: the mic turns talk mode off.
+                controller.state == TalkState.Waiting -> controller.dispatch(TalkEvent.StopTapped)
+                granted || controller.state != TalkState.Off -> controller.dispatch(TalkEvent.MicTapped)
+                else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
+    }
+    // A reply to a spoken question is read aloud.
+    val lastMessage = state.messages.lastOrNull()
+    LaunchedEffect(lastMessage?.id) {
+        if (talk != null && talk.state == TalkState.Waiting && lastMessage != null && !lastMessage.fromUser) {
+            talk.dispatch(TalkEvent.ReplyArrived(lastMessage.id, lastMessage.text, lastMessage.actions.isNotEmpty(), lastMessage.isError))
+        }
+    }
+    LaunchedEffect(isActive) {
+        if (!isActive) talk?.dispatch(TalkEvent.ScreenLeft)
+    }
+    val speakingId = (talk?.state as? TalkState.Speaking)?.messageId
     // Shared text that couldn't be sent straight away lands in the composer.
     LaunchedEffect(state.draft) {
         state.draft?.let {
@@ -175,6 +229,8 @@ fun AssistantScreen(
                         } else {
                             AssistantMessage(
                                 message = message,
+                                isSpeaking = message.id == speakingId,
+                                onStopReading = { talk?.dispatch(TalkEvent.MuteTapped(message.id)) },
                                 onApply = { actionId -> onApply(message.id, actionId) },
                                 onApplyAll = { onApplyAll(message.id) },
                                 onDismiss = { actionId -> onDismiss(message.id, actionId) },
@@ -192,12 +248,34 @@ fun AssistantScreen(
         when {
             !state.signedIn -> NoticeBar("Sign in to use the assistant.", null, null, Lucide.LogIn)
             state.aiPaused -> NoticeBar("AI is paused. The assistant is off until you turn AI back on.", "Settings", onOpenSettings)
-            else -> InputBar(
-                value = input,
-                onValueChange = { input = it.take(ASSISTANT_MAX_CHARS) },
-                onSend = send,
-                sending = state.isThinking
-            )
+            else -> {
+                if (micRefused) {
+                    NoticeBar(
+                        "Microphone is off for DailyMind. Allow it in Settings to talk.",
+                        "Open settings",
+                        {
+                            micRefused = false
+                            context.startActivity(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                            )
+                        },
+                        Lucide.MicOff
+                    )
+                } else {
+                    talk?.notice?.let { NoticeBar(it, "OK", talk::clearNotice, Lucide.MicOff) }
+                }
+                (talk?.state as? TalkState.Listening)?.let { listening ->
+                    ListeningBar(listening.partial, onStop = { talk.dispatch(TalkEvent.StopTapped) })
+                }
+                InputBar(
+                    value = input,
+                    onValueChange = { input = it.take(ASSISTANT_MAX_CHARS) },
+                    onSend = send,
+                    sending = state.isThinking,
+                    onMic = onMic,
+                    micActive = talk != null && talk.state != TalkState.Off
+                )
+            }
         }
     }
 }
@@ -259,6 +337,8 @@ private fun UserBubble(text: String) {
 @Composable
 private fun AssistantMessage(
     message: ChatMessage,
+    isSpeaking: Boolean,
+    onStopReading: () -> Unit,
     onApply: (String) -> Unit,
     onApplyAll: () -> Unit,
     onDismiss: (String) -> Unit,
@@ -272,6 +352,13 @@ private fun AssistantMessage(
             modifier = Modifier.widthIn(max = 320.dp).semantics { liveRegion = LiveRegionMode.Polite }
         ) {
             Text(message.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+        }
+        if (isSpeaking) {
+            TextButton(onClick = onStopReading) {
+                Icon(Lucide.VolumeX, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Stop reading")
+            }
         }
         if (message.retryText != null) {
             TextButton(onClick = onRetry) { Text("Try again") }
@@ -377,7 +464,14 @@ private fun ThinkingDots() {
 }
 
 @Composable
-private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () -> Unit, sending: Boolean) {
+private fun InputBar(
+    value: String,
+    onValueChange: (String) -> Unit,
+    onSend: () -> Unit,
+    sending: Boolean,
+    onMic: (() -> Unit)? = null,
+    micActive: Boolean = false
+) {
     val context = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.background) {
         Row(
@@ -408,6 +502,17 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { if (!sending) onSend() })
             )
+            if (onMic != null) {
+                // Talk: tap to speak, tap again to stop. Off while a reply is on its way.
+                FilledTonalIconButton(
+                    onClick = onMic,
+                    enabled = !sending || micActive,
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier.size(56.dp)
+                ) {
+                    Icon(if (micActive) Lucide.MicOff else Lucide.Mic, contentDescription = if (micActive) "Stop talking" else "Talk")
+                }
+            }
             FilledIconButton(
                 onClick = onSend,
                 enabled = value.isNotBlank() && !sending,
@@ -417,6 +522,29 @@ private fun InputBar(value: String, onValueChange: (String) -> Unit, onSend: () 
             ) {
                 Icon(Lucide.ArrowUp, contentDescription = "Send")
             }
+        }
+    }
+}
+
+/** While talk mode listens: what it has heard so far, and Stop. */
+@Composable
+private fun ListeningBar(partial: String, onStop: () -> Unit) {
+    Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xs, top = DailyMindSpacing.xxs, bottom = DailyMindSpacing.xxs),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(Modifier.size(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(DailyMindSpacing.sm))
+            Text(
+                partial.ifBlank { "Listening…" },
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (partial.isBlank()) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite }
+            )
+            TextButton(onClick = onStop) { Text("Stop") }
         }
     }
 }

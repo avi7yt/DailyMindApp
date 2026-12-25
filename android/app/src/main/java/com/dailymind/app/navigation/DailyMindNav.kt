@@ -412,7 +412,8 @@ fun DailyMindAppShell(
                                         onRetry = assistantViewModel::retry,
                                         onClear = assistantViewModel::clearChat,
                                         onOpenSettings = openSettings,
-                                        onDraftConsumed = assistantViewModel::consumeDraft
+                                        onDraftConsumed = assistantViewModel::consumeDraft,
+                                        isActive = onTabs && pagerState.currentPage == TopLevelDestination.ASSISTANT.ordinal
                                     )
                                 }
                             }

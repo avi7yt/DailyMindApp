@@ -16,6 +16,8 @@
         android:maxSdkVersion="32" />
     <!-- Re-create alarms after a reboot -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Assistant talk mode: speech is recognised by the phone's own speech service. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
 
     <!-- Lets DailyMind see whether Gmail and Notion are installed, to open their links in the app. -->
     <queries>
@@ -24,6 +26,13 @@
         <!-- Finds a browser that supports Custom Tabs, for opening Notion's pages inside the app. -->
         <intent>
             <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+        <!-- Assistant talk mode: the phone's speech recognition and text-to-speech services. -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
     </queries>
 
