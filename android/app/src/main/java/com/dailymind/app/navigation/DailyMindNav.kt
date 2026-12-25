@@ -286,6 +286,8 @@ fun DailyMindAppShell(
                                         },
                                         onAddInfoClick = { selectTab(TopLevelDestination.ASSISTANT) },
                                         onAskAiClick = { selectTab(TopLevelDestination.ASSISTANT) },
+                                        // Opens the Assistant and asks straight away (shared-text path).
+                                        onPlanDayClick = { summary -> sharedTextBus.share(planDayPrompt(summary)) },
                                         onOpenWorkClick = { selectTab(TopLevelDestination.WORK) },
                                         onOpenInboxClick = { selectTab(TopLevelDestination.INBOX) },
                                         onOpenProfileClick = openProfile
@@ -696,3 +698,8 @@ private fun ProfileMessagesToasts(viewModel: ProfileViewModel) {
         viewModel.messages.collect { Toast.makeText(context, it, Toast.LENGTH_SHORT).show() }
     }
 }
+
+/** What "Plan my day" on the daily briefing asks the Assistant. */
+internal fun planDayPrompt(briefingSummary: String): String =
+    "Plan my day from today's briefing: \"${briefingSummary.trim().take(600)}\" " +
+        "Tell me what to do first and in what order, with times. Suggest reminders or tasks I should add."

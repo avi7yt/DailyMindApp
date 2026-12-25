@@ -91,6 +91,8 @@ fun DashboardScreen(
     onCreateEventClick: () -> Unit,
     onAddInfoClick: () -> Unit,
     onAskAiClick: () -> Unit,
+    /** Sends the briefing to the Assistant with a request to plan the day. */
+    onPlanDayClick: (briefingSummary: String) -> Unit,
     onOpenWorkClick: () -> Unit,
     onOpenInboxClick: () -> Unit,
     onOpenProfileClick: () -> Unit,
@@ -157,7 +159,7 @@ fun DashboardScreen(
                             onItemClick = { selectedSourceItem = it },
                             onOpenWorkClick = onOpenWorkClick,
                             onOpenInboxClick = onOpenInboxClick,
-                            onAskAiClick = onAskAiClick,
+                            onPlanDayClick = onPlanDayClick,
                             onOpenProfileClick = onOpenProfileClick
                         )
                     }
@@ -291,7 +293,7 @@ private fun DashboardContent(
     onItemClick: (SelectedSourcePayload) -> Unit,
     onOpenWorkClick: () -> Unit,
     onOpenInboxClick: () -> Unit,
-    onAskAiClick: () -> Unit,
+    onPlanDayClick: (String) -> Unit,
     onOpenProfileClick: () -> Unit
 ) {
     // Week stats live on Profile and connected apps in Settings. What needs attention now leads.
@@ -315,7 +317,7 @@ private fun DashboardContent(
 
     val renderSection: @Composable (DashboardSection) -> Unit = { section ->
         when (section) {
-            DashboardSection.BRIEFING -> uiState.briefing?.let { BriefingCard(it, onAskAiClick) }
+            DashboardSection.BRIEFING -> uiState.briefing?.let { BriefingCard(it) { onPlanDayClick(it.summary) } }
             DashboardSection.PRIORITIES -> {
                 PrioritiesSection(
                     priorities = uiState.ownPriorities,
@@ -468,7 +470,7 @@ private fun TodayEmptyState() {
 @Composable
 private fun BriefingCard(
     briefing: DashboardBriefing,
-    onAskAiClick: () -> Unit
+    onPlanDayClick: () -> Unit
 ) {
     var expanded by remember { mutableStateOf(false) }
     val hasExplanation = !briefing.explanation.isNullOrBlank()
@@ -515,17 +517,23 @@ private fun BriefingCard(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable(role = Role.Button, onClick = onAskAiClick)
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = DailyMindSpacing.md),
+                        .clickable(role = Role.Button, onClick = onPlanDayClick)
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xs),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        "Ask Assistant",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f)
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "Plan my day",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            "Assistant suggests what to do first and reminders to add",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     Icon(
                         Lucide.ChevronRight,
                         contentDescription = null,
