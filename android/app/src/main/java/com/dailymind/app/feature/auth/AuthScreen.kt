@@ -69,7 +69,7 @@ fun AuthScreen(
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
             ) {
                 Text(
-                    text = "Welcome to DailyMind",
+                    text = "Your tasks, calendar and reminders in one place",
                     style = MaterialTheme.typography.headlineLarge,
                     color = MaterialTheme.colorScheme.onBackground
                 )

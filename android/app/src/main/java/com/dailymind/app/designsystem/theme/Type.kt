@@ -47,7 +47,8 @@ val FigureStyle = TextStyle(
 
 /**
  * One scale, three weights. Headings are semibold and tightened in proportion to size (Inter's
- * display tracking); body is regular at 1.5 line height; labels and controls are medium.
+ * display tracking), from 18sp up so small text is never tightened; body is regular at 1.5 line
+ * height; labels and controls are medium.
  * Hierarchy comes from size, weight and the muted text colour, never from extra bold.
  */
 val DailyMindTypography = Typography(
@@ -60,7 +61,7 @@ val DailyMindTypography = Typography(
     headlineSmall = inter(FontWeight.SemiBold, 20, 26, -0.3f),
 
     titleLarge = inter(FontWeight.SemiBold, 18, 24, -0.2f),
-    titleMedium = inter(FontWeight.SemiBold, 16, 22, -0.1f),
+    titleMedium = inter(FontWeight.SemiBold, 16, 22),
     titleSmall = inter(FontWeight.SemiBold, 14, 20),
 
     bodyLarge = inter(FontWeight.Normal, 16, 24),

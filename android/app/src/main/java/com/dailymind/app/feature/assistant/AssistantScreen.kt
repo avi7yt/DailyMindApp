@@ -494,7 +494,7 @@ private fun ThinkingDots() {
                 )
                 Box(
                     Modifier
-                        .size(7.dp)
+                        .size(8.dp)
                         .alpha(alpha)
                         .background(MaterialTheme.colorScheme.onSurfaceVariant, CircleShape)
                 )

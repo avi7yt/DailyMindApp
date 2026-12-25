@@ -50,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.AlarmClock
@@ -557,7 +556,6 @@ private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Un
             if (fromGmail) item.sourceLabel.orEmpty().removePrefix("Gmail · ").ifBlank { "Email" }
             else "“${item.rawContent.orEmpty().replace('\n', ' ').trim()}”",
             style = MaterialTheme.typography.bodySmall,
-            fontStyle = if (fromGmail) FontStyle.Normal else FontStyle.Italic,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
