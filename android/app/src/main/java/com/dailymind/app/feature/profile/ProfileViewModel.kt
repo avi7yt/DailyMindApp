@@ -225,30 +225,29 @@ class ProfileViewModel @Inject constructor(
             .onFailure { Log.w(TAG, "Notion status unavailable: ${it.message}") }
     }
 
-    /** Opens Notion's consent page, signed out, so any account can be used; Notion sends the user back to the app. */
+    /**
+     * Opens Notion's consent page in a Chrome tab. It shares Chrome's logins, so "Continue with
+     * Google" lists the phone's Google accounts. Notion sends the user back to the app.
+     */
     fun connectNotion() = notionAction(null) {
-        openNotionConsent(freshLogin = true)
+        openInBrowserTab(apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link"))
         null
     }
 
     /**
-     * With [freshLogin], Notion opens in a private Custom Tab that has no saved Notion login, so
-     * Notion asks which account to use. Returns false when no browser supports that, and the page
-     * opens in the normal browser instead, signed in to whatever account it already has.
+     * Opens [url] in a Custom Tab of the default browser, or the browser itself if it has no tabs.
+     * Both share the browser's logins, so the logout and the consent page see the same Notion session.
      */
-    private suspend fun openNotionConsent(freshLogin: Boolean): Boolean {
-        val url = Uri.parse(apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link"))
-        if (freshLogin) {
-            val browser = CustomTabsClient.getPackageName(appContext, emptyList())
-            if (browser != null && CustomTabsClient.isEphemeralBrowsingSupported(appContext, browser)) {
-                val tab = CustomTabsIntent.Builder().setEphemeralBrowsingEnabled(true).build()
-                tab.intent.setPackage(browser).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                tab.launchUrl(appContext, url)
-                return true
-            }
+    private fun openInBrowserTab(link: String) {
+        val url = Uri.parse(link)
+        val browser = CustomTabsClient.getPackageName(appContext, emptyList())
+        if (browser != null) {
+            val tab = CustomTabsIntent.Builder().build()
+            tab.intent.setPackage(browser).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            tab.launchUrl(appContext, url)
+        } else {
+            appContext.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
-        appContext.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        return false
     }
 
     fun loadNotionDatabases() {
@@ -281,14 +280,14 @@ class ProfileViewModel @Inject constructor(
     fun disconnectNotion() = notionAction("Notion disconnected") { apiService.disconnectNotion().data }
 
     /**
-     * Switches to another Notion account or workspace: the current link and its imported tasks go
-     * first, then Notion opens in a private tab with no saved login so the other account can sign in.
+     * Switches to another Notion account: the current link and its imported tasks go first. Then
+     * Notion's logout page opens, because the browser stays signed in to the old account and Notion's
+     * consent page has no account switch. The user signs in with the other account and taps Connect.
      */
     fun switchNotionAccount() = notionAction(null) {
         apiService.disconnectNotion()
-        if (!openNotionConsent(freshLogin = true)) {
-            _messages.tryEmit("Your browser kept the old Notion login. Log out of Notion on that page, then sign in with the other account.")
-        }
+        openInBrowserTab(NOTION_LOGOUT_URL)
+        _messages.tryEmit("Log in to Notion with the other account, then come back and tap Connect.")
         apiService.getNotionStatus().data
     }
 
@@ -485,5 +484,8 @@ class ProfileViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "DailyMindProfile"
+
+        /** Signs the browser out of Notion so the next login can use another account. */
+        const val NOTION_LOGOUT_URL = "https://www.notion.so/logout"
     }
 }
