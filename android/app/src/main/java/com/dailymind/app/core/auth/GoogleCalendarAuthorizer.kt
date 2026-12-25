@@ -69,19 +69,20 @@ object GoogleCalendarAuthorizer {
 }
 
 /**
- * Returns a function that runs Google's calendar consent flow and reports the outcome.
- * Google shows its own permission screen when the user hasn't granted access yet.
+ * Returns a function that connects Google Calendar: Android's Google account picker first, so the
+ * user chooses the account every time (Google would otherwise reuse the one granted before), then
+ * Google's permission screen when that account hasn't granted access yet.
  */
 @Composable
 fun rememberGoogleCalendarConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit): () -> Unit {
-    val connect = rememberGoogleScopeConnector(GoogleCalendarAuthorizer.CALENDAR_SCOPE, onOutcome)
-    return { connect(null) }
+    val pickThenConnect = rememberGoogleAccountSwitcher(GoogleCalendarAuthorizer.CALENDAR_SCOPE, onOutcome)
+    return { pickThenConnect(null) }
 }
 
 /**
- * "Change account": Android's Google account picker (it also offers "Add account"), then Google's
- * consent flow for the picked account. Picking the account that's already connected changes nothing.
- * The returned function takes the email that's connected now.
+ * Android's Google account picker (it also offers "Add account"), then Google's consent flow for the
+ * picked account. The returned function takes the email that's connected now, for "Change account":
+ * picking that same account changes nothing. Pass null when connecting.
  */
 @Composable
 fun rememberGoogleAccountSwitcher(
@@ -116,15 +117,15 @@ private const val GOOGLE_ACCOUNT_TYPE = "com.google"
 /** The same flow for read-only Gmail access. */
 @Composable
 fun rememberGmailConnector(onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit): () -> Unit {
-    val connect = rememberGoogleScopeConnector(GoogleCalendarAuthorizer.GMAIL_SCOPE, onOutcome)
-    return { connect(null) }
+    val pickThenConnect = rememberGoogleAccountSwitcher(GoogleCalendarAuthorizer.GMAIL_SCOPE, onOutcome)
+    return { pickThenConnect(null) }
 }
 
 @Composable
 private fun rememberGoogleScopeConnector(
     scopeUrl: String,
     onOutcome: (GoogleCalendarAuthorizer.Outcome) -> Unit
-): (Account?) -> Unit {
+): (Account) -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
