@@ -547,6 +547,18 @@ private fun TaskEditorSheet(
     var tagsCsv by remember(existing?.task?.id) { mutableStateOf(existing?.task?.tagsCsv ?: "") }
     var dueAtMs by remember(existing?.task?.id) { mutableStateOf(existing?.task?.dueAtEpochMs) }
     var titleError by remember { mutableStateOf<String?>(null) }
+    var confirmDelete by remember { mutableStateOf(false) }
+
+    if (confirmDelete && existing != null) {
+        DeleteTaskDialog(
+            title = existing.task.title,
+            onConfirm = {
+                confirmDelete = false
+                onDelete()
+            },
+            onDismiss = { confirmDelete = false }
+        )
+    }
 
     var newSubtaskTitle by remember { mutableStateOf("") }
     val draftSubtasks = remember { mutableStateListOf<String>() }
@@ -582,7 +594,7 @@ private fun TaskEditorSheet(
                     style = MaterialTheme.typography.titleLarge
                 )
                 if (existing != null) {
-                    IconButton(onClick = onDelete) {
+                    IconButton(onClick = { confirmDelete = true }) {
                         Icon(
                             Lucide.Trash2,
                             contentDescription = "Delete task",
@@ -970,3 +982,24 @@ private val placeholderTask = TaskEntity(
     createdAtEpochMs = 0L,
     updatedAtEpochMs = 0L
 )
+
+@Composable
+private fun DeleteTaskDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Delete \"$title\"?") },
+        text = {
+            Text(
+                "This removes the task with its subtasks and reminders. To keep a record instead, mark it cancelled.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Keep it") }
+        }
+    )
+}

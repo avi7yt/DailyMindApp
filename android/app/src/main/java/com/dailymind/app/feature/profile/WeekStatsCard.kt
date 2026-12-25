@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle as ComposeTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -131,7 +132,7 @@ private fun DoneHeadline(stats: WeekStats) {
     Row(verticalAlignment = Alignment.Bottom) {
         Text(
             stats.tasksDone.toString(),
-            style = MaterialTheme.typography.displaySmall,
+            style = MaterialTheme.typography.displaySmall.tabular(),
             color = MaterialTheme.colorScheme.onSurface
         )
         Spacer(Modifier.width(DailyMindSpacing.xs))
@@ -161,7 +162,7 @@ private fun StatCell(
         modifier = modifier.padding(horizontal = DailyMindSpacing.xxs),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(value, style = MaterialTheme.typography.headlineSmall, color = valueColor, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.headlineSmall.tabular(), color = valueColor, maxLines = 1)
         Text(
             label,
             style = MaterialTheme.typography.labelMedium,
@@ -220,7 +221,7 @@ private fun DoneByDayChart(doneByDay: List<Int>, today: LocalDate) {
                     if (compact) {
                         Text(
                             if (count > 0) count.toString() else "",
-                            style = MaterialTheme.typography.labelSmall,
+                            style = MaterialTheme.typography.labelSmall.tabular(),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                         Spacer(Modifier.height(2.dp))
@@ -291,7 +292,7 @@ private fun StatusMixBlock(mix: StatusMix) {
             )
             Text(
                 mix.total.toString(),
-                style = MaterialTheme.typography.labelMedium,
+                style = MaterialTheme.typography.labelMedium.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
@@ -315,7 +316,7 @@ private fun StatusMixBlock(mix: StatusMix) {
                         Box(Modifier.size(width = 10.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(color))
                         Text(
                             count.toString(),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelLarge.tabular(),
                             color = MaterialTheme.colorScheme.onSurface
                         )
                     }
@@ -357,7 +358,7 @@ private fun TopCategories(categories: List<CategoryCount>) {
                     )
                     Text(
                         category.done.toString(),
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelLarge.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
@@ -394,3 +395,6 @@ private fun periodComparison(done: Int, previous: Int, period: StatsPeriod): Str
         else -> "Same as $span"
     }
 }
+
+/** Digits of equal width, so figures don't shift sideways when they change. */
+private fun ComposeTextStyle.tabular() = copy(fontFeatureSettings = "tnum")

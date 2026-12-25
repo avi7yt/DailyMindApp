@@ -8,6 +8,8 @@ import com.dailymind.app.designsystem.component.DailyMindFieldDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
@@ -513,6 +515,27 @@ private fun EmailAction(
 
 @Composable
 private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Unit) {
+    var confirmDelete by remember { mutableStateOf(false) }
+    if (confirmDelete) {
+        AlertDialog(
+            onDismissRequest = { confirmDelete = false },
+            title = { Text(if (item.isEmail) "Delete this email?" else "Delete this capture?") },
+            text = {
+                Text(
+                    "It goes from your Inbox with any suggestions found in it. Tasks and reminders you already added stay.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmDelete = false
+                    onDelete()
+                }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Keep it") } }
+        )
+    }
     Row(
         Modifier.padding(start = DailyMindSpacing.md, end = DailyMindSpacing.xxs, top = DailyMindSpacing.xxs),
         verticalAlignment = Alignment.CenterVertically
@@ -546,7 +569,7 @@ private fun SourceHeader(item: InboxItemDto, isBusy: Boolean, onDelete: () -> Un
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = DailyMindSpacing.xs)
         )
-        IconButton(onClick = onDelete, enabled = !isBusy) {
+        IconButton(onClick = { confirmDelete = true }, enabled = !isBusy) {
             Icon(Lucide.Trash2, "Delete capture", Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
