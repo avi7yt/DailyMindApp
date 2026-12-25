@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -204,14 +205,14 @@ fun CalendarScreen(
                     CalendarViewMode.MONTH -> MonthSheet(
                         selectedMonth = uiState.selectedMonth,
                         selectedDate = uiState.selectedDate,
-                        eventCounts = uiState.eventCounts,
+                        dayStatus = uiState.dayStatus,
                         onPreviousMonth = onPreviousMonth,
                         onNextMonth = onNextMonth,
                         onDateSelected = onDateSelected
                     )
                     CalendarViewMode.WEEK -> WeekStrip(
                         selectedDate = uiState.selectedDate,
-                        eventCounts = uiState.eventCounts,
+                        dayStatus = uiState.dayStatus,
                         onDateSelected = onDateSelected
                     )
                     CalendarViewMode.DAY -> DailyMindCard {
@@ -501,27 +502,78 @@ fun CalendarScreen(
     }
 }
 
-/** Up to three item marks under a day number; the selected day draws them in its own ink. */
+/** Colours for the day bar's parts, shared with the legend. */
+private data class DayBarColors(val done: Color, val inProgress: Color, val toDo: Color, val cancelled: Color)
+
 @Composable
-private fun DayMarks(count: Int, color: Color) {
-    Row(
-        modifier = Modifier.height(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
-    ) {
-        repeat(count.coerceAtMost(3)) {
-            Box(
-                modifier = Modifier
-                    .size(width = if (count > 3 && it == 2) 8.dp else 4.dp, height = 4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(color)
+private fun dayBarColors() = DayBarColors(
+    done = DailyMindTheme.colors.success,
+    inProgress = DailyMindTheme.colors.warning,
+    toDo = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
+    cancelled = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+)
+
+/**
+ * One thin bar under the day number, split by ratio into done, in progress, to do and
+ * cancelled. On the selected (ink) tile it sits on a small surface pill so the colours keep
+ * their contrast whatever the theme.
+ */
+@Composable
+private fun DayBar(status: DayStatus, onInk: Boolean) {
+    val colors = dayBarColors()
+    val parts = listOf(
+        status.done to colors.done,
+        status.inProgress to colors.inProgress,
+        status.toDo to colors.toDo,
+        status.cancelled to colors.cancelled
+    ).filter { it.first > 0 }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth(0.66f)
+            .height(if (onInk) 6.dp else 4.dp)
+            .then(
+                if (onInk) Modifier.clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surface).padding(1.dp)
+                else Modifier
             )
+    ) {
+        if (parts.isEmpty()) return@Box
+        Row(
+            modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(2.dp)),
+            horizontalArrangement = Arrangement.spacedBy(1.dp)
+        ) {
+            parts.forEach { (count, color) ->
+                Box(Modifier.weight(count.toFloat()).fillMaxHeight().background(color))
+            }
+        }
+    }
+}
+
+/** Key for the day bar, under the month grid. */
+@Composable
+private fun DayBarLegend() {
+    val colors = dayBarColors()
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = DailyMindSpacing.xs, bottom = DailyMindSpacing.xxs),
+        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        listOf(
+            "Done" to colors.done,
+            "In progress" to colors.inProgress,
+            "To do" to colors.toDo,
+            "Cancelled" to colors.cancelled
+        ).forEach { (label, color) ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.size(width = 10.dp, height = 4.dp).clip(RoundedCornerShape(2.dp)).background(color))
+                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }
 
 /**
- * One day cell. Selected: an ink tile. Today: a muted tile. Marks show how
- * many items start that day (a longer third mark means more than three).
+ * One day cell. Selected: an ink tile. Today: a muted tile. The bar shows that day's tasks and
+ * events by state.
  */
 @Composable
 private fun DayCell(
@@ -529,7 +581,7 @@ private fun DayCell(
     label: String?,
     isSelected: Boolean,
     isToday: Boolean,
-    count: Int,
+    status: DayStatus,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -537,7 +589,7 @@ private fun DayCell(
     val description = buildString {
         append(date.format(DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)))
         if (isToday) append(", today")
-        if (count > 0) append(", ").append(if (count == 1) "1 event" else "$count events")
+        if (status.total > 0) append(", ").append(status.describe())
     }
     Surface(
         onClick = onClick,
@@ -572,11 +624,7 @@ private fun DayCell(
                 color = if (isSelected) MaterialTheme.colorScheme.onPrimary
                 else MaterialTheme.colorScheme.onSurface
             )
-            DayMarks(
-                count = count,
-                color = if (isSelected) MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            DayBar(status = status, onInk = isSelected && status.total > 0)
         }
     }
 }
@@ -585,7 +633,7 @@ private fun DayCell(
 private fun MonthSheet(
     selectedMonth: YearMonth,
     selectedDate: LocalDate,
-    eventCounts: Map<LocalDate, Int>,
+    dayStatus: Map<LocalDate, DayStatus>,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
     onDateSelected: (LocalDate) -> Unit
@@ -642,7 +690,7 @@ private fun MonthSheet(
                                 label = null,
                                 isSelected = date == selectedDate,
                                 isToday = date == today,
-                                count = eventCounts[date] ?: 0,
+                                status = dayStatus[date] ?: DayStatus(),
                                 onClick = { onDateSelected(date) },
                                 modifier = Modifier.weight(1f)
                             )
@@ -652,6 +700,7 @@ private fun MonthSheet(
                     }
                 }
             }
+            if ((1..daysInMonth).any { (dayStatus[selectedMonth.atDay(it)]?.total ?: 0) > 0 }) DayBarLegend()
         }
     }
 }
@@ -659,7 +708,7 @@ private fun MonthSheet(
 @Composable
 private fun WeekStrip(
     selectedDate: LocalDate,
-    eventCounts: Map<LocalDate, Int>,
+    dayStatus: Map<LocalDate, DayStatus>,
     onDateSelected: (LocalDate) -> Unit
 ) {
     val weekStart = selectedDate.minusDays(selectedDate.dayOfWeek.value.toLong() - 1L)
@@ -696,7 +745,7 @@ private fun WeekStrip(
                         label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.ENGLISH),
                         isSelected = date == selectedDate,
                         isToday = date == today,
-                        count = eventCounts[date] ?: 0,
+                        status = dayStatus[date] ?: DayStatus(),
                         onClick = { onDateSelected(date) },
                         modifier = Modifier.weight(1f)
                     )
