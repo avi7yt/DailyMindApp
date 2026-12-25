@@ -85,6 +85,8 @@ fun SettingsRow(
     icon: ImageVector?,
     title: String,
     modifier: Modifier = Modifier,
+    /** A second, quieter line under the title, e.g. the account a connected app uses. */
+    subtitle: String? = null,
     value: String? = null,
     trailing: RowTrailing = RowTrailing.NONE,
     contentColor: Color = MaterialTheme.colorScheme.onSurface,
@@ -108,14 +110,24 @@ fun SettingsRow(
             Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(LineIconSize))
         }
         leadingContent?.invoke()
-        Text(
-            text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f)
-        )
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
         if (value != null) {
             Text(
                 text = value,

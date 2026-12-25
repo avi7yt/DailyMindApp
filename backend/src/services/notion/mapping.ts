@@ -215,3 +215,15 @@ export function defaultReminderAt(dueAt: Date, status: TaskStatusValue, tz: stri
   const at = new Date(dueAt.getTime() - (dateOnly ? (14 * 60 + 59) * MINUTE : 60 * MINUTE));
   return at > now ? at : null;
 }
+
+/** Who authorized the link: for a person, Notion includes their email if the integration may read it. */
+export interface TokenOwner {
+  type?: string;
+  user?: { person?: { email?: string | null } | null } | null;
+}
+
+/** The authorizing person's email from Notion's token response, if it's there and looks valid. */
+export function ownerEmailOf(tokens: { owner?: TokenOwner | null }): string | null {
+  const email = tokens.owner?.user?.person?.email?.trim();
+  return email && email.length <= 320 && /^[^\s@]+@[^\s@]+$/.test(email) ? email : null;
+}

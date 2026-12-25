@@ -8,6 +8,7 @@ import {
   taskFromPage,
   type NotionDatabase,
   type NotionPage,
+  ownerEmailOf,
 } from '../src/services/notion/mapping.js';
 
 const TZ = 'Asia/Kolkata';
@@ -168,5 +169,19 @@ describe('defaultReminderAt', () => {
     const due = new Date('2026-12-25T11:30:00.000Z');
     expect(defaultReminderAt(due, 'COMPLETED', TZ, now)).toBeNull();
     expect(defaultReminderAt(due, 'TODO', TZ, new Date('2026-12-26T00:00:00Z'))).toBeNull();
+  });
+});
+
+describe('ownerEmailOf', () => {
+  it('reads the email of the person who connected Notion', () => {
+    expect(ownerEmailOf({ owner: { type: 'user', user: { person: { email: ' sam@example.com ' } } } })).toBe(
+      'sam@example.com'
+    );
+  });
+
+  it('returns null when Notion shares no usable email', () => {
+    expect(ownerEmailOf({})).toBeNull();
+    expect(ownerEmailOf({ owner: { type: 'workspace' } })).toBeNull();
+    expect(ownerEmailOf({ owner: { type: 'user', user: { person: { email: 'not an email' } } } })).toBeNull();
   });
 });

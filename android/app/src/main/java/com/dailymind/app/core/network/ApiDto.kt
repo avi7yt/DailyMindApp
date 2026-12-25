@@ -366,6 +366,8 @@ data class NotionStatusDto(
     val available: Boolean = false,
     val connected: Boolean = false,
     val workspaceName: String? = null,
+    /** The Notion account's email; null for links made before the server stored it. */
+    val ownerEmail: String? = null,
     val databaseId: String? = null,
     val databaseTitle: String? = null,
     val lastSyncedAt: String? = null,

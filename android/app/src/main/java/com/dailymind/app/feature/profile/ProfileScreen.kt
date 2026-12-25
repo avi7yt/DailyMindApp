@@ -656,7 +656,14 @@ private fun ConnectedAppRow(state: ConnectedAppState, busy: Boolean, onClick: ()
     SettingsRow(
         icon = null,
         title = state.app.displayName,
-        modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "${state.app.displayName}, $statusText" },
+        subtitle = state.accountLabel?.takeIf { state.isConnected },
+        modifier = Modifier.semantics(mergeDescendants = true) {
+            contentDescription = listOfNotNull(
+                state.app.displayName,
+                state.accountLabel?.takeIf { state.isConnected },
+                statusText
+            ).joinToString(", ")
+        },
         leadingContent = { AppLogo(state.app) },
         trailingContent = {
             if (busy) {

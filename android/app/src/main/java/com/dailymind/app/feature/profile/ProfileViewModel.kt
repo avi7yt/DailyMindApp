@@ -155,7 +155,9 @@ class ProfileViewModel @Inject constructor(
                 app = app,
                 isConnected = notion.connected,
                 isAvailable = notion.available,
-                accountLabel = notion.workspaceName,
+                // "sam@example.com · Sam's workspace"; older links only know the workspace.
+                accountLabel = listOfNotNull(notion.ownerEmail, notion.workspaceName)
+                    .joinToString(" · ").ifBlank { null },
                 lastSyncedAt = notion.lastSyncedAt.toInstantOrNull(),
                 needsReconnect = notion.needsReconnect,
                 databaseTitle = notion.databaseTitle,

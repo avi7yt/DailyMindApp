@@ -175,6 +175,26 @@ class AuthViewModel @Inject constructor(
             val name = session.user?.profile?.fullName
                 ?: account.displayName
                 ?: account.email.substringBefore("@")
+            // The server keeps the profile. A role on it means "Set up your workspace" was done
+            // before (on this phone or another), so restore it instead of asking again. Saved
+            // before the signed-in flag so the setup screen never flashes.
+            val serverProfile = session.user?.profile
+            val serverRole = serverProfile?.roleTag
+            if (serverProfile != null && !serverRole.isNullOrBlank()) {
+                preferencesRepository.saveProfileSetup(
+                    fullName = serverProfile.fullName,
+                    roleTag = serverRole,
+                    institution = serverProfile.institution.orEmpty(),
+                    timezone = serverProfile.timezone
+                )
+                _profileState.update {
+                    it.copy(
+                        roleTag = serverRole,
+                        institution = serverProfile.institution.orEmpty(),
+                        timezone = serverProfile.timezone
+                    )
+                }
+            }
             preferencesRepository.saveGooglePreviewSignIn(
                 email = session.user?.email ?: account.email,
                 suggestedName = name

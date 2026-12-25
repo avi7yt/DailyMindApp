@@ -14,6 +14,8 @@ import {
   taskFromPage,
   type DatabaseSummary,
   type NotionPage,
+  ownerEmailOf,
+  type TokenOwner,
 } from './mapping.js';
 import { NotionApi, NotionApiError, NOTION_VERSION } from './notionApi.js';
 
@@ -40,6 +42,8 @@ export interface NotionStatus {
   available: boolean;
   connected: boolean;
   workspaceName: string | null;
+  /** The Notion account's email, or null when Notion didn't share it. */
+  ownerEmail: string | null;
   databaseId: string | null;
   databaseTitle: string | null;
   lastSyncedAt: string | null;
@@ -58,6 +62,7 @@ export async function getStatus(userId: string): Promise<NotionStatus> {
     available: isNotionAvailable(),
     connected: Boolean(link),
     workspaceName: link?.workspaceName ?? null,
+    ownerEmail: link?.ownerEmail ?? null,
     databaseId: link?.databaseId ?? null,
     databaseTitle: link?.databaseTitle ?? null,
     lastSyncedAt: link?.lastSyncedAt?.toISOString() ?? null,
@@ -100,6 +105,7 @@ interface TokenResponse {
   access_token?: string;
   refresh_token?: string;
   workspace_name?: string | null;
+  owner?: TokenOwner | null;
   error?: string;
 }
 
@@ -149,11 +155,13 @@ export async function handleCallback(query: { code?: string; state?: string; err
     create: {
       userId,
       workspaceName: tokens.workspace_name ?? null,
+      ownerEmail: ownerEmailOf(tokens),
       encryptedAccessToken: sealSecret(tokens.access_token, env.TOKEN_ENCRYPTION_KEY),
       encryptedRefreshToken: sealedRefresh,
     },
     update: {
       workspaceName: tokens.workspace_name ?? null,
+      ownerEmail: ownerEmailOf(tokens),
       encryptedAccessToken: sealSecret(tokens.access_token, env.TOKEN_ENCRYPTION_KEY),
       encryptedRefreshToken: sealedRefresh,
       lastError: null,

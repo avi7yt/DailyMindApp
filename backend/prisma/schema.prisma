@@ -328,6 +328,8 @@ model NotionLink {
   id                    String    @id @default(uuid())
   userId                String    @unique
   workspaceName         String?
+  /// The Notion account's email, when Notion shares it (the integration's user-info capability).
+  ownerEmail            String?
   encryptedAccessToken  String
   encryptedRefreshToken String?
   databaseId            String?
