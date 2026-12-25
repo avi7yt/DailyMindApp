@@ -189,8 +189,8 @@ fun ConnectedAppsGroup(
         val (title, body) = when (app) {
             ConnectableApp.NOTION -> "Use a different Notion account?" to
                 "DailyMind disconnects ${current ?: "your current workspace"} and removes the tasks it brought in. " +
-                "Notion's page opens next: choose the workspace there. For a different Notion login, switch " +
-                "account on that page first."
+                "Notion opens next in a private tab, signed out, so you can log in with the other account " +
+                "and choose its workspace."
             ConnectableApp.GMAIL -> "Use a different Gmail account?" to
                 "Pick the account next. DailyMind then stops reading ${current ?: "the current account"} and " +
                 "removes its Inbox suggestions. Tasks you already added stay."

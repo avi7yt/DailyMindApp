@@ -21,6 +21,10 @@
     <queries>
         <package android:name="com.google.android.gm" />
         <package android:name="notion.id" />
+        <!-- Finds a browser that supports Custom Tabs, for signing in to another Notion account. -->
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
     </queries>
 
     <application

@@ -12,6 +12,8 @@ import com.dailymind.app.core.network.NotionDatabaseDto
 import com.dailymind.app.core.network.NotionStatusDto
 import com.dailymind.app.core.network.SelectNotionDatabaseRequest
 import android.content.Intent
+import androidx.browser.customtabs.CustomTabsClient
+import androidx.browser.customtabs.CustomTabsIntent
 import kotlinx.coroutines.flow.combine
 import android.content.Context
 import android.net.Uri
@@ -223,17 +225,30 @@ class ProfileViewModel @Inject constructor(
             .onFailure { Log.w(TAG, "Notion status unavailable: ${it.message}") }
     }
 
-    /** Opens Notion's consent page in the browser; Notion sends the user back to the app. */
+    /** Opens Notion's consent page, signed out, so any account can be used; Notion sends the user back to the app. */
     fun connectNotion() = notionAction(null) {
-        openNotionConsent()
+        openNotionConsent(freshLogin = true)
         null
     }
 
-    private suspend fun openNotionConsent() {
-        val url = apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link")
-        appContext.startActivity(
-            Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+    /**
+     * With [freshLogin], Notion opens in a private Custom Tab that has no saved Notion login, so
+     * Notion asks which account to use. Returns false when no browser supports that, and the page
+     * opens in the normal browser instead, signed in to whatever account it already has.
+     */
+    private suspend fun openNotionConsent(freshLogin: Boolean): Boolean {
+        val url = Uri.parse(apiService.getNotionAuthorizeUrl().data?.url ?: error("No Notion link"))
+        if (freshLogin) {
+            val browser = CustomTabsClient.getPackageName(appContext, emptyList())
+            if (browser != null && CustomTabsClient.isEphemeralBrowsingSupported(appContext, browser)) {
+                val tab = CustomTabsIntent.Builder().setEphemeralBrowsingEnabled(true).build()
+                tab.intent.setPackage(browser).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                tab.launchUrl(appContext, url)
+                return true
+            }
+        }
+        appContext.startActivity(Intent(Intent.ACTION_VIEW, url).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        return false
     }
 
     fun loadNotionDatabases() {
@@ -267,11 +282,13 @@ class ProfileViewModel @Inject constructor(
 
     /**
      * Switches to another Notion account or workspace: the current link and its imported tasks go
-     * first (Notion's page keeps whatever the browser is signed in to), then Notion's page opens.
+     * first, then Notion opens in a private tab with no saved login so the other account can sign in.
      */
     fun switchNotionAccount() = notionAction(null) {
         apiService.disconnectNotion()
-        openNotionConsent()
+        if (!openNotionConsent(freshLogin = true)) {
+            _messages.tryEmit("Your browser kept the old Notion login. Log out of Notion on that page, then sign in with the other account.")
+        }
         apiService.getNotionStatus().data
     }
 
