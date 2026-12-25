@@ -4,6 +4,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.core.profile.StatsPeriod
 import com.dailymind.app.core.profile.WeekStats
 import java.time.LocalDate
 import androidx.compose.foundation.BorderStroke
@@ -71,6 +72,7 @@ fun ProfileScreen(
     preferences: AppSessionPreferences,
     weekStats: WeekStats,
     today: LocalDate,
+    onStatsPeriodChange: (StatsPeriod) -> Unit,
     onEditProfileClick: () -> Unit,
     onOpenSettingsClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -87,7 +89,7 @@ fun ProfileScreen(
             )
         }
 
-        WeekStatsCard(stats = weekStats, today = today)
+        WeekStatsCard(stats = weekStats, today = today, onPeriodChange = onStatsPeriodChange)
     }
 }
 

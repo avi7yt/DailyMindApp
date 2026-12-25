@@ -115,6 +115,7 @@ import com.dailymind.app.designsystem.component.DailyMindTextField
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
 import com.dailymind.app.designsystem.component.SourceMetadataLine
+import com.dailymind.app.designsystem.component.statusColors
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import java.time.Instant
 import java.time.LocalDate
@@ -519,15 +520,8 @@ fun CalendarScreen(
 }
 
 /** Colours for the day bar's parts, shared with the legend. */
-private data class DayBarColors(val done: Color, val inProgress: Color, val toDo: Color, val cancelled: Color)
-
 @Composable
-private fun dayBarColors() = DayBarColors(
-    done = DailyMindTheme.colors.success,
-    inProgress = DailyMindTheme.colors.warning,
-    toDo = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f),
-    cancelled = MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
-)
+private fun dayBarColors() = statusColors()
 
 /**
  * One thin bar under the day number, split by ratio into done, in progress, to do and

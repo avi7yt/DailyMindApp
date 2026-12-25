@@ -419,6 +419,7 @@ fun DailyMindAppShell(
                             preferences = prefs,
                             weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
                             today = java.time.LocalDate.now(),
+                            onStatsPeriodChange = profileViewModel::setStatsPeriod,
                             onEditProfileClick = {
                                 navController.navigate(DailyMindRoute.EditProfile) { launchSingleTop = true }
                             },

@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.profile
 
+import com.dailymind.app.core.profile.StatsPeriod
 import com.dailymind.app.core.profile.WeekStats
 import com.dailymind.app.core.profile.WeekStatsCalculator
 import kotlinx.coroutines.flow.map
@@ -98,9 +99,15 @@ class ProfileViewModel @Inject constructor(
     )
 
     /** Real stats from local tasks; recomputed whenever tasks change. */
-    val weekStats: StateFlow<WeekStats> = productivityRepository.observeTasks()
-        .map { rels -> WeekStatsCalculator.compute(rels.map { it.task }, ZonedDateTime.now()) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStats(0, 0, 0, 0))
+    private val statsPeriod = MutableStateFlow(StatsPeriod.WEEK)
+
+    val weekStats: StateFlow<WeekStats> = combine(productivityRepository.observeTasks(), statsPeriod) { rels, period ->
+        WeekStatsCalculator.compute(rels.map { it.task }, ZonedDateTime.now(), period)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeekStats(0, 0, 0, 0))
+
+    fun setStatsPeriod(period: StatsPeriod) {
+        statsPeriod.value = period
+    }
 
     private val calendarStatus = MutableStateFlow<GoogleCalendarStatusDto?>(null)
 
