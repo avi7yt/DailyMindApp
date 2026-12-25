@@ -35,3 +35,4 @@ android/captures/
 *.ap_
 .neon
 node_modules/
+.superpowers/
