@@ -18,8 +18,9 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  */
 class TalkController(
     makeInput: ((TalkEvent) -> Unit) -> SpeechInput,
-    makeOutput: (() -> Unit) -> SpeechOutput,
-    private val send: (String) -> Boolean
+    private val makeOutput: (() -> Unit) -> SpeechOutput,
+    private val send: (String) -> Boolean,
+    private val onMicOff: () -> Unit
 ) {
     var state: TalkState by mutableStateOf(TalkState.Off)
         private set
@@ -29,7 +30,11 @@ class TalkController(
         private set
 
     private val input = makeInput(::dispatch)
-    private val output = makeOutput { dispatch(TalkEvent.SpeechDone) }
+    // Text-to-speech starts on first use, not when the app opens.
+    private var output: SpeechOutput? = null
+
+    private fun output(): SpeechOutput =
+        output ?: makeOutput { dispatch(TalkEvent.SpeechDone) }.also { output = it }
 
     fun dispatch(event: TalkEvent) {
         val (next, commands) = TalkMachine.reduce(state, event)
@@ -44,20 +49,23 @@ class TalkController(
     fun release() {
         dispatch(TalkEvent.ScreenLeft)
         input.release()
-        output.release()
+        output?.release()
+        output = null
     }
 
     private fun run(command: TalkCommand) {
         when (command) {
             TalkCommand.StartListening -> {
                 notice = null
+                output() // warm up text-to-speech while the person speaks
                 input.start()
             }
             TalkCommand.StopListening -> input.stop()
             is TalkCommand.Send -> if (!send(command.text)) dispatch(TalkEvent.CannotSend)
-            is TalkCommand.Speak -> output.speak(command.messageId, command.text)
-            TalkCommand.StopSpeaking -> output.stop()
+            is TalkCommand.Speak -> output().speak(command.messageId, command.text)
+            TalkCommand.StopSpeaking -> output?.stop()
             is TalkCommand.ShowNotice -> notice = command.text
+            TalkCommand.ShowMicOff -> onMicOff()
         }
     }
 }
@@ -67,16 +75,22 @@ class TalkController(
  * when the app goes to the background and lets go of the speech services when it leaves.
  */
 @Composable
-fun rememberTalkController(canSend: () -> Boolean, onAsk: (String) -> Unit): TalkController? {
+fun rememberTalkController(
+    canSend: () -> Boolean,
+    onAsk: (String) -> Unit,
+    onMicOff: () -> Unit
+): TalkController? {
     val context = LocalContext.current
     if (remember(context) { !isSpeechInputAvailable(context) }) return null
     val currentCanSend by rememberUpdatedState(canSend)
     val currentAsk by rememberUpdatedState(onAsk)
+    val currentMicOff by rememberUpdatedState(onMicOff)
     val controller = remember(context) {
         TalkController(
             makeInput = { onEvent -> SpeechInput(context, onEvent) },
             makeOutput = { onDone -> SpeechOutput(context, onDone) },
-            send = { text -> currentCanSend().also { ok -> if (ok) currentAsk(text) } }
+            send = { text -> currentCanSend().also { ok -> if (ok) currentAsk(text) } },
+            onMicOff = { currentMicOff() }
         )
     }
     val lifecycleOwner = LocalLifecycleOwner.current

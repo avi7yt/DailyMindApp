@@ -16,9 +16,11 @@ import androidx.core.content.ContextCompat
 import com.composables.icons.lucide.Mic
 import com.composables.icons.lucide.MicOff
 import com.composables.icons.lucide.VolumeX
+import com.composables.icons.lucide.X
 import com.dailymind.app.feature.assistant.voice.TalkEvent
 import com.dailymind.app.feature.assistant.voice.TalkState
 import com.dailymind.app.feature.assistant.voice.rememberTalkController
+import com.dailymind.app.feature.assistant.voice.talkMicLabel
 import androidx.compose.material3.IconButton
 import com.composables.icons.lucide.ClipboardPaste
 import androidx.compose.ui.platform.LocalContext
@@ -134,8 +136,8 @@ fun AssistantScreen(
 
     // Talk mode: speak a question, hear the reply, keep talking. Changes still need a tap.
     val canSend = state.signedIn && !state.aiPaused && !state.isThinking
-    val talk = rememberTalkController(canSend = { canSend }, onAsk = onAsk)
     var micRefused by rememberSaveable { mutableStateOf(false) }
+    val talk = rememberTalkController(canSend = { canSend }, onAsk = onAsk, onMicOff = { micRefused = true })
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micRefused = !granted
         if (granted) talk?.dispatch(TalkEvent.MicTapped)
@@ -259,7 +261,8 @@ fun AssistantScreen(
                                 Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                             )
                         },
-                        Lucide.MicOff
+                        Lucide.MicOff,
+                        onDismiss = { micRefused = false }
                     )
                 } else {
                     talk?.notice?.let { NoticeBar(it, "OK", talk::clearNotice, Lucide.MicOff) }
@@ -273,7 +276,8 @@ fun AssistantScreen(
                     onSend = send,
                     sending = state.isThinking,
                     onMic = onMic,
-                    micActive = talk != null && talk.state != TalkState.Off
+                    micActive = talk != null && talk.state != TalkState.Off,
+                    micLabel = talk?.let { talkMicLabel(it.state) } ?: "Talk"
                 )
             }
         }
@@ -470,7 +474,8 @@ private fun InputBar(
     onSend: () -> Unit,
     sending: Boolean,
     onMic: (() -> Unit)? = null,
-    micActive: Boolean = false
+    micActive: Boolean = false,
+    micLabel: String = "Talk"
 ) {
     val context = LocalContext.current
     Surface(color = MaterialTheme.colorScheme.background) {
@@ -510,7 +515,7 @@ private fun InputBar(
                     shape = MaterialTheme.shapes.medium,
                     modifier = Modifier.size(56.dp)
                 ) {
-                    Icon(if (micActive) Lucide.MicOff else Lucide.Mic, contentDescription = if (micActive) "Stop talking" else "Talk")
+                    Icon(if (micActive) Lucide.MicOff else Lucide.Mic, contentDescription = micLabel)
                 }
             }
             FilledIconButton(
@@ -550,7 +555,13 @@ private fun ListeningBar(partial: String, onStop: () -> Unit) {
 }
 
 @Composable
-private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)?, icon: ImageVector = Lucide.Pause) {
+private fun NoticeBar(
+    text: String,
+    actionLabel: String?,
+    onAction: (() -> Unit)?,
+    icon: ImageVector = Lucide.Pause,
+    onDismiss: (() -> Unit)? = null
+) {
     AnimatedVisibility(visible = true, enter = fadeIn()) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth()) {
             Row(
@@ -562,6 +573,11 @@ private fun NoticeBar(text: String, actionLabel: String?, onAction: (() -> Unit)
                 Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
                 if (actionLabel != null && onAction != null) {
                     TextButton(onClick = onAction) { Text(actionLabel) }
+                }
+                if (onDismiss != null) {
+                    IconButton(onClick = onDismiss) {
+                        Icon(Lucide.X, contentDescription = "Dismiss", modifier = Modifier.size(18.dp))
+                    }
                 }
             }
         }

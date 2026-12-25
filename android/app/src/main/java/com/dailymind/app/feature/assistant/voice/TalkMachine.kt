@@ -16,6 +16,8 @@ sealed interface TalkEvent {
     data class Final(val text: String) : TalkEvent
     data object NoSpeech : TalkEvent
     data class RecognizerError(val message: String) : TalkEvent
+    /** The microphone permission was taken away while listening. */
+    data object MicDenied : TalkEvent
     data class ReplyArrived(val messageId: String, val text: String, val hasActions: Boolean, val isError: Boolean) : TalkEvent
     data object SpeechDone : TalkEvent
     data class MuteTapped(val messageId: String) : TalkEvent
@@ -32,6 +34,15 @@ sealed interface TalkCommand {
     data class Speak(val messageId: String, val text: String) : TalkCommand
     data object StopSpeaking : TalkCommand
     data class ShowNotice(val text: String) : TalkCommand
+    /** Explain that the microphone is off and how to allow it. */
+    data object ShowMicOff : TalkCommand
+}
+
+/** What a tap on the mic button does in [state], for its label. */
+fun talkMicLabel(state: TalkState): String = when (state) {
+    TalkState.Off -> "Talk"
+    is TalkState.Speaking -> "Interrupt and speak"
+    else -> "Stop talking"
 }
 
 object TalkMachine {
@@ -54,6 +65,7 @@ object TalkMachine {
                 TalkEvent.NoSpeech, TalkEvent.MicTapped -> TalkState.Off to listOf(TalkCommand.StopListening)
                 is TalkEvent.RecognizerError ->
                     TalkState.Off to listOf(TalkCommand.StopListening, TalkCommand.ShowNotice(event.message))
+                TalkEvent.MicDenied -> TalkState.Off to listOf(TalkCommand.StopListening, TalkCommand.ShowMicOff)
                 else -> state to emptyList()
             }
             TalkState.Waiting -> when (event) {

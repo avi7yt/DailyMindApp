@@ -105,4 +105,16 @@ class TalkMachineTest {
     @Test
     fun `mic is ignored while waiting`() =
         assertEquals(Waiting to emptyList<TalkCommand>(), reduce(Waiting, TalkEvent.MicTapped))
+
+    @Test
+    fun `losing the microphone permission stops and says so`() =
+        assertEquals(Off to listOf(StopListening, TalkCommand.ShowMicOff), reduce(Listening("a"), TalkEvent.MicDenied))
+
+    @Test
+    fun `mic label matches what a tap does`() {
+        assertEquals("Talk", talkMicLabel(Off))
+        assertEquals("Stop talking", talkMicLabel(Listening()))
+        assertEquals("Stop talking", talkMicLabel(Waiting))
+        assertEquals("Interrupt and speak", talkMicLabel(Speaking("m1", true)))
+    }
 }

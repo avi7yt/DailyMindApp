@@ -35,25 +35,24 @@ class SpeechInput(context: Context, private val onEvent: (TalkEvent) -> Unit) {
         heardSomething = false
         val r = SpeechRecognizer.createSpeechRecognizer(appContext).also { recognizer = it }
         r.setRecognitionListener(object : RecognitionListener {
+            // A destroyed recogniser can still call back; only the current one may end a session.
             override fun onPartialResults(partialResults: Bundle?) {
+                if (recognizer !== r) return
                 val text = partialResults.bestResult() ?: return
                 if (text.isNotBlank()) heardSomething = true
                 onEvent(TalkEvent.Partial(text))
             }
 
-            override fun onResults(results: Bundle?) = finish(TalkEvent.Final(results.bestResult().orEmpty()))
+            override fun onResults(results: Bundle?) {
+                if (recognizer === r) finish(TalkEvent.Final(results.bestResult().orEmpty()))
+            }
 
-            override fun onError(error: Int) = finish(
-                when (error) {
-                    SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> TalkEvent.NoSpeech
-                    SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
-                        TalkEvent.RecognizerError("Microphone is off for DailyMind.")
-                    else -> TalkEvent.RecognizerError("Couldn't hear that. Try again.")
-                }
-            )
+            override fun onError(error: Int) {
+                if (recognizer === r) finish(errorEvent(error))
+            }
 
             override fun onBeginningOfSpeech() {
-                heardSomething = true
+                if (recognizer === r) heardSomething = true
             }
 
             override fun onReadyForSpeech(params: Bundle?) = Unit
@@ -87,6 +86,18 @@ class SpeechInput(context: Context, private val onEvent: (TalkEvent) -> Unit) {
         if (recognizer == null) return
         stop()
         onEvent(event)
+    }
+
+    private fun errorEvent(error: Int): TalkEvent = when (error) {
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> TalkEvent.NoSpeech
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> TalkEvent.MicDenied
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER ->
+            TalkEvent.RecognizerError("Couldn't reach speech recognition. Check your connection and try again.")
+        // ERROR_LANGUAGE_NOT_SUPPORTED and ERROR_LANGUAGE_UNAVAILABLE (Android 12+).
+        12, 13 -> TalkEvent.RecognizerError(
+            "Indian English speech isn't set up on this phone. Add it in your phone's voice input settings."
+        )
+        else -> TalkEvent.RecognizerError("Couldn't hear that. Try again.")
     }
 
     private fun Bundle?.bestResult(): String? =
