@@ -1,0 +1,69 @@
+<h2>Month card (C): tap a month to open it</h2>
+<p class="subtitle">Left: how the card looks on Profile. Right: after tapping December. The opened month shows its days coloured like the calendar, plus what's behind the bar. Only one month is open at a time; tap it again to close it.</p>
+
+<style>
+  .ph { width: 320px; background:#F6F7F9; border-radius:20px; padding:14px; font-family: system-ui, sans-serif; color:#16202E; font-size:13px; }
+  .mc { background:#fff; border:1px solid #E3E7EE; border-radius:16px; padding:14px; }
+  .row { display:flex; align-items:center; gap:6px; }
+  .chip { font-size:12px; padding:4px 10px; border-radius:999px; border:1px solid #D8DDE6; }
+  .chip.on { background:#16202E; color:#fff; border-color:#16202E; }
+  .muted { color:#56637A; font-size:12px; font-variant-numeric: tabular-nums; }
+  .bar { display:flex; height:8px; border-radius:4px; overflow:hidden; gap:2px; }
+  .done{background:#1F7A4D}.prog{background:#C98A1E}.todo{background:rgba(86,99,122,.45)}.canc{background:rgba(186,26,26,.6)}
+  .m { padding:10px; border-radius:12px; }
+  .m.open { background:#F4F6F9; }
+  .grid { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; margin-top:10px; }
+  .d { height:22px; border-radius:5px; font-size:11px; display:flex; align-items:center; justify-content:center; }
+  .stat b { font-size:17px; font-weight:500; display:block; font-variant-numeric: tabular-nums; }
+  .note { margin-top:8px; padding:6px 10px; border-radius:8px; background:#E3F3EA; color:#1F5C3D; font-size:12px; }
+</style>
+
+<div class="split">
+  <div class="mockup">
+    <div class="mockup-header">On Profile, closed</div>
+    <div class="mockup-body" style="display:flex;justify-content:center">
+      <div class="ph"><div class="mc">
+        <div class="row"><b style="flex:1;font-size:15px">Months</b><span class="muted">last 4</span></div>
+        <div class="row" style="margin-top:8px"><span class="chip on">All</span><span class="chip">Tasks</span><span class="chip">Events</span></div>
+        <div class="note">You're up 15 points on November</div>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:2px">
+          <div class="m"><div class="row" style="justify-content:space-between"><b>December</b><span class="muted">28 / 42 · 67% ›</span></div><div class="bar" style="margin-top:6px"><div class="done" style="flex:28"></div><div class="prog" style="flex:6"></div><div class="todo" style="flex:6"></div><div class="canc" style="flex:2"></div></div></div>
+          <div class="m"><div class="row" style="justify-content:space-between"><b style="font-weight:500">November</b><span class="muted">22 / 42 · 52% ›</span></div><div class="bar" style="margin-top:6px"><div class="done" style="flex:22"></div><div class="prog" style="flex:4"></div><div class="todo" style="flex:12"></div><div class="canc" style="flex:4"></div></div></div>
+          <div class="m"><div class="row" style="justify-content:space-between"><b style="font-weight:500">October</b><span class="muted">25 / 38 · 66% ›</span></div><div class="bar" style="margin-top:6px"><div class="done" style="flex:25"></div><div class="prog" style="flex:3"></div><div class="todo" style="flex:7"></div><div class="canc" style="flex:3"></div></div></div>
+          <div class="m"><div class="row" style="justify-content:space-between"><b style="font-weight:500">September</b><span class="muted">14 / 30 · 47% ›</span></div><div class="bar" style="margin-top:6px"><div class="done" style="flex:14"></div><div class="prog" style="flex:5"></div><div class="todo" style="flex:9"></div><div class="canc" style="flex:2"></div></div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+
+  <div class="mockup">
+    <div class="mockup-header">After tapping December</div>
+    <div class="mockup-body" style="display:flex;justify-content:center">
+      <div class="ph"><div class="mc">
+        <div class="row"><b style="flex:1;font-size:15px">Months</b><span class="muted">last 4</span></div>
+        <div class="row" style="margin-top:8px"><span class="chip on">All</span><span class="chip">Tasks</span><span class="chip">Events</span></div>
+        <div style="margin-top:8px;display:flex;flex-direction:column;gap:2px">
+          <div class="m open">
+            <div class="row" style="justify-content:space-between"><b>December</b><span class="muted">28 / 42 · 67% ⌄</span></div>
+            <div class="bar" style="margin-top:6px"><div class="done" style="flex:28"></div><div class="prog" style="flex:6"></div><div class="todo" style="flex:6"></div><div class="canc" style="flex:2"></div></div>
+            <div class="row" style="margin-top:10px;justify-content:space-between">
+              <div class="stat"><b style="color:#1F7A4D">28</b><span class="muted">done</span></div>
+              <div class="stat"><b style="color:#9A5B00">6</b><span class="muted">active</span></div>
+              <div class="stat"><b>6</b><span class="muted">to do</span></div>
+              <div class="stat"><b style="color:#BA1A1A">2</b><span class="muted">cancelled</span></div>
+            </div>
+            <div class="grid">
+              <div class="d" style="background:#D7EEE2">1</div><div class="d" style="background:#1F7A4D;color:#fff">2</div><div class="d" style="background:#F6E7C8">3</div><div class="d" style="background:#EEF0F3">4</div><div class="d" style="background:#9FD3B6">5</div><div class="d" style="background:#EEF0F3">6</div><div class="d" style="background:#EEF0F3">7</div>
+              <div class="d" style="background:#1F7A4D;color:#fff">8</div><div class="d" style="background:#9FD3B6">9</div><div class="d" style="background:#F6E7C8">10</div><div class="d" style="background:#D7EEE2">11</div><div class="d" style="background:#F2D3D3">12</div><div class="d" style="background:#EEF0F3">13</div><div class="d" style="background:#EEF0F3">14</div>
+              <div class="d" style="background:#9FD3B6">15</div><div class="d" style="background:#1F7A4D;color:#fff">16</div><div class="d" style="background:#1F7A4D;color:#fff">17</div><div class="d" style="background:#F6E7C8">18</div><div class="d" style="background:#D7EEE2">19</div><div class="d" style="background:#EEF0F3">20</div><div class="d" style="background:#EEF0F3">21</div>
+              <div class="d" style="background:#9FD3B6">22</div><div class="d" style="background:#F6E7C8">23</div><div class="d" style="background:#1F7A4D;color:#fff">24</div><div class="d" style="background:#E6E9EE;outline:2px solid #16202E">25</div><div class="d" style="border:1px dashed #D8DDE6">26</div><div class="d" style="border:1px dashed #D8DDE6">27</div><div class="d" style="border:1px dashed #D8DDE6">28</div>
+            </div>
+            <div class="muted" style="margin-top:10px">Best week: 15–21 Dec · 11 done<br>Most done: Work 12 · Study 7 · Health 4</div>
+          </div>
+          <div class="m"><div class="row" style="justify-content:space-between"><b style="font-weight:500">November</b><span class="muted">22 / 42 · 52% ›</span></div><div class="bar" style="margin-top:6px"><div class="done" style="flex:22"></div><div class="prog" style="flex:4"></div><div class="todo" style="flex:12"></div><div class="canc" style="flex:4"></div></div></div>
+          <div class="m"><div class="row" style="justify-content:space-between"><b style="font-weight:500">October</b><span class="muted">25 / 38 · 66% ›</span></div></div>
+        </div>
+      </div></div>
+    </div>
+  </div>
+</div>
