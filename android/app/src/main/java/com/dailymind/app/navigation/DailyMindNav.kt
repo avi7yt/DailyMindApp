@@ -409,6 +409,7 @@ fun DailyMindAppShell(
                                         onApply = assistantViewModel::apply,
                                         onApplyAll = assistantViewModel::applyAll,
                                         onDismiss = assistantViewModel::dismiss,
+                                        onEdit = assistantViewModel::edit,
                                         onRetry = assistantViewModel::retry,
                                         onClear = assistantViewModel::clearChat,
                                         onOpenSettings = openSettings,

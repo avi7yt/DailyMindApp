@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.assistant
 
+import com.dailymind.app.core.network.ExtractionDto
+import com.dailymind.app.core.assistant.withEdits
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -153,6 +155,14 @@ class AssistantViewModel @Inject constructor(
             ?.filter { it.state == ActionState.PENDING }
             ?.forEach { apply(messageId, it.action.id) }
     }
+
+    /** Replaces a proposed new task or event with the person's edits; it still needs Apply. */
+    fun edit(messageId: String, actionId: String, edited: ExtractionDto) =
+        setCard(messageId, actionId) {
+            if (it.state == ActionState.PENDING || it.state == ActionState.FAILED) {
+                it.copy(action = it.action.withEdits(edited, ZoneId.systemDefault()), state = ActionState.PENDING, error = null)
+            } else it
+        }
 
     fun dismiss(messageId: String, actionId: String) =
         setCard(messageId, actionId) { if (it.state == ActionState.PENDING) it.copy(state = ActionState.DISMISSED) else it }

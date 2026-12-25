@@ -66,13 +66,21 @@ import java.util.Locale
 
 private enum class Picker { Date, Time, End }
 
-/** Lets the user fix a suggestion (title, kind, date, time, priority, notes) before adding it. */
+/**
+ * Lets the user fix a suggestion (title, kind, date, time, priority, notes) before adding it.
+ * The Assistant reuses it for proposed tasks and events, with its own [heading], [confirmLabel]
+ * and [kinds], and without notes.
+ */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun EditSuggestionSheet(
     extraction: ExtractionDto,
     onDismissRequest: () -> Unit,
-    onAdd: (ExtractionDto) -> Unit
+    onAdd: (ExtractionDto) -> Unit,
+    heading: String = "Edit suggestion",
+    confirmLabel: String = "Add",
+    kinds: List<SuggestionKind> = SuggestionKind.entries,
+    showNotes: Boolean = true
 ) {
     val context = LocalContext.current
     val zone = remember { ZoneId.systemDefault() }
@@ -95,7 +103,7 @@ fun EditSuggestionSheet(
                 .padding(bottom = DailyMindSpacing.md),
             verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
-            Text("Edit suggestion", style = MaterialTheme.typography.titleLarge)
+            Text(heading, style = MaterialTheme.typography.titleLarge)
 
             // The AI's doubt, so the user knows what to check.
             if (extraction.isAmbiguous || extraction.hasConflict) {
@@ -122,7 +130,7 @@ fun EditSuggestionSheet(
             )
 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
-                SuggestionKind.entries.forEach { kind ->
+                kinds.forEach { kind ->
                     DailyMindFilterChip(
                         selected = draft.kind == kind,
                         onClick = { draft = draft.copy(kind = kind) },
@@ -178,7 +186,7 @@ fun EditSuggestionSheet(
                 }
             }
 
-            OutlinedTextField(
+            if (showNotes) OutlinedTextField(
                 value = draft.notes,
                 onValueChange = { draft = draft.copy(notes = it.take(1000)) },
                 label = { Text("Notes") },
@@ -200,7 +208,7 @@ fun EditSuggestionSheet(
                 )
                 TextButton(onClick = onDismissRequest) { Text("Cancel") }
                 Spacer(Modifier.size(DailyMindSpacing.xs))
-                DailyMindPrimaryButton(text = "Add", onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null)
+                DailyMindPrimaryButton(text = confirmLabel, onClick = { onAdd(draft.applyTo(extraction, zone)) }, enabled = problem == null)
             }
         }
     }

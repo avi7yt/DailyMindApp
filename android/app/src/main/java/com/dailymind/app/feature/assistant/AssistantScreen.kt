@@ -19,6 +19,10 @@ import com.composables.icons.lucide.VolumeX
 import com.composables.icons.lucide.X
 import com.dailymind.app.feature.assistant.voice.TalkEvent
 import com.dailymind.app.feature.assistant.voice.TalkState
+import com.dailymind.app.core.assistant.toEditable
+import com.dailymind.app.core.inbox.SuggestionKind
+import com.dailymind.app.core.network.ExtractionDto
+import com.dailymind.app.feature.inbox.EditSuggestionSheet
 import com.dailymind.app.feature.assistant.voice.rememberTalkController
 import com.dailymind.app.feature.assistant.voice.talkMicLabel
 import androidx.compose.material3.IconButton
@@ -123,6 +127,7 @@ fun AssistantScreen(
     onApply: (messageId: String, actionId: String) -> Unit,
     onApplyAll: (messageId: String) -> Unit,
     onDismiss: (messageId: String, actionId: String) -> Unit,
+    onEdit: (messageId: String, actionId: String, edited: ExtractionDto) -> Unit,
     onRetry: (ChatMessage) -> Unit,
     onClear: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -137,6 +142,8 @@ fun AssistantScreen(
     // Talk mode: speak a question, hear the reply, keep talking. Changes still need a tap.
     val canSend = state.signedIn && !state.aiPaused && !state.isThinking
     var micRefused by rememberSaveable { mutableStateOf(false) }
+    // The proposed task or event being edited: (message id, editable copy).
+    var editing by remember { mutableStateOf<Pair<String, ExtractionDto>?>(null) }
     val talk = rememberTalkController(canSend = { canSend }, onAsk = onAsk, onMicOff = { micRefused = true })
     val micPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         micRefused = !granted
@@ -153,6 +160,20 @@ fun AssistantScreen(
                 else -> micPermission.launch(Manifest.permission.RECORD_AUDIO)
             }
         }
+    }
+    editing?.let { (messageId, editable) ->
+        EditSuggestionSheet(
+            extraction = editable,
+            onDismissRequest = { editing = null },
+            onAdd = { edited ->
+                onEdit(messageId, editable.id, edited)
+                editing = null
+            },
+            heading = if (editable.kind == "EVENT") "Edit event" else "Edit task",
+            confirmLabel = "Save",
+            kinds = listOf(SuggestionKind.TASK, SuggestionKind.EVENT),
+            showNotes = false
+        )
     }
     // A reply to a spoken question is read aloud.
     val lastMessage = state.messages.lastOrNull()
@@ -236,6 +257,7 @@ fun AssistantScreen(
                                 onApply = { actionId -> onApply(message.id, actionId) },
                                 onApplyAll = { onApplyAll(message.id) },
                                 onDismiss = { actionId -> onDismiss(message.id, actionId) },
+                                onEdit = { editable -> editing = message.id to editable },
                                 onRetry = { onRetry(message) }
                             )
                         }
@@ -346,6 +368,7 @@ private fun AssistantMessage(
     onApply: (String) -> Unit,
     onApplyAll: () -> Unit,
     onDismiss: (String) -> Unit,
+    onEdit: (ExtractionDto) -> Unit,
     onRetry: () -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
@@ -368,7 +391,12 @@ private fun AssistantMessage(
             TextButton(onClick = onRetry) { Text("Try again") }
         }
         message.actions.forEach { card ->
-            ActionCardView(card, onApply = { onApply(card.action.id) }, onDismiss = { onDismiss(card.action.id) })
+            ActionCardView(
+                card,
+                onApply = { onApply(card.action.id) },
+                onEdit = card.action.toEditable()?.let { editable -> { onEdit(editable) } },
+                onDismiss = { onDismiss(card.action.id) }
+            )
         }
         if (message.actions.count { it.state == ActionState.PENDING } > 1) {
             TextButton(onClick = onApplyAll) { Text("Apply all") }
@@ -377,7 +405,7 @@ private fun AssistantMessage(
 }
 
 @Composable
-private fun ActionCardView(card: ActionCard, onApply: () -> Unit, onDismiss: () -> Unit) {
+private fun ActionCardView(card: ActionCard, onApply: () -> Unit, onEdit: (() -> Unit)?, onDismiss: () -> Unit) {
     DailyMindCard(modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -409,6 +437,14 @@ private fun ActionCardView(card: ActionCard, onApply: () -> Unit, onDismiss: () 
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp),
                         modifier = Modifier.height(36.dp)
                     ) { Text(if (card.state == ActionState.FAILED) "Retry" else "Apply") }
+                    // Fix the title, day, time or priority before applying.
+                    if (onEdit != null && card.state != ActionState.APPLYING) {
+                        TextButton(onClick = onEdit, modifier = Modifier.height(36.dp)) {
+                            Icon(Lucide.Pencil, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Edit")
+                        }
+                    }
                     if (card.state == ActionState.PENDING) {
                         TextButton(onClick = onDismiss, modifier = Modifier.height(36.dp)) { Text("Dismiss") }
                     }
@@ -483,9 +519,12 @@ private fun InputBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xs),
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+            verticalAlignment = Alignment.Bottom
         ) {
+            // Mic and Send sit inside the field: the mic while it is empty (or talk mode is on),
+            // Send once there is text, so the field keeps the full width.
+            val showMic = onMic != null && (value.isBlank() || micActive)
+            val showSend = value.isNotBlank() || onMic == null
             OutlinedTextField(
                 value = value,
                 onValueChange = onValueChange,
@@ -500,33 +539,43 @@ private fun InputBar(
                 } else {
                     null
                 },
+                trailingIcon = {
+                    Row(
+                        modifier = Modifier.padding(end = DailyMindSpacing.xs),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (showMic && onMic != null) {
+                            // Talk: tap to speak, tap again to stop. Off while a reply is on its way.
+                            if (micActive) {
+                                FilledTonalIconButton(onClick = onMic, shape = CircleShape, modifier = Modifier.size(40.dp)) {
+                                    Icon(Lucide.MicOff, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+                                }
+                            } else {
+                                IconButton(onClick = onMic, enabled = !sending, modifier = Modifier.size(40.dp)) {
+                                    Icon(Lucide.Mic, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                        if (showSend) {
+                            FilledIconButton(
+                                onClick = onSend,
+                                enabled = value.isNotBlank() && !sending,
+                                shape = CircleShape,
+                                colors = IconButtonDefaults.filledIconButtonColors(),
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(Lucide.ArrowUp, contentDescription = "Send", modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                },
                 modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.medium,
+                shape = MaterialTheme.shapes.extraLarge,
                 colors = DailyMindFieldDefaults.outlinedColors(),
                 maxLines = 5,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (!sending) onSend() })
+                keyboardActions = KeyboardActions(onSend = { if (!sending && value.isNotBlank()) onSend() })
             )
-            if (onMic != null) {
-                // Talk: tap to speak, tap again to stop. Off while a reply is on its way.
-                FilledTonalIconButton(
-                    onClick = onMic,
-                    enabled = !sending || micActive,
-                    shape = MaterialTheme.shapes.medium,
-                    modifier = Modifier.size(56.dp)
-                ) {
-                    Icon(if (micActive) Lucide.MicOff else Lucide.Mic, contentDescription = micLabel)
-                }
-            }
-            FilledIconButton(
-                onClick = onSend,
-                enabled = value.isNotBlank() && !sending,
-                shape = MaterialTheme.shapes.medium,
-                colors = IconButtonDefaults.filledIconButtonColors(),
-                modifier = Modifier.size(56.dp)
-            ) {
-                Icon(Lucide.ArrowUp, contentDescription = "Send")
-            }
         }
     }
 }
