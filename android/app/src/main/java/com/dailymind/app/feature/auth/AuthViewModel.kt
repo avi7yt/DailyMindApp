@@ -166,6 +166,8 @@ class AuthViewModel @Inject constructor(
             val previousUserId = authTokenStore.currentTokensSync().userId
             if (previousUserId != null && session.user?.id != null && previousUserId != session.user.id) {
                 productivityRepository.clearLocalUserData()
+                // The weekly goal is the previous user's too.
+                preferencesRepository.setWeeklyGoal(null, java.time.LocalDate.now())
             }
             authTokenStore.saveTokens(
                 userId = session.user?.id,

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.dailymind.app.core.profile.DashboardConfiguration
@@ -49,7 +50,11 @@ data class AppSessionPreferences(
     val workStartMinutes: Int = DEFAULT_WORK_START,
     val workEndMinutes: Int = DEFAULT_WORK_END,
     val briefingMinutes: Int = DEFAULT_BRIEFING,
-    val aiPaused: Boolean = false
+    val aiPaused: Boolean = false,
+    /** Profile → Weekly goal: tasks to finish each week, or null when not set. */
+    val weeklyGoal: Int? = null,
+    /** Monday of the week the goal was first set. */
+    val weeklyGoalSetWeekStart: java.time.LocalDate? = null
 ) {
     companion object {
         const val DEFAULT_WORK_START = 9 * 60
@@ -103,6 +108,8 @@ class AppPreferencesRepository @Inject constructor(
         val WORK_END = intPreferencesKey("work_end_minutes")
         val BRIEFING_TIME = intPreferencesKey("briefing_minutes")
         val AI_PAUSED = booleanPreferencesKey("ai_paused")
+        val WEEKLY_GOAL = intPreferencesKey("weekly_goal")
+        val WEEKLY_GOAL_SET_WEEK = longPreferencesKey("weekly_goal_set_week")
     }
 
     val preferencesFlow: Flow<AppSessionPreferences> = dataStore.data.map { prefs ->
@@ -133,8 +140,26 @@ class AppPreferencesRepository @Inject constructor(
             workStartMinutes = prefs[Keys.WORK_START] ?: AppSessionPreferences.DEFAULT_WORK_START,
             workEndMinutes = prefs[Keys.WORK_END] ?: AppSessionPreferences.DEFAULT_WORK_END,
             briefingMinutes = prefs[Keys.BRIEFING_TIME] ?: AppSessionPreferences.DEFAULT_BRIEFING,
-            aiPaused = prefs[Keys.AI_PAUSED] ?: false
+            aiPaused = prefs[Keys.AI_PAUSED] ?: false,
+            weeklyGoal = prefs[Keys.WEEKLY_GOAL],
+            weeklyGoalSetWeekStart = prefs[Keys.WEEKLY_GOAL_SET_WEEK]?.let(java.time.LocalDate::ofEpochDay)
         )
+    }
+
+    /**
+     * Sets the weekly goal (kept between 1 and 100), or removes it when [target] is null. The
+     * week it was first set is kept when only the number changes.
+     */
+    suspend fun setWeeklyGoal(target: Int?, weekStart: java.time.LocalDate) {
+        dataStore.edit { prefs ->
+            if (target == null) {
+                prefs.remove(Keys.WEEKLY_GOAL)
+                prefs.remove(Keys.WEEKLY_GOAL_SET_WEEK)
+            } else {
+                prefs[Keys.WEEKLY_GOAL] = target.coerceIn(1, 100)
+                if (prefs[Keys.WEEKLY_GOAL_SET_WEEK] == null) prefs[Keys.WEEKLY_GOAL_SET_WEEK] = weekStart.toEpochDay()
+            }
+        }
     }
 
     suspend fun setThemeMode(themeMode: ThemeMode) {
@@ -250,6 +275,8 @@ class AppPreferencesRepository @Inject constructor(
             prefs.remove(Keys.DASHBOARD_SECTION_ORDER)
             prefs.remove(Keys.PREFERRED_CATEGORIES)
             prefs.remove(Keys.PHOTO_PATH)
+            prefs.remove(Keys.WEEKLY_GOAL)
+            prefs.remove(Keys.WEEKLY_GOAL_SET_WEEK)
         }
     }
 }

@@ -429,6 +429,8 @@ fun DailyMindAppShell(
                             weekStats = profileViewModel.weekStats.collectAsStateWithLifecycle().value,
                             today = java.time.LocalDate.now(),
                             onStatsPeriodChange = profileViewModel::setStatsPeriod,
+                            weeklyGoal = profileViewModel.weeklyGoal.collectAsStateWithLifecycle().value,
+                            onSetWeeklyGoal = profileViewModel::setWeeklyGoal,
                             monthStats = profileViewModel.monthStats.collectAsStateWithLifecycle().value,
                             onMonthFilterChange = profileViewModel::setMonthFilter,
                             onOpenCalendarDay = profileViewModel::openCalendarDay,

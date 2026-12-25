@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
 import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.core.profile.StatsPeriod
+import com.dailymind.app.core.profile.WeeklyGoalProgress
 import com.dailymind.app.core.profile.WeekStats
 import java.time.LocalDate
 import androidx.compose.foundation.BorderStroke
@@ -73,6 +74,8 @@ fun ProfileScreen(
     weekStats: WeekStats,
     today: LocalDate,
     onStatsPeriodChange: (StatsPeriod) -> Unit,
+    weeklyGoal: WeeklyGoalProgress,
+    onSetWeeklyGoal: (Int?) -> Unit,
     monthStats: MonthStats,
     onMonthFilterChange: (MonthFilter) -> Unit,
     onOpenCalendarDay: (LocalDate) -> Unit,
@@ -91,6 +94,8 @@ fun ProfileScreen(
                 onClick = onOpenSettingsClick
             )
         }
+
+        WeeklyGoalCard(progress = weeklyGoal, onSetGoal = onSetWeeklyGoal)
 
         WeekStatsCard(stats = weekStats, today = today, onPeriodChange = onStatsPeriodChange)
 

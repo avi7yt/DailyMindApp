@@ -1,6 +1,8 @@
 package com.dailymind.app.feature.profile
 
 import com.dailymind.app.core.profile.StatsPeriod
+import com.dailymind.app.core.profile.WeeklyGoalCalculator
+import com.dailymind.app.core.profile.WeeklyGoalProgress
 import com.dailymind.app.core.inbox.SharedTextBus
 import com.dailymind.app.core.profile.WeekStats
 import com.dailymind.app.core.profile.WeekStatsCalculator
@@ -109,6 +111,20 @@ class ProfileViewModel @Inject constructor(
 
     fun setStatsPeriod(period: StatsPeriod) {
         statsPeriod.value = period
+    }
+
+    /** Profile → Weekly goal: progress against the user's own target, and this week's records. */
+    val weeklyGoal: StateFlow<WeeklyGoalProgress> = combine(
+        productivityRepository.observeTasks(),
+        preferencesRepository.preferencesFlow
+    ) { rels, prefs ->
+        WeeklyGoalCalculator.compute(rels.map { it.task }, ZonedDateTime.now(), prefs.weeklyGoal, prefs.weeklyGoalSetWeekStart)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), WeeklyGoalProgress(null, 0, null, 3, emptyList()))
+
+    /** Sets the weekly goal, or removes it when [target] is null. */
+    fun setWeeklyGoal(target: Int?) {
+        val monday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+        viewModelScope.launch { preferencesRepository.setWeeklyGoal(target, monday) }
     }
 
     private val monthFilter = MutableStateFlow(MonthFilter.ALL)
