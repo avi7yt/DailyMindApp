@@ -371,7 +371,7 @@ class DashboardViewModel @Inject constructor(
 
     private fun quickActionsFor(role: UserRole): List<DashboardQuickAction> = when (role) {
         UserRole.STUDENT -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Paste a message", true),
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Message or photo", true),
             DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
         )
@@ -386,7 +386,7 @@ class DashboardViewModel @Inject constructor(
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
         )
         UserRole.PROFESSIONAL -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Paste a message", true),
+            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Message or photo", true),
             DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
             DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
         )

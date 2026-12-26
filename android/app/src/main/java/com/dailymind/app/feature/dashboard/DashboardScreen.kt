@@ -53,7 +53,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.CalendarPlus
-import com.composables.icons.lucide.ClipboardPaste
+import com.composables.icons.lucide.ScanText
 import com.composables.icons.lucide.FlaskConical
 import com.composables.icons.lucide.Info
 import com.composables.icons.lucide.ListPlus
@@ -280,7 +280,7 @@ private fun QuickActionsRow(
 }
 
 private fun actionIcon(type: DashboardQuickActionType): ImageVector = when (type) {
-    DashboardQuickActionType.ADD_INFORMATION -> Lucide.ClipboardPaste
+    DashboardQuickActionType.ADD_INFORMATION -> Lucide.ScanText
     DashboardQuickActionType.CREATE_TASK -> Lucide.ListPlus
     DashboardQuickActionType.CREATE_EVENT -> Lucide.CalendarPlus
     DashboardQuickActionType.ASK_ASSISTANT -> Lucide.MessagesSquare
@@ -459,7 +459,7 @@ private fun TodayEmptyState() {
             color = MaterialTheme.colorScheme.onSurface
         )
         Text(
-            "Paste a message or add a task, and it shows up here.",
+            "Send the Assistant a message or a photo, or add a task, and it shows up here.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
