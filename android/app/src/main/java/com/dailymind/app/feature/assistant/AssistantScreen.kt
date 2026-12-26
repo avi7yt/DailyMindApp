@@ -45,10 +45,8 @@ import com.dailymind.app.feature.inbox.EditSuggestionSheet
 import com.dailymind.app.feature.assistant.voice.rememberTalkController
 import com.dailymind.app.feature.assistant.voice.talkMicLabel
 import androidx.compose.material3.IconButton
-import com.composables.icons.lucide.ClipboardPaste
 import androidx.compose.ui.platform.LocalContext
 import android.content.Context
-import android.content.ClipboardManager
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -596,8 +594,7 @@ private fun InputBar(
                     value = value,
                     onValueChange = onValueChange,
                     placeholder = { Text(if (photo != null) "Add a note, or just send" else "Ask, or paste a message…") },
-                    // Paste a message, email or notice; the assistant turns it into tasks and events.
-                    // A photo of a list, notice or timetable; and Paste while the field is empty.
+                    // A photo of a list, notice or timetable. Pasting uses the field's own long-press menu.
                     leadingIcon = {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             if (onTakePhoto != null && onChoosePhoto != null) {
@@ -629,11 +626,6 @@ private fun InputBar(
                                             }
                                         )
                                     }
-                                }
-                            }
-                            if (value.isEmpty() && photo == null) {
-                                IconButton(onClick = { clipboardText(context)?.let { onValueChange(it) } }) {
-                                    Icon(Lucide.ClipboardPaste, contentDescription = "Paste", modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
@@ -777,11 +769,4 @@ private fun NoticeBar(
             }
         }
     }
-}
-
-private fun clipboardText(context: Context): String? {
-    val clipboard = context.getSystemService(ClipboardManager::class.java) ?: return null
-    val clip = clipboard.primaryClip ?: return null
-    if (clip.itemCount == 0) return null
-    return clip.getItemAt(0).coerceToText(context)?.toString()?.takeIf { it.isNotBlank() }
 }
