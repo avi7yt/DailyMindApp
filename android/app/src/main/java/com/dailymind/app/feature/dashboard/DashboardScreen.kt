@@ -1,5 +1,18 @@
 package com.dailymind.app.feature.dashboard
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import com.dailymind.app.designsystem.component.DailyMindCard
+import com.dailymind.app.feature.profile.tabular
+import com.dailymind.app.core.profile.TodayProgress
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.background
 import com.dailymind.app.designsystem.component.BadgeTone
 import com.dailymind.app.designsystem.component.DailyMindBadge
 import com.dailymind.app.designsystem.component.LocalBottomBarInset
@@ -26,43 +39,33 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.semantics.Role
 import com.composables.icons.lucide.ChevronRight
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.composables.icons.lucide.CalendarPlus
-import com.composables.icons.lucide.ScanText
 import com.composables.icons.lucide.FlaskConical
 import com.composables.icons.lucide.Info
-import com.composables.icons.lucide.ListPlus
 import com.composables.icons.lucide.Lucide
 import com.dailymind.app.core.notion.NotionTasks
 import com.dailymind.app.core.model.SourceReference
 import com.composables.icons.lucide.NotebookText
 import com.composables.icons.lucide.Mail
-import com.composables.icons.lucide.MessagesSquare
 import com.composables.icons.lucide.Sun
 import com.dailymind.app.core.model.CalendarScheduleItem
 import com.dailymind.app.core.model.CapturedInboxItem
@@ -71,13 +74,11 @@ import com.dailymind.app.core.model.WorkUrgency
 import com.dailymind.app.core.profile.DashboardSection
 import com.dailymind.app.designsystem.component.DailyMindIconTile
 import com.dailymind.app.designsystem.component.DailyMindListCard
-import com.dailymind.app.designsystem.component.DailyMindPrimaryButton
 import com.dailymind.app.designsystem.component.DailyMindSkeletonCard
 import com.dailymind.app.designsystem.component.Postmark
 import com.dailymind.app.designsystem.component.ProfileAvatar
 import com.dailymind.app.designsystem.component.SelectedSourcePayload
 import com.dailymind.app.designsystem.component.SourceDetailDialog
-import com.dailymind.app.designsystem.theme.ButtonShape
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.DailyMindTheme
 
@@ -87,10 +88,6 @@ fun DashboardScreen(
     uiState: DashboardUiState,
     onRefresh: () -> Unit,
     onToggleDemoMode: () -> Unit,
-    onCreateTaskClick: () -> Unit,
-    onCreateEventClick: () -> Unit,
-    onAddInfoClick: () -> Unit,
-    onAskAiClick: () -> Unit,
     /** Sends the briefing to the Assistant with a request to plan the day. */
     onPlanDayClick: (briefingSummary: String) -> Unit,
     onOpenWorkClick: () -> Unit,
@@ -126,17 +123,9 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
                 ) {
                     DashboardHeader(uiState = uiState, onProfileClick = onOpenProfileClick)
-                    QuickActionsRow(
-                        actions = uiState.quickActions,
-                        onAction = { action ->
-                            when (action.type) {
-                                DashboardQuickActionType.ADD_INFORMATION -> onAddInfoClick()
-                                DashboardQuickActionType.CREATE_TASK -> onCreateTaskClick()
-                                DashboardQuickActionType.CREATE_EVENT -> onCreateEventClick()
-                                DashboardQuickActionType.ASK_ASSISTANT -> onAskAiClick()
-                            }
-                        }
-                    )
+                    if (!uiState.isLoading && uiState.todayProgress.visible) {
+                        TodayProgressCard(uiState.todayProgress, onClick = onOpenProfileClick)
+                    }
                 }
 
                 Column(
@@ -244,46 +233,48 @@ private fun DemoDataBanner(onTurnOff: () -> Unit) {
     }
 }
 
+/** How today is going: tasks done out of today's, and the day streak. Opens the full stats on Profile. */
 @Composable
-private fun QuickActionsRow(
-    actions: List<DashboardQuickAction>,
-    onAction: (DashboardQuickAction) -> Unit
-) {
-    val primary = actions.firstOrNull { it.isPrimary } ?: actions.firstOrNull() ?: return
-    val secondary = actions.filter { it != primary }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        DailyMindPrimaryButton(
-            text = primary.label,
-            icon = actionIcon(primary.type),
-            onClick = { onAction(primary) },
-            modifier = Modifier.weight(1f)
-        )
-        secondary.forEach { action ->
-            OutlinedIconButton(
-                onClick = { onAction(action) },
-                modifier = Modifier.size(48.dp),
-                shape = ButtonShape,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = IconButtonDefaults.outlinedIconButtonColors(
-                    containerColor = DailyMindTheme.colors.cardSurface,
-                    contentColor = MaterialTheme.colorScheme.onSurface
+private fun TodayProgressCard(progress: TodayProgress, onClick: () -> Unit) {
+    DailyMindCard(onClick = onClick) {
+        Column(
+            Modifier.semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+        ) {
+            progress.headline?.let { headline ->
+                Text(
+                    headline,
+                    style = MaterialTheme.typography.titleMedium.tabular(),
+                    color = MaterialTheme.colorScheme.onSurface
                 )
-            ) {
-                Icon(actionIcon(action.type), contentDescription = action.label, modifier = Modifier.size(20.dp))
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(MaterialTheme.colorScheme.outlineVariant)
+                        .semantics {
+                            progressBarRangeInfo = ProgressBarRangeInfo(
+                                progress.doneToday.toFloat(), 0f..progress.total.toFloat()
+                            )
+                        }
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(progress.fraction.coerceIn(0f, 1f))
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(4.dp))
+                            .background(MaterialTheme.colorScheme.primary)
+                    )
+                }
             }
+            Text(
+                progress.streakLine,
+                style = MaterialTheme.typography.bodyMedium.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
-}
-
-private fun actionIcon(type: DashboardQuickActionType): ImageVector = when (type) {
-    DashboardQuickActionType.ADD_INFORMATION -> Lucide.ScanText
-    DashboardQuickActionType.CREATE_TASK -> Lucide.ListPlus
-    DashboardQuickActionType.CREATE_EVENT -> Lucide.CalendarPlus
-    DashboardQuickActionType.ASK_ASSISTANT -> Lucide.MessagesSquare
 }
 
 @Composable

@@ -24,6 +24,8 @@ import com.dailymind.app.core.model.WorkItem
 import com.dailymind.app.core.model.WorkUrgency
 import com.dailymind.app.core.profile.DashboardConfiguration
 import com.dailymind.app.core.profile.RoleDashboardDefaults
+import com.dailymind.app.core.profile.TodayProgress
+import com.dailymind.app.core.profile.TodayProgressCalculator
 import com.dailymind.app.core.profile.UserRole
 import com.dailymind.app.data.repository.ProductivityRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -40,14 +42,6 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import javax.inject.Inject
-
-enum class DashboardQuickActionType { ADD_INFORMATION, CREATE_TASK, CREATE_EVENT, ASK_ASSISTANT }
-
-data class DashboardQuickAction(
-    val type: DashboardQuickActionType,
-    val label: String,
-    val isPrimary: Boolean = false
-)
 
 data class DashboardBriefing(
     val headline: String,
@@ -92,7 +86,7 @@ data class DashboardUiState(
     /** True when the dashboard is populated from the sample catalog rather than the user's data. */
     val isShowingDemoData: Boolean = false,
     val briefing: DashboardBriefing? = null,
-    val quickActions: List<DashboardQuickAction> = emptyList(),
+    val todayProgress: TodayProgress = TodayProgress(),
     val priorities: List<WorkItem> = emptyList(),
     val todaySchedule: List<CalendarScheduleItem> = emptyList(),
     val recentInformation: List<CapturedInboxItem> = emptyList(),
@@ -209,7 +203,7 @@ class DashboardViewModel @Inject constructor(
             institution = preferences.institution,
             configuration = configuration,
             isDemoModeEnabled = isDemoMode,
-            quickActions = quickActionsFor(role),
+            todayProgress = TodayProgressCalculator.compute(tasks.map { it.task }, now),
             integrations = RoleDemoCatalog.integrationsFor(configuration),
             today = today
         )
@@ -368,34 +362,6 @@ class DashboardViewModel @Inject constructor(
             append("On your schedule: ${nextEvent.title} (${nextEvent.timeLabel}).")
         }
     }.ifBlank { "Your schedule and work items are up to date." }
-
-    private fun quickActionsFor(role: UserRole): List<DashboardQuickAction> = when (role) {
-        UserRole.STUDENT -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Message or photo", true),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
-        )
-        UserRole.FREELANCER -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture client note", true),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add deliverable"),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
-        )
-        UserRole.STARTUP_FOUNDER -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture decision", true),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add commitment"),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule meeting")
-        )
-        UserRole.PROFESSIONAL -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Message or photo", true),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Create task"),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Create event")
-        )
-        UserRole.TEAM_MANAGER -> listOf(
-            DashboardQuickAction(DashboardQuickActionType.ADD_INFORMATION, "Capture update", true),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_TASK, "Add commitment"),
-            DashboardQuickAction(DashboardQuickActionType.CREATE_EVENT, "Schedule check-in")
-        )
-    }
 
     private fun emptyWorkspaceMessage(role: UserRole): String = when (role) {
         UserRole.STUDENT -> "Add an assignment, class, or notice to see today's academic priorities here."

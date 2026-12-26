@@ -285,16 +285,6 @@ fun DailyMindAppShell(
                                         uiState = dashboardUiState,
                                         onRefresh = dashboardViewModel::refreshDashboard,
                                         onToggleDemoMode = dashboardViewModel::toggleDemoMode,
-                                        onCreateTaskClick = {
-                                            pendingOpenWorkCreate = true
-                                            selectTab(TopLevelDestination.WORK)
-                                        },
-                                        onCreateEventClick = {
-                                            pendingOpenCalendarCreate = true
-                                            selectTab(TopLevelDestination.CALENDAR)
-                                        },
-                                        onAddInfoClick = { selectTab(TopLevelDestination.ASSISTANT) },
-                                        onAskAiClick = { selectTab(TopLevelDestination.ASSISTANT) },
                                         // Opens the Assistant and asks straight away (shared-text path).
                                         onPlanDayClick = { summary -> sharedTextBus.share(planDayPrompt(summary)) },
                                         onOpenWorkClick = { selectTab(TopLevelDestination.WORK) },
