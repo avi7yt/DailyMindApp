@@ -143,6 +143,14 @@ describe('resolveActions', () => {
     }).actions;
     expect(resolveActions(many, refs, TZ)).toHaveLength(5);
   });
+
+  it('allows more actions when the caller raises the limit (photos)', () => {
+    const twenty = assistantAnswerSchema.parse({
+      reply: '',
+      actions: Array.from({ length: 20 }, (_, i) => ({ type: 'CREATE_TASK', title: `Task ${i}` })),
+    }).actions;
+    expect(resolveActions(twenty, refs, TZ, 15)).toHaveLength(15);
+  });
 });
 
 describe('event status in context', () => {

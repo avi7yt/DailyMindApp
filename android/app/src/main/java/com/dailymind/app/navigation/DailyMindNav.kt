@@ -405,7 +405,8 @@ fun DailyMindAppShell(
                                 ) {
                                     AssistantScreen(
                                         state = assistantState,
-                                        onAsk = assistantViewModel::ask,
+                                        // Voice questions and suggestions also take an attached photo along.
+                                        onAsk = assistantViewModel::send,
                                         onApply = assistantViewModel::apply,
                                         onApplyAll = assistantViewModel::applyAll,
                                         onDismiss = assistantViewModel::dismiss,
@@ -414,6 +415,10 @@ fun DailyMindAppShell(
                                         onClear = assistantViewModel::clearChat,
                                         onOpenSettings = openSettings,
                                         onDraftConsumed = assistantViewModel::consumeDraft,
+                                        onSend = assistantViewModel::send,
+                                        onAttachPhoto = assistantViewModel::attachPhoto,
+                                        onRemovePhoto = assistantViewModel::removePhoto,
+                                        onPhotoErrorShown = assistantViewModel::clearPhotoError,
                                         isActive = onTabs && pagerState.currentPage == TopLevelDestination.ASSISTANT.ordinal
                                     )
                                 }

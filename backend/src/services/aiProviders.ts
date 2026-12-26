@@ -28,6 +28,19 @@ export interface ProviderRequest {
   /** Gemini's OpenAPI-style mirror of `schema`. Defaults to the inbox extraction shape. */
   geminiSchema?: Record<string, unknown>;
   temperature?: number;
+  /** A photo the person attached. Only providers where supportsImages() is true can take one. */
+  image?: ProviderImage;
+}
+
+export interface ProviderImage {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  /** Base64, no data: prefix. */
+  data: string;
+}
+
+/** Groq's text models can't see images; Gemini and Claude can. */
+export function supportsImages(provider: ProviderName): boolean {
+  return provider !== 'groq';
 }
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -151,8 +164,10 @@ async function callGemini(request: ProviderRequest): Promise<unknown> {
 
 async function callGeminiModel(
   modelName: string,
-  { system, user, schema, geminiSchema, temperature }: ProviderRequest,
+  { system, user, schema, geminiSchema, temperature, image }: ProviderRequest,
 ): Promise<unknown> {
+  const parts: Record<string, unknown>[] = [{ text: user }];
+  if (image) parts.unshift({ inlineData: { mimeType: image.mimeType, data: image.data } });
   const model = encodeURIComponent(modelName);
   const data = await postJson(
     'gemini',
@@ -160,7 +175,7 @@ async function callGeminiModel(
     { 'x-goog-api-key': env.GEMINI_API_KEY },
     {
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: 'user', parts: [{ text: user }] }],
+      contents: [{ role: 'user', parts }],
       generationConfig: {
         responseMimeType: 'application/json',
         responseSchema: geminiSchema ?? geminiResponseSchema,
@@ -186,7 +201,9 @@ async function callGeminiModel(
 
 // ---------- Groq (free tier, OpenAI-compatible) ----------
 
-async function callGroq({ system, user, schema }: ProviderRequest): Promise<unknown> {
+async function callGroq({ system, user, schema, image }: ProviderRequest): Promise<unknown> {
+  // The chain never sends a photo here (see visionChain); fail rather than answer without it.
+  if (image) throw new ProviderError('no image support', 'unavailable');
   // JSON mode only guarantees valid JSON, so the shape goes in the prompt and is checked with Zod.
   const shape = JSON.stringify(z.toJSONSchema(schema));
   const data = await postJson(
@@ -214,7 +231,11 @@ async function callGroq({ system, user, schema }: ProviderRequest): Promise<unkn
 
 let anthropic: Anthropic | null = null;
 
-async function callAnthropic({ system, user, schema }: ProviderRequest): Promise<unknown> {
+async function callAnthropic({ system, user, schema, image }: ProviderRequest): Promise<unknown> {
+  const content: Anthropic.Beta.Messages.BetaContentBlockParam[] = [{ type: 'text', text: user }];
+  if (image) {
+    content.unshift({ type: 'image', source: { type: 'base64', media_type: image.mimeType, data: image.data } });
+  }
   anthropic ??= new Anthropic({ apiKey: env.ANTHROPIC_API_KEY, timeout: 90_000 });
   let response;
   try {
@@ -226,7 +247,7 @@ async function callAnthropic({ system, user, schema }: ProviderRequest): Promise
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       system,
-      messages: [{ role: 'user', content: user }],
+      messages: [{ role: 'user', content }],
     });
   } catch (error) {
     if (error instanceof Anthropic.AuthenticationError) throw new ProviderError('auth', 'auth');

@@ -185,6 +185,7 @@ export interface ProposedAction {
   isAllDay?: boolean;
 }
 
+/** Default cap on proposed changes per reply; a photo of a list may raise it. */
 const MAX_ACTIONS = 5;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -195,9 +196,14 @@ const validTime = (v: string | null) => (v && TIME_RE.test(v) ? v : null);
  * Checks each proposed action against the user's real items and turns dates into instants.
  * Anything malformed or pointing at an unknown item is dropped.
  */
-export function resolveActions(raw: RawAction[], refs: Map<string, ItemRef>, tz: string): ProposedAction[] {
+export function resolveActions(
+  raw: RawAction[],
+  refs: Map<string, ItemRef>,
+  tz: string,
+  maxActions = MAX_ACTIONS,
+): ProposedAction[] {
   const out: ProposedAction[] = [];
-  for (const action of raw.slice(0, MAX_ACTIONS)) {
+  for (const action of raw.slice(0, maxActions)) {
     const resolved = resolveOne(action, refs, tz);
     if (resolved) out.push(resolved);
   }

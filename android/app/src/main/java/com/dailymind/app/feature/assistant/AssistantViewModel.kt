@@ -1,6 +1,11 @@
 package com.dailymind.app.feature.assistant
 
 import com.dailymind.app.core.network.ExtractionDto
+import com.dailymind.app.core.assistant.EncodedPhoto
+import com.dailymind.app.core.assistant.PhotoEncoder
+import android.net.Uri
+import java.io.File
+import com.dailymind.app.core.assistant.photoTurnText
 import com.dailymind.app.core.assistant.withEdits
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -21,6 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.time.ZoneId
 import java.util.UUID
 import javax.inject.Inject
@@ -39,8 +45,24 @@ data class ChatMessage(
     val actions: List<ActionCard> = emptyList(),
     val isError: Boolean = false,
     /** For a failed question: lets the user try it again. */
-    val retryText: String? = null
+    val retryText: String? = null,
+    /** On the user's message: the photo they sent, shown in the bubble for this session only. */
+    val photo: EncodedPhoto? = null,
+    /** For a failed photo question: the photo to send again on retry. */
+    val retryPhoto: EncodedPhoto? = null
 )
+
+/** Earlier turns sent for context ("move it to 5 instead"). Photos go in as text only; the image is never re-sent. */
+internal fun historyOf(messages: List<ChatMessage>, limit: Int = 10): List<ChatTurnDto> =
+    messages
+        .filter { !it.isError }
+        .takeLast(limit)
+        .map {
+            ChatTurnDto(
+                role = if (it.fromUser) "user" else "assistant",
+                text = if (it.fromUser && it.photo != null) photoTurnText(it.text) else it.text
+            )
+        }
 
 data class AssistantUiState(
     val messages: List<ChatMessage> = emptyList(),
@@ -48,7 +70,13 @@ data class AssistantUiState(
     val aiPaused: Boolean = false,
     val signedIn: Boolean = true,
     /** Shared text that couldn't be sent straight away (AI paused or busy): goes into the composer. */
-    val draft: String? = null
+    val draft: String? = null,
+    /** A photo attached in the composer, not sent yet. */
+    val pendingPhoto: EncodedPhoto? = null,
+    /** The picked photo is being shrunk. */
+    val preparingPhoto: Boolean = false,
+    /** Shown when a picked photo couldn't be opened. */
+    val photoError: String? = null
 )
 
 @HiltViewModel
@@ -57,7 +85,8 @@ class AssistantViewModel @Inject constructor(
     private val applier: AssistantActionApplier,
     private val productivityRepository: ProductivityRepository,
     preferencesRepository: AppPreferencesRepository,
-    private val sharedTextBus: SharedTextBus
+    private val sharedTextBus: SharedTextBus,
+    private val photoEncoder: PhotoEncoder
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(AssistantUiState(signedIn = productivityRepository.hasBackendSession()))
@@ -79,31 +108,65 @@ class AssistantViewModel @Inject constructor(
         }
     }
 
+    /** Shrinks a picked or captured photo for the composer. A camera temp file is deleted once read. */
+    fun attachPhoto(uri: Uri, tempFile: File? = null) {
+        _state.update { it.copy(preparingPhoto = true, photoError = null) }
+        viewModelScope.launch {
+            val result = runCatching { photoEncoder.encode(uri) }
+            tempFile?.delete()
+            _state.update { state ->
+                result.fold(
+                    onSuccess = { state.copy(pendingPhoto = it, preparingPhoto = false) },
+                    onFailure = { error ->
+                        Log.w(TAG, "Couldn't read the picked photo", error)
+                        state.copy(preparingPhoto = false, photoError = "Couldn't open that photo. Try another one.")
+                    }
+                )
+            }
+        }
+    }
+
+    fun removePhoto() {
+        _state.update { it.copy(pendingPhoto = null) }
+    }
+
+    fun clearPhotoError() {
+        _state.update { it.copy(photoError = null) }
+    }
+
+    /** Sends the composer: its text plus the attached photo, if any. */
+    fun send(text: String) {
+        val current = _state.value
+        val photo = current.pendingPhoto
+        if (current.isThinking || current.aiPaused || current.preparingPhoto) return
+        if (text.isBlank() && photo == null) return
+        _state.update { it.copy(pendingPhoto = null) }
+        ask(text, photo)
+    }
+
     fun consumeDraft() {
         _state.update { it.copy(draft = null) }
     }
 
-    fun ask(rawText: String) {
+    /** Sends a question, a photo, or both. */
+    fun ask(rawText: String, photo: EncodedPhoto? = null) {
         val text = rawText.trim()
         val current = _state.value
-        if (text.isEmpty() || current.isThinking || current.aiPaused) return
+        if ((text.isEmpty() && photo == null) || current.isThinking || current.aiPaused) return
 
-        // Earlier turns give the assistant context for follow-ups ("move it to 5 instead").
-        val history = current.messages
-            .filter { !it.isError }
-            .takeLast(MAX_HISTORY)
-            .map { ChatTurnDto(role = if (it.fromUser) "user" else "assistant", text = it.text) }
+        val history = historyOf(current.messages, MAX_HISTORY)
 
         _state.update {
             it.copy(
-                messages = it.messages.filterNot { m -> m.retryText != null } + ChatMessage(fromUser = true, text = text),
+                messages = it.messages.filterNot { m -> m.retryText != null } +
+                    ChatMessage(fromUser = true, text = text, photo = photo),
                 isThinking = true
             )
         }
 
         viewModelScope.launch {
             val reply = runCatching {
-                api.askAssistant(AssistantAskRequest(text, history, ZoneId.systemDefault().id)).data
+                api.askAssistant(AssistantAskRequest(text, history, ZoneId.systemDefault().id, photo?.toDto())).data
                     ?: error("Empty reply")
             }
             _state.update { state ->
@@ -111,7 +174,7 @@ class AssistantViewModel @Inject constructor(
                     onSuccess = { dto -> ChatMessage(fromUser = false, text = dto.reply, actions = dto.actions.map { ActionCard(it) }) },
                     onFailure = { error ->
                         Log.w(TAG, "Assistant request failed", error)
-                        ChatMessage(fromUser = false, text = errorText(error), isError = true, retryText = text)
+                        ChatMessage(fromUser = false, text = assistantErrorText(error), isError = true, retryText = text, retryPhoto = photo)
                     }
                 )
                 state.copy(messages = state.messages + message, isThinking = false)
@@ -122,6 +185,7 @@ class AssistantViewModel @Inject constructor(
     /** Re-sends a question that failed, without showing it twice. */
     fun retry(message: ChatMessage) {
         val text = message.retryText ?: return
+        val photo = message.retryPhoto
         _state.update { state ->
             val index = state.messages.indexOfFirst { it.id == message.id }
             // Drop the failed reply and the question before it; ask() adds the question again.
@@ -132,7 +196,7 @@ class AssistantViewModel @Inject constructor(
             }
             state.copy(messages = trimmed)
         }
-        ask(text)
+        ask(text, photo)
     }
 
     fun apply(messageId: String, actionId: String) {
@@ -186,23 +250,24 @@ class AssistantViewModel @Inject constructor(
         }
     }
 
-    private fun errorText(error: Throwable): String = when {
-        error is HttpException && error.code() == 503 -> "The assistant isn't available on the server right now."
-        error is HttpException && error.code() == 429 -> "That's a lot of questions. Try again in a few minutes."
-        error is HttpException && error.code() == 401 -> "Please sign in again to use the assistant."
-        error is HttpException ->
-            serverMessage(error) ?: "Couldn't get an answer. Try again."
-        error is IOException -> "No connection. Check your internet and try again."
-        else -> "Couldn't get an answer. Try again."
-    }
-
-    private fun serverMessage(error: HttpException): String? {
-        val body = error.response()?.errorBody()?.string() ?: return null
-        return Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
-    }
-
     private companion object {
         const val TAG = "Assistant"
         const val MAX_HISTORY = 10
     }
+}
+
+/** What the person sees when a question fails. A slow reply isn't a lost connection. */
+internal fun assistantErrorText(error: Throwable): String = when {
+    error is HttpException && error.code() == 503 -> "The assistant isn't available on the server right now."
+    error is HttpException && error.code() == 429 -> "That's a lot of questions. Try again in a few minutes."
+    error is HttpException && error.code() == 401 -> "Please sign in again to use the assistant."
+    error is HttpException -> serverMessage(error) ?: "Couldn't get an answer. Try again."
+    error is SocketTimeoutException -> "That took too long. Try again."
+    error is IOException -> "No connection. Check your internet and try again."
+    else -> "Couldn't get an answer. Try again."
+}
+
+private fun serverMessage(error: HttpException): String? {
+    val body = error.response()?.errorBody()?.string() ?: return null
+    return Regex("\"message\"\\s*:\\s*\"([^\"]+)\"").find(body)?.groupValues?.get(1)
 }

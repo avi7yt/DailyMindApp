@@ -1,6 +1,25 @@
 package com.dailymind.app.feature.assistant
 
 import android.Manifest
+import android.graphics.BitmapFactory
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.core.content.FileProvider
+import com.composables.icons.lucide.Camera
+import com.composables.icons.lucide.ImageOff
+import com.composables.icons.lucide.ImagePlus
+import com.composables.icons.lucide.Images
+import com.dailymind.app.core.assistant.EncodedPhoto
+import com.dailymind.app.core.assistant.keptCapture
+import java.io.File
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -133,6 +152,11 @@ fun AssistantScreen(
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
     onDraftConsumed: () -> Unit = {},
+    /** Sends the composer text together with the attached photo. */
+    onSend: (String) -> Unit = onAsk,
+    onAttachPhoto: (uri: Uri, tempFile: File?) -> Unit = { _, _ -> },
+    onRemovePhoto: () -> Unit = {},
+    onPhotoErrorShown: () -> Unit = {},
     /** False while another tab is showing: talk mode stops. */
     isActive: Boolean = true
 ) {
@@ -195,10 +219,27 @@ fun AssistantScreen(
     }
     val listState = rememberLazyListState()
     val send = {
-        if (input.isNotBlank()) {
-            onAsk(input)
+        if (input.isNotBlank() || state.pendingPhoto != null) {
+            onSend(input)
             input = ""
         }
+    }
+
+    // Photo for the assistant: Android's photo picker and camera screens, so no permissions are needed.
+    // Saved across recreation: turning the phone in the camera app restarts this screen.
+    var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        uri?.let { onAttachPhoto(it, null) }
+    }
+    val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
+        val file = keptCapture(cameraPath, saved)
+        cameraPath = null
+        if (file != null) onAttachPhoto(Uri.fromFile(file), file)
+    }
+    val openCamera = {
+        val file = newCameraFile(context)
+        cameraPath = file.path
+        takePhoto.launch(FileProvider.getUriForFile(context, "${context.packageName}.photos", file))
     }
 
     // Keep the newest message in view.
@@ -248,7 +289,7 @@ fun AssistantScreen(
                     }
                     items(state.messages, key = { it.id }) { message ->
                         if (message.fromUser) {
-                            UserBubble(message.text)
+                            UserBubble(message.text, message.photo)
                         } else {
                             AssistantMessage(
                                 message = message,
@@ -286,6 +327,8 @@ fun AssistantScreen(
                         Lucide.MicOff,
                         onDismiss = { micRefused = false }
                     )
+                } else if (state.photoError != null) {
+                    NoticeBar(state.photoError, "OK", onPhotoErrorShown, Lucide.ImageOff)
                 } else {
                     talk?.notice?.let { NoticeBar(it, "OK", talk::clearNotice, Lucide.MicOff) }
                 }
@@ -299,7 +342,14 @@ fun AssistantScreen(
                     sending = state.isThinking,
                     onMic = onMic,
                     micActive = talk != null && talk.state != TalkState.Off,
-                    micLabel = talk?.let { talkMicLabel(it.state) } ?: "Talk"
+                    micLabel = talk?.let { talkMicLabel(it.state) } ?: "Talk",
+                    photo = state.pendingPhoto,
+                    preparingPhoto = state.preparingPhoto,
+                    onTakePhoto = openCamera,
+                    onChoosePhoto = {
+                        pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                    },
+                    onRemovePhoto = onRemovePhoto
                 )
             }
         }
@@ -317,7 +367,7 @@ private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, mod
         Text("Ask about your day", style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(DailyMindSpacing.xs))
         Text(
-            "Ask about your tasks and calendar, or paste a message to turn it into reminders. Changes wait for your OK.",
+            "Ask about your tasks and calendar, or paste a message or add a photo to turn it into reminders. Changes wait for your OK.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -347,9 +397,14 @@ private fun AssistantIntro(enabled: Boolean, onSuggestion: (String) -> Unit, mod
 }
 
 @Composable
-private fun UserBubble(text: String) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-        Surface(
+private fun UserBubble(text: String, photo: EncodedPhoto? = null) {
+    Column(
+        Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.End,
+        verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
+    ) {
+        if (photo != null) PhotoImage(photo, contentDescription = "Photo you sent", modifier = Modifier.widthIn(max = 220.dp).heightIn(max = 280.dp))
+        if (text.isNotBlank()) Surface(
             color = MaterialTheme.colorScheme.primary,
             contentColor = MaterialTheme.colorScheme.onPrimary,
             shape = RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp, bottomStart = 12.dp, bottomEnd = 4.dp),
@@ -511,73 +566,164 @@ private fun InputBar(
     sending: Boolean,
     onMic: (() -> Unit)? = null,
     micActive: Boolean = false,
-    micLabel: String = "Talk"
+    micLabel: String = "Talk",
+    photo: EncodedPhoto? = null,
+    preparingPhoto: Boolean = false,
+    onTakePhoto: (() -> Unit)? = null,
+    onChoosePhoto: (() -> Unit)? = null,
+    onRemovePhoto: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    var photoMenuOpen by remember { mutableStateOf(false) }
     Surface(color = MaterialTheme.colorScheme.background) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = DailyMindSpacing.md, vertical = DailyMindSpacing.xs),
-            verticalAlignment = Alignment.Bottom
+            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
         ) {
-            // Mic and Send sit inside the field: the mic while it is empty (or talk mode is on),
-            // Send once there is text, so the field keeps the full width.
-            val showMic = onMic != null && (value.isBlank() || micActive)
-            val showSend = value.isNotBlank() || onMic == null
-            OutlinedTextField(
-                value = value,
-                onValueChange = onValueChange,
-                placeholder = { Text("Ask, or paste a message…") },
-                // Paste a message, email or notice; the assistant turns it into tasks and events.
-                leadingIcon = if (value.isEmpty()) {
-                    {
-                        IconButton(onClick = { clipboardText(context)?.let { onValueChange(it) } }) {
-                            Icon(Lucide.ClipboardPaste, contentDescription = "Paste", modifier = Modifier.size(20.dp))
-                        }
-                    }
-                } else {
-                    null
-                },
-                trailingIcon = {
-                    Row(
-                        modifier = Modifier.padding(end = DailyMindSpacing.xs),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        if (showMic && onMic != null) {
-                            // Talk: tap to speak, tap again to stop. Off while a reply is on its way.
-                            if (micActive) {
-                                FilledTonalIconButton(onClick = onMic, shape = CircleShape, modifier = Modifier.size(40.dp)) {
-                                    Icon(Lucide.MicOff, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+            if (photo != null) PhotoChip(photo, onRemove = onRemovePhoto)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.Bottom
+            ) {
+                // Mic and Send sit inside the field: the mic while it is empty (or talk mode is on),
+                // Send once there is text, so the field keeps the full width.
+                val hasContent = value.isNotBlank() || photo != null
+                val showMic = onMic != null && (!hasContent || micActive)
+                val showSend = hasContent || onMic == null
+                OutlinedTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    placeholder = { Text(if (photo != null) "Add a note, or just send" else "Ask, or paste a message…") },
+                    // Paste a message, email or notice; the assistant turns it into tasks and events.
+                    // A photo of a list, notice or timetable; and Paste while the field is empty.
+                    leadingIcon = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (onTakePhoto != null && onChoosePhoto != null) {
+                                Box {
+                                    if (preparingPhoto) {
+                                        Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                                        }
+                                    } else {
+                                        IconButton(onClick = { photoMenuOpen = true }, enabled = !sending) {
+                                            Icon(Lucide.ImagePlus, contentDescription = "Add a photo", modifier = Modifier.size(20.dp))
+                                        }
+                                    }
+                                    DropdownMenu(expanded = photoMenuOpen, onDismissRequest = { photoMenuOpen = false }) {
+                                        DropdownMenuItem(
+                                            text = { Text("Take photo") },
+                                            leadingIcon = { Icon(Lucide.Camera, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                photoMenuOpen = false
+                                                onTakePhoto()
+                                            }
+                                        )
+                                        DropdownMenuItem(
+                                            text = { Text("Choose from gallery") },
+                                            leadingIcon = { Icon(Lucide.Images, contentDescription = null, modifier = Modifier.size(18.dp)) },
+                                            onClick = {
+                                                photoMenuOpen = false
+                                                onChoosePhoto()
+                                            }
+                                        )
+                                    }
                                 }
-                            } else {
-                                IconButton(onClick = onMic, enabled = !sending, modifier = Modifier.size(40.dp)) {
-                                    Icon(Lucide.Mic, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+                            }
+                            if (value.isEmpty() && photo == null) {
+                                IconButton(onClick = { clipboardText(context)?.let { onValueChange(it) } }) {
+                                    Icon(Lucide.ClipboardPaste, contentDescription = "Paste", modifier = Modifier.size(20.dp))
                                 }
                             }
                         }
-                        if (showSend) {
-                            FilledIconButton(
-                                onClick = onSend,
-                                enabled = value.isNotBlank() && !sending,
-                                shape = CircleShape,
-                                colors = IconButtonDefaults.filledIconButtonColors(),
-                                modifier = Modifier.size(40.dp)
-                            ) {
-                                Icon(Lucide.ArrowUp, contentDescription = "Send", modifier = Modifier.size(20.dp))
+                    },
+                    trailingIcon = {
+                        Row(
+                            modifier = Modifier.padding(end = DailyMindSpacing.xs),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (showMic && onMic != null) {
+                                // Talk: tap to speak, tap again to stop. Off while a reply is on its way.
+                                if (micActive) {
+                                    FilledTonalIconButton(onClick = onMic, shape = CircleShape, modifier = Modifier.size(40.dp)) {
+                                        Icon(Lucide.MicOff, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+                                    }
+                                } else {
+                                    IconButton(onClick = onMic, enabled = !sending, modifier = Modifier.size(40.dp)) {
+                                        Icon(Lucide.Mic, contentDescription = micLabel, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                            if (showSend) {
+                                FilledIconButton(
+                                    onClick = onSend,
+                                    enabled = hasContent && !sending && !preparingPhoto,
+                                    shape = CircleShape,
+                                    colors = IconButtonDefaults.filledIconButtonColors(),
+                                    modifier = Modifier.size(40.dp)
+                                ) {
+                                    Icon(Lucide.ArrowUp, contentDescription = "Send", modifier = Modifier.size(20.dp))
+                                }
                             }
                         }
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                shape = MaterialTheme.shapes.extraLarge,
-                colors = DailyMindFieldDefaults.outlinedColors(),
-                maxLines = 5,
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (!sending && value.isNotBlank()) onSend() })
-            )
+                    },
+                    modifier = Modifier.weight(1f),
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = DailyMindFieldDefaults.outlinedColors(),
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { if (!sending && !preparingPhoto && hasContent) onSend() })
+                )
+            }
         }
     }
+}
+
+/** The attached photo above the field, with a button to remove it. */
+@Composable
+private fun PhotoChip(photo: EncodedPhoto, onRemove: () -> Unit) {
+    Box {
+        PhotoImage(photo, contentDescription = "Attached photo", modifier = Modifier.size(56.dp), crop = true)
+        Surface(
+            onClick = onRemove,
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.inverseSurface,
+            contentColor = MaterialTheme.colorScheme.inverseOnSurface,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = 8.dp, y = (-8).dp)
+                .size(24.dp)
+                .semantics { contentDescription = "Remove photo" }
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(Lucide.X, contentDescription = null, modifier = Modifier.size(14.dp))
+            }
+        }
+    }
+}
+
+/** A sent or attached photo, decoded once from its JPEG bytes. */
+@Composable
+private fun PhotoImage(photo: EncodedPhoto, contentDescription: String, modifier: Modifier = Modifier, crop: Boolean = false) {
+    val bitmap = remember(photo) {
+        runCatching { BitmapFactory.decodeByteArray(photo.jpeg, 0, photo.jpeg.size)?.asImageBitmap() }.getOrNull()
+    } ?: return
+    Image(
+        bitmap = bitmap,
+        contentDescription = contentDescription,
+        contentScale = if (crop) ContentScale.Crop else ContentScale.Fit,
+        modifier = modifier
+            .clip(MaterialTheme.shapes.large)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+    )
+}
+
+/** A fresh file in the cache for the camera app to write into; shared through the FileProvider. */
+private fun newCameraFile(context: Context): File {
+    val dir = File(context.cacheDir, "photos").apply { mkdirs() }
+    dir.listFiles()?.forEach { it.delete() } // Leftovers from an interrupted capture.
+    return File(dir, "capture-${System.currentTimeMillis()}.jpg")
 }
 
 /** While talk mode listens: what it has heard so far, and Stop. */

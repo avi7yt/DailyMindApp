@@ -399,8 +399,14 @@ data class ChatTurnDto(val role: String, val text: String)
 data class AssistantAskRequest(
     val message: String,
     val history: List<ChatTurnDto>,
-    val timezone: String
+    val timezone: String,
+    /** A photo for the assistant to read; null for a plain question. */
+    val image: AssistantImageDto? = null
 )
+
+/** A shrunk JPEG, base64 without line breaks. */
+@Serializable
+data class AssistantImageDto(val mimeType: String, val data: String)
 
 @Serializable
 data class AssistantReplyDto(

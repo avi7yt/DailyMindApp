@@ -35,6 +35,8 @@ export function createApp() {
   // Forwarded email from the Cloudflare worker: signed, read as raw bytes, and outside the
   // per-IP rate limit (all worker traffic shares a few IPs). Must come before express.json.
   app.use(`${env.API_PREFIX}/inbound`, inboundRouter);
+  // A photo for the assistant (base64, up to 2 MB decoded) needs a bigger body; parsed bodies skip the global parser.
+  app.use(`${env.API_PREFIX}/assistant/ask`, express.json({ limit: '4mb' }));
   app.use(express.json({ limit: '1mb' }));
   app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 

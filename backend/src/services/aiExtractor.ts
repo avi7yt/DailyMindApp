@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { env } from '../config/env.js';
 import { logger } from '../config/logger.js';
 import { describeNow } from '../utils/timezone.js';
-import { callProvider, hasKey, ProviderError, type ProviderName } from './aiProviders.js';
+import { callProvider, hasKey, ProviderError, supportsImages, type ProviderName } from './aiProviders.js';
 
 /** One suggestion as the AI returns it: wall-clock date/time strings in the user's timezone. */
 export const extractedItemSchema = z.object({
@@ -72,6 +72,13 @@ export function providerChain(): ProviderName[] {
   if (env.AI_PROVIDER === 'disabled') return [];
   const order = [env.AI_PROVIDER, ...FREE_BACKUPS.filter((p) => p !== env.AI_PROVIDER)];
   return order.filter(hasKey);
+}
+
+/** Providers that can read a photo, in order. Claude joins as the backup whenever its key is set. */
+export function visionChain(): ProviderName[] {
+  const chain = providerChain().filter(supportsImages);
+  if (env.AI_PROVIDER !== 'disabled' && hasKey('anthropic') && !chain.includes('anthropic')) chain.push('anthropic');
+  return chain;
 }
 
 export function isAiEnabled(): boolean {
