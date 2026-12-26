@@ -1,16 +1,16 @@
 ---
 name: DailyMind
-description: Android assistant that turns pasted messages into tasks and events; shadcn/ui structure with an ink primary and postmark due dates.
+description: Android assistant that turns messages and photos into tasks and events; shadcn/ui structure with ink-tinted neutrals, an ink primary and postmark due dates.
 colors:
-  ink: "#1E2B5C"
+  ink: "#2F4494"
   on-ink: "#FFFFFF"
   ink-tint: "#EEF1F8"
-  muted: "#F1F5F9"
+  muted: "#F2F4F9"
   page: "#FFFFFF"
   card: "#FFFFFF"
   text: "#0F172A"
-  ink-muted: "#56637A"
-  hairline: "#E2E8F0"
+  ink-muted: "#55627C"
+  hairline: "#E1E5EF"
   outline: "#8593A8"
   postbox-red: "#C8102E"
   postbox-red-container: "#FBE3E6"
@@ -23,10 +23,10 @@ colors:
   ink-tint-dark: "#1E2A47"
   muted-dark: "#1A2336"
   page-dark: "#090E1A"
-  card-dark: "#0F1626"
+  card-dark: "#131C31"
   text-dark: "#F8FAFC"
   ink-muted-dark: "#9AA8BD"
-  hairline-dark: "#232E44"
+  hairline-dark: "#2A3650"
   outline-dark: "#66758F"
   postbox-red-dark: "#FF8A8F"
   postbox-red-container-dark: "#5A1320"
@@ -158,7 +158,7 @@ Source of truth is the Kotlin: `designsystem/theme/{Color,Type,Shape,Theme}.kt`,
 
 ## Overview
 
-shadcn/ui structure, built with Jetpack Compose and Material 3: a plain page, bordered cards, outlined controls, Slate neutrals and one solid primary. Two things are DailyMind's own: the ink primary, and the postmark that stamps due dates and start times. (Replaces the "Inland Letter" blue shell, 2026-12-22.)
+shadcn/ui structure, built with Jetpack Compose and Material 3: a plain page, bordered cards, outlined controls, neutrals tinted faintly toward the ink, and one solid primary. Two things are DailyMind's own: the ink primary, and the postmark that stamps due dates and start times. The feeling is calm and in control. (Replaces the "Inland Letter" blue shell, 2026-12-22. Ink brightened from #1E2B5C so it reads as navy beside the text, and Slate neutrals tinted, 2026-12-27.)
 
 ## Colors
 
@@ -167,17 +167,20 @@ Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components
 | shadcn role | Compose role | Light | Dark |
 |---|---|---|---|
 | background | `background`, `surface` | #FFFFFF | #090E1A |
-| card | `DailyMindTheme.colors.cardSurface` | #FFFFFF | #0F1626 |
-| muted | `surfaceContainer` | #F1F5F9 | #1A2336 |
-| popover (dialogs) | `surfaceContainerHigh` | #FFFFFF | #131B2D |
-| border | `outlineVariant`, `cardBorder` | #E2E8F0 | #232E44 |
+| card | `DailyMindTheme.colors.cardSurface` | #FFFFFF | #131C31 |
+| muted | `surfaceContainer` | #F2F4F9 | #1A2336 |
+| popover (dialogs) | `surfaceContainerHigh` | #FFFFFF | #172036 |
+| border | `outlineVariant`, `cardBorder` | #E1E5EF | #2A3650 |
 | input border | `outline` at 55% | #8593A8 | #66758F |
 | foreground | `onSurface` | #0F172A | #F8FAFC |
-| muted-foreground | `onSurfaceVariant` | #56637A | #9AA8BD |
-| primary | `primary` | #1E2B5C | #C9D8F0 |
+| muted-foreground | `onSurfaceVariant` | #55627C | #9AA8BD |
+| primary | `primary` | #2F4494 | #C9D8F0 |
 
 - **Post-box red** (`tertiary`): only a task that is overdue or Urgent. Failures and destructive actions use `error`.
 - Status colours (success, warning, info) come from `DailyMindTheme.colors`.
+- **Green for a finished day**: success marks progress worth noticing (a completed day on Today's progress card, a running streak), alongside its status use. Never decoration.
+- **Sign-in exception**: the sign-in screen's top sheet is `primaryContainer` (letter blue), the one full-width tinted surface in the app. It frames the example reminder; keep it there only.
+- The app icon and splash mark still use the earlier ink #1E2B5C.
 
 ## Typography
 
@@ -210,7 +213,8 @@ Flat: 1dp borders, no card shadow. Two raised elements: the floating tab bar (6d
 - **Inputs**: `OutlinedTextField` with `DailyMindFieldDefaults.outlinedColors()`; search is `DailyMindSearchField`.
 - **DailyMindEmptyState**: `DailyMindIconTile`, title, one sentence, optional outline action. A filtered list with no results offers to clear the filter.
 - **FloatingTabBar**: a rounded pill (64dp, max 480dp wide) floating 12dp above the system bar, card colour, hairline border, soft neutral shadow. An ink pill sits under the selected tab and follows the swipe finger exactly; on a jump (tapping a far tab, Back to Today) it springs there instead, and a new drag interrupts the spring. Labels are drawn twice, white ones clipped to the pill, and the pill position is read only in layout and draw, so swiping never recomposes the bar. Hidden on pushed screens and while the keyboard is open.
-- **This week** (Today): one card with Done, On time, Day streak and Overdue, a seven-day strip of finished tasks (today in ink), and a plain comparison with the week before. Tapping it opens Work.
+- **Today progress card** (Today, under the date): "3 of 5 done today" with an 8dp bar, then "4-day streak · best 9". Never "0 of N": a fresh day reads "5 to go today"; a broken streak reads "Start a new streak". The bar turns green when the day is done; the streak line is green while a streak runs. Hidden when nothing is due, done or running. Tapping it opens Profile.
+- **Your stats** (Profile): tasks done over 7 or 30 days with a daily chart, on time, streak and overdue, status mix and top categories. Today has no quick-action buttons; creating lives in Assistant, Work and Calendar.
 - **Calendar**: selected day is an ink tile, today a muted tile, up to three event marks. Search shows in List view.
 
 ## Motion

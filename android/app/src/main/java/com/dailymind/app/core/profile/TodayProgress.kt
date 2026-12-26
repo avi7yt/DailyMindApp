@@ -24,6 +24,9 @@ data class TodayProgress(
             else -> "$doneToday of $total done today"
         }
 
+    /** Every task for today is done: the one moment the card turns green. */
+    val allDone: Boolean get() = total > 0 && doneToday == total
+
     val fraction: Float get() = if (total == 0) 0f else doneToday.toFloat() / total
 
     val streakLine: String

@@ -264,14 +264,18 @@ private fun TodayProgressCard(progress: TodayProgress, onClick: () -> Unit) {
                             .fillMaxWidth(progress.fraction.coerceIn(0f, 1f))
                             .fillMaxHeight()
                             .clip(RoundedCornerShape(4.dp))
-                            .background(MaterialTheme.colorScheme.primary)
+                            .background(
+                                if (progress.allDone) DailyMindTheme.colors.success
+                                else MaterialTheme.colorScheme.primary
+                            )
                     )
                 }
             }
             Text(
                 progress.streakLine,
                 style = MaterialTheme.typography.bodyMedium.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = if (progress.streak > 0) DailyMindTheme.colors.success
+                else MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

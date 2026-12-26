@@ -37,6 +37,7 @@ class TodayProgressTest {
         assertEquals(2, p.doneToday)
         assertEquals(4, p.total)
         assertEquals("2 of 4 done today", p.headline)
+        assertFalse(p.allDone)
         assertEquals(0.5f, p.fraction)
         assertEquals("2-day streak · best 2", p.streakLine)
     }
@@ -55,6 +56,7 @@ class TodayProgressTest {
         val p = TodayProgressCalculator.compute(listOf(task(due = at(21, 9), completed = at(21, 9))), now)
         assertEquals("All 1 done today", p.headline)
         assertEquals(1f, p.fraction)
+        assertTrue(p.allDone)
     }
 
     @Test
@@ -63,6 +65,7 @@ class TodayProgressTest {
         assertTrue(p.visible)
         assertEquals(null, p.headline)
         assertEquals("1-day streak · best 1", p.streakLine)
+        assertFalse(p.allDone)
     }
 
     @Test

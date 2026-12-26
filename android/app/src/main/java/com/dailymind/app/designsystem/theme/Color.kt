@@ -3,7 +3,8 @@ package com.dailymind.app.designsystem.theme
 import androidx.compose.ui.graphics.Color
 
 /*
- * DailyMind palette: shadcn/ui structure (Slate neutrals) with DailyMind's own ink as primary.
+ * DailyMind palette: shadcn/ui structure, neutrals tinted faintly toward DailyMind's ink primary.
+ * Ink is bright enough to read as navy next to the near-black text; green marks a finished day.
  *
  * Primitives live here; screens read them through MaterialTheme.colorScheme or DailyMindTheme.colors.
  *   background -> surface            card   -> surfaceContainerLowest / cardSurface
@@ -13,14 +14,14 @@ import androidx.compose.ui.graphics.Color
  */
 
 // ---------- Light ----------
-val InkLight = Color(0xFF1E2B5C)
+val InkLight = Color(0xFF2F4494)
 val OnInkLight = Color(0xFFFFFFFF)
 val LetterBlueLight = Color(0xFFEEF1F8)
-val OnLetterBlueLight = Color(0xFF1E2B5C)
+val OnLetterBlueLight = Color(0xFF2F4494)
 
 val InkSecondaryLight = Color(0xFF475569)
 val OnInkSecondaryLight = Color(0xFFFFFFFF)
-val InkSecondaryContainerLight = Color(0xFFF1F5F9)
+val InkSecondaryContainerLight = Color(0xFFF2F4F9)
 val OnInkSecondaryContainerLight = Color(0xFF0F172A)
 
 val PostboxRedLight = Color(0xFFC8102E)
@@ -32,15 +33,15 @@ val LightBackground = Color(0xFFFFFFFF)
 val LightOnBackground = Color(0xFF0F172A)
 val LightSurface = Color(0xFFFFFFFF)
 val LightOnSurface = Color(0xFF0F172A)
-val LightSurfaceVariant = Color(0xFFF1F5F9)
-val LightOnSurfaceVariant = Color(0xFF56637A)
+val LightSurfaceVariant = Color(0xFFF2F4F9)
+val LightOnSurfaceVariant = Color(0xFF55627C)
 val LightSurfaceContainerLowest = Color(0xFFFFFFFF)
 val LightSurfaceContainerLow = Color(0xFFFFFFFF)
-val LightSurfaceContainer = Color(0xFFF1F5F9)
+val LightSurfaceContainer = Color(0xFFF2F4F9)
 val LightSurfaceContainerHigh = Color(0xFFFFFFFF)
-val LightSurfaceContainerHighest = Color(0xFFE2E8F0)
+val LightSurfaceContainerHighest = Color(0xFFE1E5EF)
 val LightOutline = Color(0xFF8593A8)
-val LightOutlineVariant = Color(0xFFE2E8F0)
+val LightOutlineVariant = Color(0xFFE1E5EF)
 val LightInverseSurface = Color(0xFF0F172A)
 val LightInverseOnSurface = Color(0xFFF8FAFC)
 val LightInversePrimary = Color(0xFFC9D8F0)
@@ -73,15 +74,15 @@ val DarkOnSurface = Color(0xFFF8FAFC)
 val DarkSurfaceVariant = Color(0xFF1A2336)
 val DarkOnSurfaceVariant = Color(0xFF9AA8BD)
 val DarkSurfaceContainerLowest = Color(0xFF0F1626)
-val DarkSurfaceContainerLow = Color(0xFF0F1626)
+val DarkSurfaceContainerLow = Color(0xFF131C31)
 val DarkSurfaceContainer = Color(0xFF1A2336)
-val DarkSurfaceContainerHigh = Color(0xFF131B2D)
+val DarkSurfaceContainerHigh = Color(0xFF172036)
 val DarkSurfaceContainerHighest = Color(0xFF2A364D)
 val DarkOutline = Color(0xFF66758F)
-val DarkOutlineVariant = Color(0xFF232E44)
+val DarkOutlineVariant = Color(0xFF2A3650)
 val DarkInverseSurface = Color(0xFFF8FAFC)
 val DarkInverseOnSurface = Color(0xFF0F172A)
-val DarkInversePrimary = Color(0xFF1E2B5C)
+val DarkInversePrimary = Color(0xFF2F4494)
 
 val ErrorDark = Color(0xFFFFB4AB)
 val OnErrorDark = Color(0xFF690005)
