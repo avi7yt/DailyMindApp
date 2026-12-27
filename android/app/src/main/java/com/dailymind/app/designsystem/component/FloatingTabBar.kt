@@ -1,5 +1,9 @@
 package com.dailymind.app.designsystem.component
 
+import com.composables.icons.lucide.Plus
+import com.composables.icons.lucide.Lucide
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,6 +71,27 @@ val LocalBottomBarInset = compositionLocalOf { 0.dp }
 /** One tab in [FloatingTabBar]. */
 data class FloatingTab(val label: String, val icon: ImageVector)
 
+/**
+ * The round ink + beside the tab bar: opens the Add sheet. Same height as the bar.
+ */
+@Composable
+fun AddButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .size(FloatingTabBarHeight)
+            .semantics { contentDescription = "Add" },
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
+        shadowElevation = 6.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(26.dp))
+        }
+    }
+}
+
 /** Height of the bar itself; screens reserve this plus [FloatingTabBarMargin] and the nav-bar inset. */
 val FloatingTabBarHeight = 64.dp
 val FloatingTabBarMargin = 12.dp
@@ -109,7 +134,7 @@ fun FloatingTabBar(
 
     Surface(
         modifier = modifier
-            .widthIn(max = 480.dp)
+            .widthIn(max = 420.dp)
             .fillMaxWidth()
             .height(FloatingTabBarHeight),
         shape = CircleShape,
@@ -139,6 +164,7 @@ fun FloatingTabBar(
                 modifier = Modifier.fillMaxSize().selectableGroup(),
                 itemModifier = { index ->
                     Modifier
+                        .semantics { contentDescription = tabs[index].label }
                         .clip(CircleShape)
                         .selectable(
                             selected = index == selectedIndex,
@@ -185,20 +211,12 @@ private fun TabLabels(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
+                // Icons only; the label is the tab's spoken name.
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = null,
                     tint = color,
-                    modifier = Modifier.size(20.dp)
-                )
-                Text(
-                    text = tab.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = color,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp, start = 2.dp, end = 2.dp)
+                    modifier = Modifier.size(22.dp)
                 )
             }
         }

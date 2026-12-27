@@ -1,5 +1,7 @@
 package com.dailymind.app.feature.calendar
 
+import com.dailymind.app.designsystem.component.CategoryCircle
+import com.dailymind.app.designsystem.component.colourCardColors
 import androidx.compose.ui.draw.alpha
 import com.dailymind.app.designsystem.component.CategoryDot
 import com.dailymind.app.designsystem.component.CategoryTile
@@ -197,7 +199,7 @@ fun CalendarScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 840.dp)
-                    .padding(top = DailyMindSpacing.xs, bottom = 96.dp + LocalBottomBarInset.current),
+                    .padding(top = DailyMindSpacing.xs, bottom = DailyMindSpacing.lg + LocalBottomBarInset.current),
                 verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
             ) {
                 DailyMindTabs(
@@ -308,12 +310,14 @@ fun CalendarScreen(
                             )
                         }
                         if (uiState.events.isNotEmpty()) {
-                            DailyMindListCard(uiState.events) { relation ->
-                                EventSlip(
-                                    relation = relation,
-                                    timezone = uiState.timezone,
-                                    onClick = { viewingEventId = relation.event.id }
-                                )
+                            Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) {
+                                uiState.events.forEach { relation ->
+                                    EventSlip(
+                                        relation = relation,
+                                        timezone = uiState.timezone,
+                                        onClick = { viewingEventId = relation.event.id }
+                                    )
+                                }
                             }
                         }
                         if (uiState.dayTasks.isNotEmpty()) {
@@ -388,19 +392,6 @@ fun CalendarScreen(
             }
         }
 
-        FloatingActionButton(
-            onClick = { showCreateSheet = true },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = MaterialTheme.shapes.large,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(DailyMindSpacing.md)
-                .padding(bottom = LocalBottomBarInset.current)
-        ) {
-            Icon(Lucide.Plus, contentDescription = "Create event")
-        }
     }
 
     if (showAddCategoryDialog) {
@@ -814,7 +805,7 @@ private fun weekRangeLabel(weekStart: LocalDate): String {
     }
 }
 
-/** An event row: title, one meta line, and its start time stamped as a postmark. */
+/** An event as a colour card: title, one meta line, and its start time stamped as a postmark. */
 @Composable
 private fun EventSlip(
     relation: EventWithReminders,
@@ -839,25 +830,30 @@ private fun EventSlip(
         relation.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" }
     ).joinToString(" · ")
 
+    val colors = colourCardColors(event.categoryName)
+    val textAlpha = if (cancelled || done) 0.6f else 1f
     Surface(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
-        color = Color.Transparent
+        shape = MaterialTheme.shapes.medium,
+        color = colors.container,
+        border = if (colors.plain) DailyMindTheme.cardBorder else null
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = DailyMindSpacing.md, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+                .heightIn(min = 72.dp)
+                .padding(start = DailyMindSpacing.sm, end = DailyMindSpacing.sm, top = DailyMindSpacing.sm, bottom = DailyMindSpacing.sm),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
-            CategoryTile(event.categoryName, modifier = Modifier.alpha(if (cancelled || done) 0.5f else 1f))
+            CategoryCircle(event.categoryName, colors = colors, modifier = Modifier.alpha(if (cancelled || done) 0.5f else 1f))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = event.title,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (cancelled || done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.content.copy(alpha = textAlpha),
                     textDecoration = if (cancelled) TextDecoration.LineThrough else null,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
@@ -876,7 +872,7 @@ private fun EventSlip(
                     Text(
                         text = meta,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = colors.meta,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -885,11 +881,11 @@ private fun EventSlip(
                     Text(
                         text = "Not synced yet",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.meta
                     )
                 }
             }
-            Postmark(epochMs = event.startsAtEpochMs, zone = zone, dateOnly = event.isAllDay)
+            Postmark(epochMs = event.startsAtEpochMs, zone = zone, dateOnly = event.isAllDay, color = colors.content)
         }
     }
 }

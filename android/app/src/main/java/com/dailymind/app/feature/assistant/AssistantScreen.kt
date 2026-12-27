@@ -156,7 +156,10 @@ fun AssistantScreen(
     onRemovePhoto: () -> Unit = {},
     onPhotoErrorShown: () -> Unit = {},
     /** False while another tab is showing: talk mode stops. */
-    isActive: Boolean = true
+    isActive: Boolean = true,
+    /** Set by the + button's Add a photo: open the photo picker once this screen shows. */
+    openPhotoPickerOnEntry: Boolean = false,
+    onPhotoPickerOpened: () -> Unit = {}
 ) {
     var input by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -228,6 +231,12 @@ fun AssistantScreen(
     var cameraPath by rememberSaveable { mutableStateOf<String?>(null) }
     val pickPhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         uri?.let { onAttachPhoto(it, null) }
+    }
+    LaunchedEffect(openPhotoPickerOnEntry, isActive) {
+        if (openPhotoPickerOnEntry && isActive) {
+            onPhotoPickerOpened()
+            pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        }
     }
     val takePhoto = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { saved ->
         val file = keptCapture(cameraPath, saved)

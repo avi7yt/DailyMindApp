@@ -1,5 +1,8 @@
 package com.dailymind.app.navigation
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import com.dailymind.app.designsystem.component.AddButton
 import com.dailymind.app.feature.profile.GmailCallbacks
 import com.dailymind.app.feature.profile.NotionCallbacks
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -190,6 +193,9 @@ fun DailyMindAppShell(
 
     var pendingOpenWorkCreate by remember { mutableStateOf(false) }
     var pendingOpenCalendarCreate by remember { mutableStateOf(false) }
+    var pendingAssistantPhoto by remember { mutableStateOf(false) }
+    var showAddSheet by remember { mutableStateOf(false) }
+    val context = LocalContext.current
 
     /** Close any pushed screen, then show [tab]: a neighbour slides over, a far tab is shown at once. */
     val selectTab: (TopLevelDestination) -> Unit = { tab ->
@@ -289,7 +295,9 @@ fun DailyMindAppShell(
                                         onPlanDayClick = { summary -> sharedTextBus.share(planDayPrompt(summary)) },
                                         onOpenWorkClick = { selectTab(TopLevelDestination.WORK) },
                                         onOpenInboxClick = { selectTab(TopLevelDestination.INBOX) },
-                                        onOpenProfileClick = openProfile
+                                        onOpenProfileClick = openProfile,
+                                        onSelectDay = dashboardViewModel::selectDay,
+                                        onShowToday = dashboardViewModel::showToday
                                     )
                                 }
                             }
@@ -409,6 +417,8 @@ fun DailyMindAppShell(
                                         onAttachPhoto = assistantViewModel::attachPhoto,
                                         onRemovePhoto = assistantViewModel::removePhoto,
                                         onPhotoErrorShown = assistantViewModel::clearPhotoError,
+                                        openPhotoPickerOnEntry = pendingAssistantPhoto,
+                                        onPhotoPickerOpened = { pendingAssistantPhoto = false },
                                         isActive = onTabs && pagerState.currentPage == TopLevelDestination.ASSISTANT.ordinal
                                     )
                                 }
@@ -583,11 +593,49 @@ fun DailyMindAppShell(
                 .windowInsetsPadding(WindowInsets.navigationBars)
                 .padding(horizontal = 16.dp, vertical = FloatingTabBarMargin)
         ) {
-            FloatingTabBar(
-                tabs = tabs.map { FloatingTab(stringResource(it.labelRes), it.icon) },
-                // The bar reads the pager itself, in layout/draw only, so swipes never recompose the shell.
-                pagerState = pagerState,
-                onTabSelected = { selectTab(tabs[it]) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FloatingTabBar(
+                    tabs = tabs.map { FloatingTab(stringResource(it.labelRes), it.icon) },
+                    // The bar reads the pager itself, in layout/draw only, so swipes never recompose the shell.
+                    pagerState = pagerState,
+                    onTabSelected = { selectTab(tabs[it]) },
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                AddButton(onClick = { showAddSheet = true })
+            }
+        }
+
+        if (showAddSheet) {
+            AddSheet(
+                choices = AddChoice.orderFor(onCalendar = pagerState.currentPage == TopLevelDestination.CALENDAR.ordinal),
+                onDismiss = { showAddSheet = false },
+                onChoose = { choice ->
+                    showAddSheet = false
+                    when (choice) {
+                        AddChoice.TASK -> {
+                            pendingOpenWorkCreate = true
+                            selectTab(TopLevelDestination.WORK)
+                        }
+                        AddChoice.EVENT -> {
+                            pendingOpenCalendarCreate = true
+                            selectTab(TopLevelDestination.CALENDAR)
+                        }
+                        AddChoice.PASTE -> {
+                            val clipboard = context.getSystemService(android.content.ClipboardManager::class.java)
+                            val text = clipboard?.primaryClip?.takeIf { it.itemCount > 0 }
+                                ?.getItemAt(0)?.coerceToText(context)?.toString()?.trim().orEmpty()
+                            if (text.isNotEmpty()) sharedTextBus.share(text)
+                            else {
+                                Toast.makeText(context, "Copy a message first, then tap Paste a message", Toast.LENGTH_SHORT).show()
+                                selectTab(TopLevelDestination.ASSISTANT)
+                            }
+                        }
+                        AddChoice.PHOTO -> {
+                            pendingAssistantPhoto = true
+                            selectTab(TopLevelDestination.ASSISTANT)
+                        }
+                    }
+                }
             )
         }
     }

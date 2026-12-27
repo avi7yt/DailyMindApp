@@ -1,5 +1,12 @@
 package com.dailymind.app.feature.work
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.material3.CheckboxDefaults
+import com.dailymind.app.designsystem.component.CategoryCircle
+import com.dailymind.app.designsystem.component.colourCardColors
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -247,7 +254,8 @@ fun WorkScreen(
                 }
 
                 if (uiState.tasks.isNotEmpty()) {
-                    DailyMindListCard(uiState.tasks) { relation ->
+                    // Each task is its own colour card.
+                    Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)) { uiState.tasks.forEach { relation ->
                         TaskSlip(
                             relation = relation,
                             timezone = uiState.timezone,
@@ -256,7 +264,7 @@ fun WorkScreen(
                             onSetStatus = { onSetTaskStatus(relation.task, it) },
                             onClick = { editingTaskId = relation.task.id }
                         )
-                    }
+                    } }
                 } else if (uiState.demoItems.isNotEmpty()) {
                     DailyMindCard {
                         uiState.demoItems.forEachIndexed { index, item ->
@@ -324,23 +332,10 @@ fun WorkScreen(
                     )
                 }
 
-                Spacer(Modifier.height(76.dp + LocalBottomBarInset.current))
+                Spacer(Modifier.height(DailyMindSpacing.md + LocalBottomBarInset.current))
             }
         }
 
-        FloatingActionButton(
-            onClick = { showCreateSheet = true },
-            containerColor = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shape = MaterialTheme.shapes.large,
-            elevation = FloatingActionButtonDefaults.elevation(defaultElevation = 2.dp, pressedElevation = 1.dp),
-            modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(DailyMindSpacing.md)
-                .padding(bottom = LocalBottomBarInset.current)
-        ) {
-            Icon(Lucide.Plus, contentDescription = "Create task")
-        }
     }
 
     if (showCreateSheet) {
@@ -397,7 +392,8 @@ fun WorkScreen(
 }
 
 /**
- * A task row: checkbox, title, a colored status badge with one meta line, and the due time as a postmark.
+ * A task as a colour card in its category's colour: checkbox, category circle, title, a status
+ * badge with one meta line, and the due time as a postmark in the card's ink.
  * Long press opens a quick status menu; tap opens the editor.
  */
 @Composable
@@ -445,9 +441,17 @@ private fun TaskSlip(
         relation.reminders.size.takeIf { it > 0 }?.let { if (it == 1) "1 reminder" else "$it reminders" }
     ).joinToString(" · ")
 
+    val colors = colourCardColors(task.category)
+    val textAlpha = if (status.isOpen) 1f else 0.6f
     Box(
         modifier = Modifier
             .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(colors.container)
+            .then(
+                if (colors.plain) Modifier.border(1.dp, DailyMindTheme.colors.cardBorder, MaterialTheme.shapes.medium)
+                else Modifier
+            )
             .combinedClickable(
                 onClick = onClick,
                 onLongClickLabel = "Change status",
@@ -460,8 +464,8 @@ private fun TaskSlip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(start = 4.dp, end = DailyMindSpacing.sm, top = 10.dp, bottom = 10.dp),
+                .heightIn(min = 72.dp)
+                .padding(start = 4.dp, end = DailyMindSpacing.sm, top = DailyMindSpacing.sm, bottom = DailyMindSpacing.sm),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Checkbox(
@@ -469,11 +473,17 @@ private fun TaskSlip(
                 onCheckedChange = {
                     if (!isDone) haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
                     onToggleComplete()
-                }
+                },
+                colors = if (colors.plain) CheckboxDefaults.colors() else CheckboxDefaults.colors(
+                    checkedColor = colors.content,
+                    uncheckedColor = colors.content,
+                    checkmarkColor = colors.container
+                )
             )
             // Finished and cancelled tasks keep their colour, faded, so the list stays readable.
-            CategoryTile(
+            CategoryCircle(
                 task.category,
+                colors = colors,
                 modifier = Modifier.graphicsLayer {
                     scaleX = tileScale.value
                     scaleY = tileScale.value
@@ -490,7 +500,8 @@ private fun TaskSlip(
                     style = MaterialTheme.typography.bodyLarge.copy(
                         textDecoration = if (isDone || isCancelled) TextDecoration.LineThrough else TextDecoration.None
                     ),
-                    color = if (status.isOpen) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.SemiBold,
+                    color = colors.content.copy(alpha = textAlpha),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -503,7 +514,7 @@ private fun TaskSlip(
                         Text(
                             text = meta,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.meta,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -513,13 +524,13 @@ private fun TaskSlip(
                     Text(
                         text = "Not synced yet",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = colors.meta
                     )
                 }
             }
             if (status.isOpen && task.dueAtEpochMs != null) {
                 Spacer(Modifier.width(DailyMindSpacing.sm))
-                Postmark(epochMs = task.dueAtEpochMs, urgent = urgent, zone = zone)
+                Postmark(epochMs = task.dueAtEpochMs, urgent = urgent, zone = zone, color = colors.content)
             }
         }
 

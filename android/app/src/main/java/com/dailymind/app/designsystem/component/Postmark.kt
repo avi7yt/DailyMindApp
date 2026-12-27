@@ -10,6 +10,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -40,7 +41,9 @@ fun Postmark(
     modifier: Modifier = Modifier,
     urgent: Boolean = false,
     zone: ZoneId = ZoneId.systemDefault(),
-    dateOnly: Boolean = DueLabels.isDateOnly(epochMs, zone)
+    dateOnly: Boolean = DueLabels.isDateOnly(epochMs, zone),
+    /** The stamp's ink when not urgent; a colour card passes its own text colour. */
+    color: Color = Color.Unspecified
 ) {
     val time = Instant.ofEpochMilli(epochMs).atZone(zone)
     val dateText = DateFormat.format(time).uppercase(Locale.ENGLISH)
@@ -50,7 +53,11 @@ fun Postmark(
         use24h -> Time24.format(time)
         else -> Time12.format(time).uppercase(Locale.ENGLISH)
     }
-    val ink = if (urgent) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary
+    val ink = when {
+        urgent -> MaterialTheme.colorScheme.tertiary
+        color != Color.Unspecified -> color
+        else -> MaterialTheme.colorScheme.primary
+    }
     val spoken = buildString {
         append(if (urgent) "Urgent, due " else "Due ")
         append(SpokenDate.format(time))

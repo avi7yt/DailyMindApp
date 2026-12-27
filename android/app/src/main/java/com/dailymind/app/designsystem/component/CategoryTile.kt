@@ -13,6 +13,7 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -156,14 +157,20 @@ fun CategoryTile(category: String?, modifier: Modifier = Modifier, size: Dp = 36
             .background(tone.container),
         contentAlignment = Alignment.Center
     ) {
-        when (val glyph = categoryGlyph(category)) {
-            is CategoryGlyph.Icon -> Icon(glyph.icon.vector(), contentDescription = null, tint = tone.content, modifier = Modifier.size(18.dp))
-            is CategoryGlyph.Letter -> Text(
-                glyph.letter,
-                style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
-                color = tone.content
-            )
-        }
+        CategoryGlyphContent(category, tone.content)
+    }
+}
+
+/** The category's icon or letter in [tint]. */
+@Composable
+fun CategoryGlyphContent(category: String?, tint: Color) {
+    when (val glyph = categoryGlyph(category)) {
+        is CategoryGlyph.Icon -> Icon(glyph.icon.vector(), contentDescription = null, tint = tint, modifier = Modifier.size(18.dp))
+        is CategoryGlyph.Letter -> Text(
+            glyph.letter,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 15.sp),
+            color = tint
+        )
     }
 }
 

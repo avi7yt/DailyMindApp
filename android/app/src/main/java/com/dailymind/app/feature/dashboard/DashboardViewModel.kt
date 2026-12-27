@@ -93,7 +93,13 @@ data class DashboardUiState(
     val integrations: List<IntegrationItem> = emptyList(),
     /** At most a few things that need attention now: email deadlines, urgent Notion tasks, fresh important email. */
     val important: List<ImportantItem> = emptyList(),
-    val today: LocalDate = LocalDate.now()
+    val today: LocalDate = LocalDate.now(),
+    /** The big heading: "3 tasks left today". */
+    val heading: String = "",
+    /** This week, Monday first, for the strip under the heading. */
+    val week: List<WeekStripDay> = emptyList(),
+    /** Set when the user picked another day on the strip; Today then shows that day's items. */
+    val selectedDay: SelectedDayItems? = null
 ) {
     val role: UserRole get() = configuration.role
 
@@ -118,6 +124,15 @@ data class DashboardUiState(
         get() = priorities.isNotEmpty() || todaySchedule.isNotEmpty() || recentInformation.isNotEmpty() || important.isNotEmpty()
 }
 
+/** Another day's tasks and events, picked on the week strip. */
+data class SelectedDayItems(
+    val date: LocalDate,
+    /** "Tomorrow", "Yesterday" or "Sunday 3 January". */
+    val title: String,
+    val tasks: List<WorkItem>,
+    val events: List<CalendarScheduleItem>
+)
+
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
     preferencesRepository: AppPreferencesRepository,
@@ -127,15 +142,17 @@ class DashboardViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val isRefreshing = MutableStateFlow(false)
+    /** The day picked on the week strip; null is today. */
+    private val selectedDate = MutableStateFlow<LocalDate?>(null)
 
     val uiState: StateFlow<DashboardUiState> = combine(
         preferencesRepository.preferencesFlow,
         productivityRepository.observeTasks(),
         productivityRepository.observeEvents(),
         demoModeController.isEnabled,
-        combine(isRefreshing, inboxRepository.items) { refreshing, inbox -> refreshing to inbox }
-    ) { preferences, tasks, events, isDemo, (refreshing, inbox) ->
-        val state = buildUiState(preferences, tasks, events, isDemo, refreshing)
+        combine(isRefreshing, inboxRepository.items, selectedDate) { refreshing, inbox, day -> Triple(refreshing, inbox, day) }
+    ) { preferences, tasks, events, isDemo, (refreshing, inbox, day) ->
+        val state = buildUiState(preferences, tasks, events, isDemo, refreshing, day)
         if (state.isShowingDemoData) state
         else state.copy(important = ImportantPicker.pick(state.priorities, inbox, System.currentTimeMillis()))
     }.stateIn(
@@ -161,6 +178,15 @@ class DashboardViewModel @Inject constructor(
         if (productivityRepository.hasBackendSession()) runCatching { inboxRepository.list() }
     }
 
+    /** Shows [date]'s items on Today; picking today goes back to the normal view. */
+    fun selectDay(date: LocalDate) {
+        selectedDate.value = date
+    }
+
+    fun showToday() {
+        selectedDate.value = null
+    }
+
     fun refreshDashboard() {
         viewModelScope.launch {
             isRefreshing.value = true
@@ -180,7 +206,8 @@ class DashboardViewModel @Inject constructor(
         tasks: List<TaskWithRelations>,
         events: List<EventWithReminders>,
         isDemoMode: Boolean,
-        refreshing: Boolean
+        refreshing: Boolean,
+        pickedDay: LocalDate? = null
     ): DashboardUiState {
         val zone = runCatching { ZoneId.of(preferences.timezone.ifBlank { "Asia/Kolkata" }) }
             .getOrElse { ZoneId.of("Asia/Kolkata") }
@@ -190,6 +217,12 @@ class DashboardViewModel @Inject constructor(
         val role = preferences.role
         val configuration = preferences.dashboardConfiguration
 
+        val progress = TodayProgressCalculator.compute(tasks.map { it.task }, now)
+        val counts = TodayWeek.itemCounts(tasks.map { it.task }, events.map { it.event }, zone)
+        val eventsToday = events.count { rel ->
+            rel.event.status != EventStatusEntity.CANCELLED && today in TodayWeek.eventDays(rel.event, zone)
+        }
+        val shownDay = pickedDay?.takeIf { it != today }
         val base = DashboardUiState(
             isRefreshing = refreshing,
             greeting = greetingForHour(now.hour),
@@ -203,7 +236,10 @@ class DashboardViewModel @Inject constructor(
             institution = preferences.institution,
             configuration = configuration,
             isDemoModeEnabled = isDemoMode,
-            todayProgress = TodayProgressCalculator.compute(tasks.map { it.task }, now),
+            todayProgress = progress,
+            heading = TodayWeek.heading(progress, eventsToday),
+            week = TodayWeek.week(today, shownDay ?: today, counts),
+            selectedDay = shownDay?.let { day -> dayItems(day, today, tasks, events, zone, nowMs) },
             integrations = RoleDemoCatalog.integrationsFor(configuration),
             today = today
         )
@@ -256,6 +292,33 @@ class DashboardViewModel @Inject constructor(
             priorities = RoleDemoCatalog.workItemsFor(role),
             todaySchedule = RoleDemoCatalog.scheduleFor(role).filter { it.dayGroup == "Today" },
             recentInformation = RoleDemoCatalog.inboxItemsFor(role)
+        )
+    }
+
+    private fun dayItems(
+        day: LocalDate,
+        today: LocalDate,
+        tasks: List<TaskWithRelations>,
+        events: List<EventWithReminders>,
+        zone: ZoneId,
+        nowMs: Long
+    ): SelectedDayItems {
+        val dayTasks = tasks.filter { rel ->
+            val due = rel.task.dueAtEpochMs ?: return@filter false
+            rel.task.status != TaskStatusEntity.CANCELLED &&
+                Instant.ofEpochMilli(due).atZone(zone).toLocalDate() == day
+        }
+        val dayEvents = events.filter { rel ->
+            rel.event.status != EventStatusEntity.CANCELLED && day in TodayWeek.eventDays(rel.event, zone)
+        }
+        return SelectedDayItems(
+            date = day,
+            title = TodayWeek.dayTitle(day, today),
+            // Open first, then by due time; finished ones last.
+            tasks = mapLocalTasks(dayTasks, zone, today, nowMs).sortedWith(
+                compareBy<WorkItem> { it.statusLabel == "Completed" }.thenBy { it.dueAtEpochMs ?: Long.MAX_VALUE }
+            ),
+            events = mapLocalEvents(dayEvents, zone).sortedBy { it.startsAtEpochMs ?: Long.MAX_VALUE }
         )
     }
 

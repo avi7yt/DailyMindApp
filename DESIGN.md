@@ -5,8 +5,8 @@ colors:
   ink: "#2F4494"
   on-ink: "#FFFFFF"
   ink-tint: "#EEF1F8"
-  muted: "#F2F4F9"
-  page: "#FFFFFF"
+  muted: "#ECEFF6"
+  page: "#F6F7FB"
   card: "#FFFFFF"
   text: "#0F172A"
   ink-muted: "#55627C"
@@ -86,11 +86,11 @@ typography:
     letterSpacing: "0.2sp"
     fontFeature: "tnum"
 rounded:
-  xs: "6dp"
-  sm: "8dp"
-  md: "12dp"
-  lg: "12dp"
-  xl: "16dp"
+  xs: "8dp"
+  sm: "12dp"
+  md: "20dp"
+  lg: "20dp"
+  xl: "28dp"
   pill: "50%"
 spacing:
   xxs: "4dp"
@@ -158,7 +158,7 @@ Source of truth is the Kotlin: `designsystem/theme/{Color,Type,Shape,Theme}.kt`,
 
 ## Overview
 
-shadcn/ui structure, built with Jetpack Compose and Material 3: a plain page, bordered cards, outlined controls, neutrals tinted faintly toward the ink, and one solid primary. Two things are DailyMind's own: the ink primary, and the postmark that stamps due dates and start times. The feeling is calm and in control. (Replaces the "Inland Letter" blue shell, 2026-12-22. Ink brightened from #1E2B5C so it reads as navy beside the text, and Slate neutrals tinted, 2026-12-27.)
+shadcn/ui structure, built with Jetpack Compose and Material 3: a plain page, bordered cards, outlined controls, neutrals tinted faintly toward the ink, and one solid primary. Two things are DailyMind's own: the ink primary, and the postmark that stamps due dates and start times. The feeling is calm and in control, made lively by colour cards: every task and event is a block of its category's colour on a softly tinted page (2026-12-27, from the owner's Dribbble references). (Replaces the "Inland Letter" blue shell, 2026-12-22. Ink brightened from #1E2B5C so it reads as navy beside the text, and Slate neutrals tinted, 2026-12-27.)
 
 ## Colors
 
@@ -166,9 +166,9 @@ Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components
 
 | shadcn role | Compose role | Light | Dark |
 |---|---|---|---|
-| background | `background`, `surface` | #FFFFFF | #090E1A |
+| background | `background`, `surface` | #F6F7FB | #090E1A |
 | card | `DailyMindTheme.colors.cardSurface` | #FFFFFF | #131C31 |
-| muted | `surfaceContainer` | #F2F4F9 | #1A2336 |
+| muted | `surfaceContainer` | #ECEFF6 | #1A2336 |
 | popover (dialogs) | `surfaceContainerHigh` | #FFFFFF | #172036 |
 | border | `outlineVariant`, `cardBorder` | #E1E5EF | #2A3650 |
 | input border | `outline` at 55% | #8593A8 | #66758F |
@@ -188,14 +188,15 @@ Four themes, chosen in Settings > Theme (swatches above Light / Dark / System), 
 
 | Theme | Main | Page (light) | Done | Active | In progress | Overdue |
 |---|---|---|---|---|---|---|
-| Ink | navy #2F4494 | #FFFFFF | green | amber | blue | red |
+| Ink | navy #2F4494 | #F6F7FB | green | amber | blue | red |
 | Paper | espresso #5B3A29 | cream #FAF7F1 | olive | mustard | slate blue | brick |
 | Sage | forest #2F6B55 | #F7F9F6 | deep teal | ochre | steel blue | terracotta |
 | Plum | plum #6A4A7E | #F9F8FB | soft teal | honey | indigo | deep rose |
 
 - Each has its own dark palette (Paper warm charcoal, Sage deep forest, Plum aubergine).
 - Status colours belong to the theme, so badges recolour with it. Inside a theme they stay distinct; overdue is the strongest. Failures (`error`) are the same in every theme.
-- `ThemePalettesTest` holds every text pair, badge and status at 4.5:1 or more in all eight palettes. A new colour that fails it fails the build.
+- Light pages are tinted in every theme so white cards stand off them (tested).
+- `ThemePalettesTest` holds every text pair, badge and status at 4.5:1 or more in all eight palettes, and the urgent red at 3:1 or more on every category colour. A new colour that fails it fails the build.
 - Screens read roles only; never reference a palette's hex.
 
 ## Typography
@@ -214,30 +215,32 @@ Inter (static 400/500/600 TTFs in `res/font`, OFL licence in `android/third_part
 
 ## Elevation and shape
 
-Flat: 1dp borders, no card shadow. Two raised elements: the floating tab bar (6dp) and the floating create button (2dp). Controls 8dp (`ButtonShape`), cards 12dp, dialogs and sheets 16dp.
+Flat: no card shadow. Plain cards keep a 1dp hairline; colour cards have none. Two raised elements: the floating tab bar and the + button beside it (6dp). Inputs, tabs and chips 12dp (`ButtonShape`), primary and secondary buttons are pills (`PillShape`), cards 20dp, dialogs and sheets 28dp.
 
 ## Components
 
-- **DailyMindCard**: one bordered card. **DailyMindListCard**: rows joined in one card with hairlines; use it for every list of tasks or events.
-- **Row**: min 64dp, title bodyLarge, meta bodyMedium muted, postmark in the trailing column.
-- **Postmark**: only for a due date or start time.
+- **DailyMindCard**: one bordered card. **DailyMindListCard**: rows joined in one card with hairlines, for lists that are not tasks or events (Important, Recent information, Calendar's "Tasks due").
+- **ColourCard** (`ColourCard.kt`): every task and event on Today, Work and Calendar is its own card, 8dp apart, filled with its category's colour (`CategoryTone.container`); title (bodyLarge SemiBold), meta line, icon and postmark all in `CategoryTone.content`. The category icon or letter sits in a 40dp circle of card colour at 60%. Min 72dp, 20dp corners. An item without a category is a plain card (card colour, hairline, normal text colours). Finished and cancelled items fade; red meta text is used only on plain cards, on colour the postmark carries urgency. Work keeps its checkbox (tinted with the card's ink), status badge and long-press menu inside the card.
+- **Postmark**: only for a due date or start time. On a colour card it takes the card's ink (`color`); urgent is always post-box red.
 - **Buttons**: `DailyMindPrimaryButton` (solid ink, one per view) and `DailyMindSecondaryButton` (outline). Text buttons for section actions.
 - **DailyMindTabs**: muted track, selected tab raised on card colour. Used for Calendar views.
 - **DailyMindFilterChip**: outlined; solid ink when selected.
 - **DailyMindBadge** (`DailyMindBadge.kt`): the only status/label pill. Tinted container, 6dp corners, 22dp min height, labelMedium, optional 6dp dot. Six tones from `BadgeTone`: Neutral (to do, cancelled, plain labels), Accent (upcoming, AI suggestion), Info (in progress), Success (done), Warning (active, due today), Danger (overdue; post-box red). Task statuses map through `TaskDisplayStatus.tone`; never invent a colour per screen.
-- **CategoryTile** (`CategoryTile.kt`): 36dp rounded square (10dp corners) at the start of task and event rows on Work, Today and Calendar. Each theme has 8 category colours (`DailyMindTheme.colors.categories`, tile + content pair, AA-tested, never the theme's done or overdue colour). A category's name picks its colour (trimmed, case-insensitive, stable hash), so the same category matches everywhere and follows the theme. Role-default categories show an icon, others their first letter; no category shows a neutral tile with a list icon. Finished or cancelled rows fade the tile to 50%. Editor category chips carry a `CategoryDot`. Stored event-category hex values are ignored.
+- **CategoryTile** (`CategoryTile.kt`): 36dp rounded square (10dp corners), now used where a category needs a mark outside a colour card. Each theme has 8 category colours (`DailyMindTheme.colors.categories`, tile + content pair, AA-tested, never the theme's done or overdue colour). A category's name picks its colour (trimmed, case-insensitive, stable hash), so the same category matches everywhere and follows the theme. Role-default categories show an icon, others their first letter; no category shows a neutral tile with a list icon. Finished or cancelled rows fade the tile to 50%. Editor category chips carry a `CategoryDot`. Stored event-category hex values are ignored.
 - **Category suggestions**: task and event editors offer quick-pick chips: the user's own categories first, then role defaults from `RoleCategoryDefaults` (`core/profile/WorkProfile.kt`), max 8. Nothing is created until a chip is picked and saved.
 - **Inputs**: `OutlinedTextField` with `DailyMindFieldDefaults.outlinedColors()`; search is `DailyMindSearchField`.
 - **DailyMindEmptyState**: `DailyMindIconTile`, title, one sentence, optional outline action. A filtered list with no results offers to clear the filter.
-- **FloatingTabBar**: a rounded pill (64dp, max 480dp wide) floating 12dp above the system bar, card colour, hairline border, soft neutral shadow. An ink pill sits under the selected tab and follows the swipe finger exactly; on a jump (tapping a far tab, Back to Today) it springs there instead, and a new drag interrupts the spring. Labels are drawn twice, white ones clipped to the pill, and the pill position is read only in layout and draw, so swiping never recomposes the bar. Hidden on pushed screens and while the keyboard is open.
-- **Today progress card** (Today, under the date): a 56dp ring (6dp stroke, theme main colour on a hairline track, "3/5" inside) beside "3 of 5 done today" and "4-day streak · best 9". Never "0 of N": a fresh day reads "5 to go today"; a broken streak reads "Start a new streak". When the day is done the ring turns the done colour and shows a check; the streak line is green while a streak runs. Hidden when nothing is due, done or running. Tapping it opens Profile.
-- **Your stats** (Profile): tasks done over 7 or 30 days with a daily chart, on time, streak and overdue, status mix and top categories. Today has no quick-action buttons; creating lives in Assistant, Work and Calendar.
+- **FloatingTabBar**: a rounded pill (64dp, max 420dp wide) floating 12dp above the system bar, card colour, hairline border, soft neutral shadow, **icons only** (22dp; each tab's label is its spoken name). Beside it, 10dp apart, the **+ button** (`AddButton`): a 64dp ink circle that opens the **Add sheet** (`navigation/AddSheet.kt`): New task, New event, Paste a message (sends the clipboard to the Assistant), Add a photo (opens the Assistant's photo picker). On Calendar, New event is first. Work and Calendar have no floating create buttons of their own. An ink pill sits under the selected tab and follows the swipe finger exactly; on a jump (tapping a far tab, Back to Today) it springs there instead, and a new drag interrupts the spring. Labels are drawn twice, white ones clipped to the pill, and the pill position is read only in layout and draw, so swiping never recomposes the bar. Hidden on pushed screens and while the keyboard is open.
+- **Today header**: a greeting line ("Good morning, Akash", titleMedium muted) over a big heading (displaySmall): "3 tasks left today", then "All done today", "2 events today", "Nothing due today", in that order. The owner chose a greeting, overriding the earlier no-greeting rule. Avatar 44dp at the right.
+- **Week strip** (Today, under the header): the Monday-first current week as seven pills (min 72dp tall): short weekday, date, and up to three dots for that day's tasks due and events. Today is outlined in the ink; the picked day is filled with it. Tapping another day replaces Today's sections with that day's events and tasks as colour cards under its name ("Tomorrow", "Sunday 3 January") and a "Back to today" button; the progress card hides meanwhile. Tapping today goes back. Logic in `TodayWeek.kt`.
+- **Today progress card** (Today, under the week strip): a 56dp ring (6dp stroke, theme main colour on a hairline track, "3/5" inside) beside "3 of 5 done today" and "4-day streak · best 9". Never "0 of N": a fresh day reads "5 to go today"; a broken streak reads "Start a new streak". When the day is done the ring turns the done colour and shows a check; the streak line is green while a streak runs. Hidden when nothing is due, done or running. Tapping it opens Profile.
+- **Your stats** (Profile): tasks done over 7 or 30 days with a daily chart, on time, streak and overdue, status mix and top categories. Today has no quick-action buttons; creating lives behind the + button.
 - **Activity** (Profile, between Your stats and Months; `ActivityCard.kt`): 16 Monday-first weeks, one 3dp-rounded square per day, shaded in four steps of the theme's done colour (none, 30%, 60%, full), scaled to the busiest day. Today has an outline. A tap selects a day ("Tue 24 Dec · 3 done" and an Open day button); a second tap opens it in Calendar. Squares are smaller than 48dp by design, so the Open day button is the full-size way in.
 - **Calendar**: selected day is an ink tile, today a muted tile, up to three event marks. Search shows in List view.
 
 ## Motion
 
-Defined in `DailyMindNav.kt`: pushed screens slide and fade (300ms), tabs slide with the pager and follow the finger, buttons press to 98%. Completion moments: ticking a task on Work pops its category tile (1 → 1.15 → 1, 250ms) with a light haptic; Today's ring fills to its new value (600ms ease-out), and when the last task is done it turns the done colour and the check scales in (after 450ms). No confetti, no looping motion. All of it follows the system animation scale, so 'remove animations' turns it off.
+Defined in `DailyMindNav.kt`: pushed screens slide and fade (300ms), tabs slide with the pager and follow the finger, buttons press to 98%. Completion moments: ticking a task on Work pops its category circle (1 → 1.15 → 1, 250ms) with a light haptic; Today's ring fills to its new value (600ms ease-out), and when the last task is done it turns the done colour and the check scales in (after 450ms). No confetti, no looping motion. All of it follows the system animation scale, so 'remove animations' turns it off.
 
 ## Known gaps
 

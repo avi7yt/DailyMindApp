@@ -65,6 +65,23 @@ class ThemePalettesTest {
     }
 
     @Test
+    fun `colour cards keep the urgent red visible and stand off a tinted page`() {
+        val failures = mutableListOf<String>()
+        for (theme in ColorTheme.entries) for (dark in listOf(false, true)) {
+            val (s, x) = themeColors(theme, dark)
+            val mode = if (dark) "dark" else "light"
+            x.categories.forEachIndexed { i, tone ->
+                // The urgent postmark on a coloured card is a graphic: 3:1.
+                val ratio = contrast(s.tertiary, tone.container)
+                if (ratio < 3.0) failures += "$theme $mode urgent on category $i %.2f".format(ratio)
+            }
+            // Light pages are tinted so white cards stand off them; dark pages already sit below the card.
+            if (!dark && s.surface == x.cardSurface) failures += "$theme light page is not tinted"
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
     fun `ink is the default and keeps today's colours`() {
         assertEquals(ColorTheme.INK, ColorTheme.entries.first())
         assertEquals(InkLight, themeColors(ColorTheme.INK, false).scheme.primary)

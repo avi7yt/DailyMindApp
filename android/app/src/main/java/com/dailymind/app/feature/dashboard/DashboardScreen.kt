@@ -1,5 +1,15 @@
 package com.dailymind.app.feature.dashboard
 
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.text.font.FontWeight
+import com.dailymind.app.designsystem.component.ColourCard
+import com.dailymind.app.designsystem.theme.PillShape
 import androidx.compose.animation.togetherWith
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.fadeOut
@@ -109,6 +119,8 @@ fun DashboardScreen(
     onOpenWorkClick: () -> Unit,
     onOpenInboxClick: () -> Unit,
     onOpenProfileClick: () -> Unit,
+    onSelectDay: (LocalDate) -> Unit,
+    onShowToday: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var selectedSourceItem by remember { mutableStateOf<SelectedSourcePayload?>(null) }
@@ -128,7 +140,7 @@ fun DashboardScreen(
                     .verticalScroll(rememberScrollState()),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // The date is the title.
+                // A greeting, the day in one line, and this week.
                 Column(
                     modifier = Modifier
                         .windowInsetsPadding(WindowInsets.statusBars)
@@ -139,7 +151,13 @@ fun DashboardScreen(
                     verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
                 ) {
                     DashboardHeader(uiState = uiState, onProfileClick = onOpenProfileClick)
-                    if (!uiState.isLoading && uiState.todayProgress.visible) {
+                    if (uiState.week.isNotEmpty()) {
+                        WeekStrip(
+                            days = uiState.week,
+                            onDayClick = { day -> if (day.isToday) onShowToday() else onSelectDay(day.date) }
+                        )
+                    }
+                    if (!uiState.isLoading && uiState.selectedDay == null && uiState.todayProgress.visible) {
                         TodayProgressCard(uiState.todayProgress, onClick = onOpenProfileClick)
                     }
                 }
@@ -155,8 +173,11 @@ fun DashboardScreen(
                     if (uiState.isShowingDemoData) {
                         DemoDataBanner(onTurnOff = onToggleDemoMode)
                     }
+                    val picked = uiState.selectedDay
                     if (uiState.isLoading) {
                         DashboardSkeletonLayout(isWideScreen = isWideScreen)
+                    } else if (picked != null) {
+                        PickedDayContent(picked, onShowToday = onShowToday, onItemClick = { selectedSourceItem = it })
                     } else {
                         DashboardContent(
                             uiState = uiState,
@@ -189,34 +210,125 @@ private fun DashboardHeader(
     onProfileClick: () -> Unit
 ) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f).semantics(mergeDescendants = true) {}) {
             Text(
-                text = uiState.weekdayLabel,
-                style = MaterialTheme.typography.titleSmall,
+                text = "${uiState.greeting}, ${uiState.userName}",
+                style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(Modifier.height(DailyMindSpacing.xxs))
             Text(
-                text = uiState.dateTitle,
+                text = if (uiState.isLoading) uiState.formattedDate else uiState.heading.ifBlank { uiState.daySummary },
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            if (!uiState.isLoading) {
-                Spacer(Modifier.height(DailyMindSpacing.xxs))
-                Text(
-                    text = uiState.briefing?.headline ?: uiState.daySummary,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
         }
         Spacer(Modifier.width(DailyMindSpacing.sm))
         ProfileAvatar(
             initials = uiState.userInitials,
             photoPath = uiState.userPhotoPath,
-            size = 40.dp,
+            size = 44.dp,
             contentDescription = "Profile",
             onClick = onProfileClick
         )
+    }
+}
+
+/**
+ * This week, Monday first. Today is outlined, the picked day is filled with the ink, and a day
+ * with items carries up to three dots.
+ */
+@Composable
+private fun WeekStrip(days: List<WeekStripDay>, onDayClick: (WeekStripDay) -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        days.forEach { day ->
+            val selected = day.isSelected
+            val container = when {
+                selected -> MaterialTheme.colorScheme.primary
+                else -> DailyMindTheme.colors.cardSurface
+            }
+            val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+            val spoken = buildString {
+                append(day.date.format(SpokenDay))
+                if (day.isToday) append(", today")
+                append(", ")
+                append(if (day.itemCount == 1) "1 item" else "${day.itemCount} items")
+            }
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 72.dp)
+                    .selectable(selected = selected, role = Role.Tab, onClick = { onDayClick(day) })
+                    .semantics { contentDescription = spoken },
+                shape = PillShape,
+                color = container,
+                border = when {
+                    selected -> null
+                    day.isToday -> BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    else -> DailyMindTheme.cardBorder
+                }
+            ) {
+                Column(
+                    modifier = Modifier.padding(vertical = DailyMindSpacing.xs),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        day.date.format(ShortWeekday),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (selected) content else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1
+                    )
+                    Text(
+                        day.date.dayOfMonth.toString(),
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                        fontWeight = FontWeight.SemiBold,
+                        color = content,
+                        maxLines = 1
+                    )
+                    Row(Modifier.height(6.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        repeat(day.itemCount.coerceAtMost(3)) {
+                            Box(
+                                Modifier
+                                    .size(4.dp)
+                                    .clip(CircleShape)
+                                    .background(if (selected) content else MaterialTheme.colorScheme.primary)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val ShortWeekday = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
+private val SpokenDay = DateTimeFormatter.ofPattern("EEEE d MMMM", Locale.ENGLISH)
+
+/** Another day's tasks and events, picked on the week strip, with a way back to today. */
+@Composable
+private fun PickedDayContent(
+    day: SelectedDayItems,
+    onShowToday: () -> Unit,
+    onItemClick: (SelectedSourcePayload) -> Unit
+) {
+    SlipSection(
+        title = day.title,
+        trailing = { TextButton(onClick = onShowToday) { Text("Back to today") } }
+    ) {
+        if (day.tasks.isEmpty() && day.events.isEmpty()) {
+            Text(
+                "Nothing on this day",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = DailyMindSpacing.md)
+            )
+        }
+        day.events.forEach { event -> EventCard(event, onItemClick) }
+        day.tasks.forEach { task -> TaskSlip(task, onItemClick) }
     }
 }
 
@@ -423,7 +535,7 @@ private fun SlipSection(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(40.dp),
+                .heightIn(min = 40.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -602,9 +714,7 @@ private fun PrioritiesSection(
         title = "Priorities",
         trailing = { TextButton(onClick = onOpenWorkClick) { Text("View work") } }
     ) {
-        DailyMindListCard(priorities.take(3)) { task ->
-            TaskSlip(task, onItemClick)
-        }
+        priorities.take(3).forEach { task -> TaskSlip(task, onItemClick) }
     }
 }
 
@@ -666,26 +776,29 @@ private fun ImportantSection(
     }
 }
 
-/** A task row: the postmark carries the due date, so the meta line only adds priority and status. */
+/** A task as a colour card: the postmark carries the due date, the meta line adds priority and status. */
 @Composable
 private fun TaskSlip(task: WorkItem, onItemClick: (SelectedSourcePayload) -> Unit) {
     val urgent = task.urgency == WorkUrgency.OVERDUE || task.priorityLabel == "Urgent"
+    val done = task.statusLabel == "Completed"
     val meta = listOfNotNull(
-        if (task.urgency == WorkUrgency.OVERDUE) "Overdue" else null,
+        if (task.urgency == WorkUrgency.OVERDUE && !done) "Overdue" else null,
         when (task.priorityLabel) {
             "Urgent" -> "Urgent"
             "High" -> "High priority"
             "Low" -> "Low priority"
             else -> null
         },
-        task.statusLabel.takeIf { it == "In progress" },
+        task.statusLabel.takeIf { it == "In progress" || it == "Completed" },
         task.dueLabel.takeIf { task.dueAtEpochMs == null }
     ).joinToString(" · ")
-    Slip(
+    ColourCard(
         title = task.title,
+        category = task.category.takeUnless { task.categoryIsPlaceholder },
         meta = meta,
-        metaIsAlert = task.urgency == WorkUrgency.OVERDUE,
-        leading = { CategoryTile(task.category.takeUnless { task.categoryIsPlaceholder }) },
+        metaIsAlert = task.urgency == WorkUrgency.OVERDUE && !done,
+        faded = done,
+        struck = done,
         onClick = {
             onItemClick(
                 SelectedSourcePayload(
@@ -695,7 +808,35 @@ private fun TaskSlip(task: WorkItem, onItemClick: (SelectedSourcePayload) -> Uni
                 )
             )
         },
-        trailing = task.dueAtEpochMs?.let { due -> { Postmark(epochMs = due, urgent = urgent) } }
+        trailing = task.dueAtEpochMs?.let { due ->
+            { colors -> Postmark(epochMs = due, urgent = urgent && !done, color = colors.content) }
+        }
+    )
+}
+
+/** An event as a colour card; the postmark carries its start time. */
+@Composable
+private fun EventCard(event: CalendarScheduleItem, onItemClick: (SelectedSourcePayload) -> Unit) {
+    ColourCard(
+        title = event.title,
+        category = event.category.takeUnless { event.categoryIsPlaceholder },
+        meta = listOfNotNull(
+            event.timeLabel.takeIf { event.startsAtEpochMs == null || event.isAllDay || it.startsWith("Done") },
+            event.location?.takeIf(String::isNotBlank),
+            event.category.takeIf { !event.categoryIsPlaceholder }
+        ).joinToString(" · "),
+        onClick = {
+            onItemClick(
+                SelectedSourcePayload(
+                    title = event.title,
+                    detail = listOfNotNull(event.timeLabel, event.location).joinToString(" · "),
+                    source = event.source
+                )
+            )
+        },
+        trailing = event.startsAtEpochMs?.takeIf { !event.isAllDay }?.let { start ->
+            { colors -> Postmark(epochMs = start, dateOnly = false, color = colors.content) }
+        }
     )
 }
 
@@ -715,29 +856,7 @@ private fun ScheduleSection(
             )
         }
     ) {
-        DailyMindListCard(events) { event ->
-            Slip(
-                title = event.title,
-                meta = listOfNotNull(
-                    event.timeLabel.takeIf { event.startsAtEpochMs == null || event.isAllDay },
-                    event.location?.takeIf(String::isNotBlank),
-                    event.category
-                ).joinToString(" · "),
-                leading = { CategoryTile(event.category.takeUnless { event.categoryIsPlaceholder }) },
-                onClick = {
-                    onItemClick(
-                        SelectedSourcePayload(
-                            title = event.title,
-                            detail = listOfNotNull(event.timeLabel, event.location).joinToString(" · "),
-                            source = event.source
-                        )
-                    )
-                },
-                trailing = event.startsAtEpochMs?.takeIf { !event.isAllDay }?.let { start ->
-                    { Postmark(epochMs = start, dateOnly = false) }
-                }
-            )
-        }
+        events.forEach { event -> EventCard(event, onItemClick) }
     }
 }
 

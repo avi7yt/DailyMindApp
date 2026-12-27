@@ -14,17 +14,17 @@ object DailyMindSpacing {
     val xxl = 48.dp
 }
 
-/** shadcn/ui radii: 8dp controls, 12dp cards. */
+/** Soft, rounded shapes: 12dp controls, 20dp cards, 28dp sheets. */
 val DailyMindShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(8.dp),
-    medium = RoundedCornerShape(12.dp),
-    large = RoundedCornerShape(12.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
-/** Buttons, inputs, tabs and filter chips share one control radius. */
-val ButtonShape = RoundedCornerShape(8.dp)
+/** Inputs, tabs and filter chips share one control radius. */
+val ButtonShape = RoundedCornerShape(12.dp)
 
-/** Fully rounded shape for chips and badges. */
+/** Fully rounded shape for buttons, chips and badges. */
 val PillShape = RoundedCornerShape(percent = 50)

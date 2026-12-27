@@ -70,6 +70,7 @@ import com.dailymind.app.core.model.SourceReference
 import com.dailymind.app.designsystem.theme.DailyMindSpacing
 import com.dailymind.app.designsystem.theme.DailyMindTheme
 import com.dailymind.app.designsystem.theme.ButtonShape
+import com.dailymind.app.designsystem.theme.PillShape
 import androidx.compose.ui.text.font.FontWeight
 
 @Composable
@@ -144,7 +145,7 @@ fun DailyMindPrimaryButton(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .scale(rememberPressScale(interactionSource)),
-        shape = ButtonShape,
+        shape = PillShape,
         interactionSource = interactionSource,
         elevation = ButtonDefaults.buttonElevation(
             defaultElevation = 0.dp,
@@ -191,7 +192,7 @@ fun DailyMindSecondaryButton(
         modifier = modifier
             .defaultMinSize(minHeight = 48.dp)
             .scale(rememberPressScale(interactionSource)),
-        shape = ButtonShape,
+        shape = PillShape,
         interactionSource = interactionSource,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         colors = ButtonDefaults.outlinedButtonColors(
