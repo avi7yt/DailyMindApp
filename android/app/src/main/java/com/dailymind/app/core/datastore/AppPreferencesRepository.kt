@@ -15,6 +15,7 @@ import com.dailymind.app.core.profile.InformationCategory
 import com.dailymind.app.core.profile.NotificationPreferences
 import com.dailymind.app.core.profile.RoleDashboardDefaults
 import com.dailymind.app.core.profile.UserRole
+import com.dailymind.app.designsystem.theme.ColorTheme
 import com.dailymind.app.designsystem.theme.ThemeMode
 import dagger.Module
 import dagger.Provides
@@ -33,6 +34,7 @@ private val Context.dailyMindDataStore: DataStore<Preferences> by preferencesDat
 data class AppSessionPreferences(
     val isLoaded: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.DARK,
+    val colorTheme: ColorTheme = ColorTheme.INK,
     val onboardingCompleted: Boolean = false,
     val isSignedIn: Boolean = false,
     val profileCompleted: Boolean = false,
@@ -89,6 +91,7 @@ class AppPreferencesRepository @Inject constructor(
 ) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val COLOR_THEME = stringPreferencesKey("color_theme")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val IS_SIGNED_IN = booleanPreferencesKey("is_signed_in")
         val PROFILE_COMPLETED = booleanPreferencesKey("profile_completed")
@@ -120,6 +123,7 @@ class AppPreferencesRepository @Inject constructor(
         AppSessionPreferences(
             isLoaded = true,
             themeMode = themeMode,
+            colorTheme = ColorTheme.fromName(prefs[Keys.COLOR_THEME]),
             onboardingCompleted = prefs[Keys.ONBOARDING_COMPLETED] ?: false,
             isSignedIn = prefs[Keys.IS_SIGNED_IN] ?: false,
             profileCompleted = prefs[Keys.PROFILE_COMPLETED] ?: false,
@@ -159,6 +163,12 @@ class AppPreferencesRepository @Inject constructor(
                 prefs[Keys.WEEKLY_GOAL] = target.coerceIn(1, 100)
                 if (prefs[Keys.WEEKLY_GOAL_SET_WEEK] == null) prefs[Keys.WEEKLY_GOAL_SET_WEEK] = weekStart.toEpochDay()
             }
+        }
+    }
+
+    suspend fun setColorTheme(colorTheme: ColorTheme) {
+        dataStore.edit { prefs ->
+            prefs[Keys.COLOR_THEME] = colorTheme.name
         }
     }
 

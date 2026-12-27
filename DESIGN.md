@@ -182,6 +182,22 @@ Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components
 - **Sign-in exception**: the sign-in screen's top sheet is `primaryContainer` (letter blue), the one full-width tinted surface in the app. It frames the example reminder; keep it there only.
 - The app icon and splash mark still use the earlier ink #1E2B5C.
 
+## Colour themes
+
+Four themes, chosen in Settings > Theme (swatches above Light / Dark / System), saved on the device. Ink is the default; the sign-in screen always uses Ink. Palettes live in `designsystem/theme/Palettes.kt`; Ink's values are the table above.
+
+| Theme | Main | Page (light) | Done | Active | In progress | Overdue |
+|---|---|---|---|---|---|---|
+| Ink | navy #2F4494 | #FFFFFF | green | amber | blue | red |
+| Paper | espresso #5B3A29 | cream #FAF7F1 | olive | mustard | slate blue | brick |
+| Sage | forest #2F6B55 | #F7F9F6 | deep teal | ochre | steel blue | terracotta |
+| Plum | plum #6A4A7E | #F9F8FB | soft teal | honey | indigo | deep rose |
+
+- Each has its own dark palette (Paper warm charcoal, Sage deep forest, Plum aubergine).
+- Status colours belong to the theme, so badges recolour with it. Inside a theme they stay distinct; overdue is the strongest. Failures (`error`) are the same in every theme.
+- `ThemePalettesTest` holds every text pair, badge and status at 4.5:1 or more in all eight palettes. A new colour that fails it fails the build.
+- Screens read roles only; never reference a palette's hex.
+
 ## Typography
 
 Inter (static 400/500/600 TTFs in `res/font`, OFL licence in `android/third_party/fonts`) for all UI text; Devanagari falls back to the system Noto font. Barlow Condensed only inside the postmark. Headings are SemiBold with negative tracking that loosens as size drops (display −1.0sp to title 0); text 12sp and below gets slight positive tracking. Body Regular, controls Medium, never Bold. (Replaced Hind, 2026-12-23.) Tab titles use headlineMedium, pushed screens titleLarge, section heads titleMedium. Every Text uses a typography role.

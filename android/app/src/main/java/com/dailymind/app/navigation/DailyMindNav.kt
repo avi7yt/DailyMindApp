@@ -533,6 +533,7 @@ fun DailyMindAppShell(
                             isExporting = busy == BusyAction.EXPORTING,
                             isDeleting = busy == BusyAction.DELETING,
                             onThemeModeSelected = profileViewModel::setThemeMode,
+                            onColorThemeSelected = profileViewModel::setColorTheme,
                             onWorkHoursChanged = profileViewModel::setWorkHours,
                             onBriefingTimeChanged = profileViewModel::setBriefingTime,
                             onNotificationsChanged = profileViewModel::updateNotifications,

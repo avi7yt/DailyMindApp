@@ -1,0 +1,69 @@
+package com.dailymind.app.designsystem.theme
+
+import androidx.compose.ui.graphics.Color
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import kotlin.math.pow
+
+class ThemePalettesTest {
+
+    private fun channel(c: Float) = if (c <= 0.03928f) c / 12.92 else ((c + 0.055) / 1.055).pow(2.4)
+    private fun luminance(c: Color) = 0.2126 * channel(c.red) + 0.7152 * channel(c.green) + 0.0722 * channel(c.blue)
+    private fun contrast(a: Color, b: Color): Double {
+        val (hi, lo) = listOf(luminance(a), luminance(b)).sortedDescending()
+        return (hi + 0.05) / (lo + 0.05)
+    }
+
+    @Test
+    fun `every theme in light and dark passes AA for its text pairs`() {
+        val failures = mutableListOf<String>()
+        for (theme in ColorTheme.entries) for (dark in listOf(false, true)) {
+            val (s, x) = themeColors(theme, dark)
+            val pairs = listOf(
+                "text/page" to (s.onSurface to s.surface),
+                "text/card" to (s.onSurface to x.cardSurface),
+                "text/muted" to (s.onSurface to s.surfaceContainer),
+                "mutedText/page" to (s.onSurfaceVariant to s.surface),
+                "mutedText/card" to (s.onSurfaceVariant to x.cardSurface),
+                "mutedText/muted" to (s.onSurfaceVariant to s.surfaceContainer),
+                "onPrimary/primary" to (s.onPrimary to s.primary),
+                "primary/card" to (s.primary to x.cardSurface),
+                "primary/page" to (s.primary to s.surface),
+                "accentBadge" to (s.onPrimaryContainer to s.primaryContainer),
+                "neutralBadge" to (s.onSurfaceVariant to s.surfaceContainerHighest),
+                "overdueBadge" to (s.onTertiaryContainer to s.tertiaryContainer),
+                "overdue/card" to (s.tertiary to x.cardSurface),
+                "doneBadge" to (x.success to x.successContainer),
+                "done/card" to (x.success to x.cardSurface),
+                "activeBadge" to (x.warning to x.warningContainer),
+                "progressBadge" to (x.info to x.infoContainer)
+            )
+            for ((name, pair) in pairs) {
+                val ratio = contrast(pair.first, pair.second)
+                if (ratio < 4.5) failures += "$theme ${if (dark) "dark" else "light"} $name %.2f".format(ratio)
+            }
+        }
+        assertTrue(failures.joinToString("\n"), failures.isEmpty())
+    }
+
+    @Test
+    fun `ink is the default and keeps today's colours`() {
+        assertEquals(ColorTheme.INK, ColorTheme.entries.first())
+        assertEquals(InkLight, themeColors(ColorTheme.INK, false).scheme.primary)
+        assertEquals(InkDark, themeColors(ColorTheme.INK, true).scheme.primary)
+    }
+
+    @Test
+    fun `the four themes have four different main colours`() {
+        assertEquals(4, ColorTheme.entries.map { themeColors(it, false).scheme.primary }.toSet().size)
+        assertEquals(4, ColorTheme.entries.map { themeColors(it, true).scheme.primary }.toSet().size)
+    }
+
+    @Test
+    fun `an unknown saved name falls back to ink`() {
+        assertEquals(ColorTheme.INK, ColorTheme.fromName("SUNSET"))
+        assertEquals(ColorTheme.PLUM, ColorTheme.fromName("PLUM"))
+        assertEquals(ColorTheme.INK, ColorTheme.fromName(null))
+    }
+}

@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dailymind.app.designsystem.theme.DailyMindTheme
+import com.dailymind.app.designsystem.theme.ColorTheme
 import com.dailymind.app.designsystem.theme.ThemeMode
 import com.dailymind.app.feature.auth.AuthScreen
 import com.dailymind.app.feature.auth.AuthViewModel
@@ -84,7 +85,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            DailyMindTheme(themeMode = sessionPrefs.themeMode) {
+            // Sign-in always shows Ink; the chosen colour theme applies once signed in.
+            DailyMindTheme(
+                themeMode = sessionPrefs.themeMode,
+                colorTheme = if (sessionPrefs.isSignedIn) sessionPrefs.colorTheme else ColorTheme.INK
+            ) {
                 if (!sessionPrefs.isLoaded) return@DailyMindTheme
 
                 when {

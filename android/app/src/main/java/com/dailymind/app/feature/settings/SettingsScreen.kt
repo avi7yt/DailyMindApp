@@ -1,5 +1,12 @@
 package com.dailymind.app.feature.settings
 
+import com.dailymind.app.designsystem.theme.themeColors
+import com.dailymind.app.designsystem.theme.ColorTheme
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
 import com.dailymind.app.feature.profile.ConnectedAppState
 import com.dailymind.app.feature.profile.ConnectedAppsGroup
 import com.dailymind.app.feature.profile.GmailCallbacks
@@ -101,6 +108,7 @@ fun SettingsScreen(
     isExporting: Boolean,
     isDeleting: Boolean,
     onThemeModeSelected: (ThemeMode) -> Unit,
+    onColorThemeSelected: (ColorTheme) -> Unit,
     onWorkHoursChanged: (startMinutes: Int, endMinutes: Int) -> Unit,
     onBriefingTimeChanged: (Int) -> Unit,
     onNotificationsChanged: ((NotificationPreferences) -> NotificationPreferences) -> Unit,
@@ -156,7 +164,7 @@ fun SettingsScreen(
             SettingsRow(
                 icon = Lucide.Palette,
                 title = "Theme",
-                value = preferences.themeMode.label,
+                value = "${preferences.colorTheme.label} · ${preferences.themeMode.label}",
                 onClick = { dialog = SettingsDialog.Theme }
             )
         }
@@ -355,12 +363,12 @@ fun SettingsScreen(
                 dialog = null
             }
         )
+        // Stays open so each change shows on the app behind it straight away.
         SettingsDialog.Theme -> ThemeDialog(
             selected = preferences.themeMode,
-            onSelect = {
-                onThemeModeSelected(it)
-                dialog = null
-            },
+            selectedColor = preferences.colorTheme,
+            onSelect = onThemeModeSelected,
+            onSelectColor = onColorThemeSelected,
             onDismiss = { dialog = null }
         )
         SettingsDialog.DeleteAccount -> AlertDialog(
@@ -461,11 +469,19 @@ internal fun TimePickerDialog(
 }
 
 @Composable
-private fun ThemeDialog(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, onDismiss: () -> Unit) {
+private fun ThemeDialog(
+    selected: ThemeMode,
+    selectedColor: ColorTheme,
+    onSelect: (ThemeMode) -> Unit,
+    onSelectColor: (ColorTheme) -> Unit,
+    onDismiss: () -> Unit
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Theme") },
         text = {
+          Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)) {
+            ColorThemePicker(selectedColor, onSelectColor)
             Column(Modifier.selectableGroup()) {
                 listOf(ThemeMode.LIGHT, ThemeMode.DARK, ThemeMode.SYSTEM).forEach { mode ->
                     Row(
@@ -481,9 +497,60 @@ private fun ThemeDialog(selected: ThemeMode, onSelect: (ThemeMode) -> Unit, onDi
                     }
                 }
             }
+          }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text("Close") } }
     )
+}
+
+/** Four swatches, each drawn in its own theme for the current light or dark mode. */
+@Composable
+private fun ColorThemePicker(selected: ColorTheme, onSelect: (ColorTheme) -> Unit) {
+    val dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectableGroup(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        ColorTheme.entries.forEach { theme ->
+            val colors = themeColors(theme, dark)
+            val isSelected = theme == selected
+            Column(
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.medium)
+                    .selectable(selected = isSelected, role = Role.RadioButton, onClick = { onSelect(theme) })
+                    .padding(vertical = DailyMindSpacing.xxs, horizontal = DailyMindSpacing.xxs),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)
+            ) {
+                // The theme's page, with its main colour and its "done" colour on it.
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant,
+                            shape = MaterialTheme.shapes.medium
+                        )
+                        .padding(4.dp)
+                        .clip(MaterialTheme.shapes.small)
+                        .background(colors.scheme.surface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(colors.scheme.primary))
+                        Box(Modifier.size(16.dp).clip(CircleShape).background(colors.extended.success))
+                    }
+                }
+                Text(
+                    theme.label,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
 }
 
 private fun sendFeedback(context: Context) {

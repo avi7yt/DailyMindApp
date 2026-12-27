@@ -137,6 +137,10 @@ private val DarkExtendedColors = DailyMindExtendedColors(
     cardShadow = 0.dp
 )
 
+/** Ink, the default theme: the palettes above. */
+internal val InkLightColors = ThemeColors(LightColorScheme, LightExtendedColors)
+internal val InkDarkColors = ThemeColors(DarkColorScheme, DarkExtendedColors)
+
 val LocalDailyMindColors = staticCompositionLocalOf { LightExtendedColors }
 
 object DailyMindTheme {
@@ -169,6 +173,7 @@ val SemanticWarning: Color
 @Composable
 fun DailyMindTheme(
     themeMode: ThemeMode = ThemeMode.SYSTEM,
+    colorTheme: ColorTheme = ColorTheme.INK,
     content: @Composable () -> Unit
 ) {
     val useDarkTheme = when (themeMode) {
@@ -177,11 +182,10 @@ fun DailyMindTheme(
         ThemeMode.DARK -> true
     }
 
-    CompositionLocalProvider(
-        LocalDailyMindColors provides if (useDarkTheme) DarkExtendedColors else LightExtendedColors
-    ) {
+    val colors = themeColors(colorTheme, useDarkTheme)
+    CompositionLocalProvider(LocalDailyMindColors provides colors.extended) {
         MaterialTheme(
-            colorScheme = if (useDarkTheme) DarkColorScheme else LightColorScheme,
+            colorScheme = colors.scheme,
             typography = DailyMindTypography,
             shapes = DailyMindShapes,
             content = content

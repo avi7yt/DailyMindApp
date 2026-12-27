@@ -35,6 +35,7 @@ import com.dailymind.app.core.profile.DataExporter
 import com.dailymind.app.core.profile.NotificationPreferences
 import com.dailymind.app.core.profile.ProfilePhotoStore
 import com.dailymind.app.data.repository.ProductivityRepository
+import com.dailymind.app.designsystem.theme.ColorTheme
 import com.dailymind.app.designsystem.theme.ThemeMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -475,6 +476,8 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun setThemeMode(mode: ThemeMode) = launch { preferencesRepository.setThemeMode(mode) }
+
+    fun setColorTheme(theme: ColorTheme) = launch { preferencesRepository.setColorTheme(theme) }
 
     fun setWorkHours(startMinutes: Int, endMinutes: Int) =
         launch { preferencesRepository.setWorkHours(startMinutes, endMinutes) }
