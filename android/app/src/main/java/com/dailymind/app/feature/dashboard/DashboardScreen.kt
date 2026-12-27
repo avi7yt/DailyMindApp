@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.dashboard
 
+import com.dailymind.app.designsystem.component.CategoryTile
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -397,6 +398,7 @@ private fun Slip(
     meta: String,
     onClick: () -> Unit,
     metaIsAlert: Boolean = false,
+    leading: @Composable (() -> Unit)? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
     Surface(
@@ -412,6 +414,7 @@ private fun Slip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
+            leading?.invoke()
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     title,
@@ -635,6 +638,7 @@ private fun TaskSlip(task: WorkItem, onItemClick: (SelectedSourcePayload) -> Uni
         title = task.title,
         meta = meta,
         metaIsAlert = task.urgency == WorkUrgency.OVERDUE,
+        leading = { CategoryTile(task.category.takeUnless { task.categoryIsPlaceholder }) },
         onClick = {
             onItemClick(
                 SelectedSourcePayload(
@@ -672,6 +676,7 @@ private fun ScheduleSection(
                     event.location?.takeIf(String::isNotBlank),
                     event.category
                 ).joinToString(" · "),
+                leading = { CategoryTile(event.category.takeUnless { event.categoryIsPlaceholder }) },
                 onClick = {
                     onItemClick(
                         SelectedSourcePayload(

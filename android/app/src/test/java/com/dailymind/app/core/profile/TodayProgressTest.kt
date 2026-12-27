@@ -37,6 +37,7 @@ class TodayProgressTest {
         assertEquals(2, p.doneToday)
         assertEquals(4, p.total)
         assertEquals("2 of 4 done today", p.headline)
+        assertEquals("2/4", p.ringLabel)
         assertFalse(p.allDone)
         assertEquals(0.5f, p.fraction)
         assertEquals("2-day streak · best 2", p.streakLine)
@@ -46,6 +47,7 @@ class TodayProgressTest {
     fun `nothing done yet says how many to go and a broken streak invites a new one`() {
         val p = TodayProgressCalculator.compute(listOf(task(due = at(21, 18)), task(due = at(21, 19))), now)
         assertEquals("2 to go today", p.headline)
+        assertEquals("0/2", p.ringLabel)
         assertEquals(0f, p.fraction)
         assertEquals("Start a new streak", p.streakLine)
         assertTrue(p.visible)
@@ -64,6 +66,7 @@ class TodayProgressTest {
         val p = TodayProgressCalculator.compute(listOf(task(due = null, completed = at(20, 9))), now)
         assertTrue(p.visible)
         assertEquals(null, p.headline)
+        assertEquals(null, p.ringLabel)
         assertEquals("1-day streak · best 1", p.streakLine)
         assertFalse(p.allDone)
     }

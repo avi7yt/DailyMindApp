@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.calendar
 
+import androidx.compose.ui.draw.alpha
+import com.dailymind.app.designsystem.component.CategoryDot
+import com.dailymind.app.designsystem.component.CategoryTile
 import com.dailymind.app.designsystem.component.BadgeTone
 import com.dailymind.app.designsystem.component.DailyMindBadge
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -849,6 +852,7 @@ private fun EventSlip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.sm)
         ) {
+            CategoryTile(event.categoryName, modifier = Modifier.alpha(if (cancelled || done) 0.5f else 1f))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = event.title,
@@ -1051,14 +1055,24 @@ private fun EventEditorSheet(
                         DailyMindFilterChip(
                             selected = selectedCategoryId == cat.id,
                             onClick = { selectedCategoryId = cat.id; selectedSuggestion = null },
-                            label = { Text(cat.name) }
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CategoryDot(cat.name)
+                                    Text(cat.name)
+                                }
+                            }
                         )
                     }
                     suggestedCategories.forEach { name ->
                         DailyMindFilterChip(
                             selected = selectedSuggestion == name,
                             onClick = { selectedSuggestion = name; selectedCategoryId = null },
-                            label = { Text(name) }
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CategoryDot(name)
+                                    Text(name)
+                                }
+                            }
                         )
                     }
                 }

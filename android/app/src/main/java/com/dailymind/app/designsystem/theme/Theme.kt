@@ -110,8 +110,14 @@ data class DailyMindExtendedColors(
     /** Hairline card border (ink at about 10%), in both themes. */
     val cardBorder: Color,
     /** Card shadow. Zero: depth comes from surface steps and hairlines. */
-    val cardShadow: Dp
+    val cardShadow: Dp,
+    /** Eight category colours; a category's name picks one (see CategoryTile). */
+    val categories: List<CategoryTone> = emptyList()
 )
+
+/** One category colour: a soft tile and the strong colour for the icon or letter on it. */
+@Immutable
+data class CategoryTone(val container: Color, val content: Color)
 
 private val LightExtendedColors = DailyMindExtendedColors(
     success = SuccessLight,
@@ -122,7 +128,8 @@ private val LightExtendedColors = DailyMindExtendedColors(
     infoContainer = InfoContainerLight,
     cardSurface = LightSurfaceContainerLowest,
     cardBorder = LightOutlineVariant,
-    cardShadow = 0.dp
+    cardShadow = 0.dp,
+    categories = InkLightCategories
 )
 
 private val DarkExtendedColors = DailyMindExtendedColors(
@@ -134,7 +141,8 @@ private val DarkExtendedColors = DailyMindExtendedColors(
     infoContainer = InfoContainerDark,
     cardSurface = DarkSurfaceContainerLow,
     cardBorder = DarkOutlineVariant,
-    cardShadow = 0.dp
+    cardShadow = 0.dp,
+    categories = InkDarkCategories
 )
 
 /** Ink, the default theme: the palettes above. */

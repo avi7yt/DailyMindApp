@@ -44,6 +44,8 @@ data class WorkItem(
     val priorityLabel: String,
     val statusLabel: String,
     val category: String,
+    /** True when [category] is a stand-in label ("Work") because the task has none. */
+    val categoryIsPlaceholder: Boolean = false,
     val urgency: WorkUrgency,
     val isProjectRisk: Boolean = false,
     val source: SourceReference? = null,
@@ -58,6 +60,8 @@ data class CalendarScheduleItem(
     val dayGroup: String,
     val location: String? = null,
     val category: String,
+    /** True when [category] is a stand-in label ("Event") because the event has none. */
+    val categoryIsPlaceholder: Boolean = false,
     val isDeadlineMarker: Boolean = false,
     val source: SourceReference? = null,
     /** Start time for the postmark; null for demo items. */

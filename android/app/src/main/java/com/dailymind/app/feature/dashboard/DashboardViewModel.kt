@@ -290,6 +290,7 @@ class DashboardViewModel @Inject constructor(
                     TaskStatusEntity.CANCELLED -> "Cancelled"
                 },
                 category = task.category ?: "Work",
+                categoryIsPlaceholder = task.category.isNullOrBlank(),
                 urgency = urgency,
                 isProjectRisk = urgency == WorkUrgency.OVERDUE && task.priority == TaskPriorityEntity.URGENT,
                 source = if (NotionTasks.isFromNotion(task.description)) {
@@ -335,6 +336,7 @@ class DashboardViewModel @Inject constructor(
                 dayGroup = "Today",
                 location = event.location,
                 category = event.categoryName ?: "Event",
+                categoryIsPlaceholder = event.categoryName.isNullOrBlank(),
                 source = SourceReference(application = "DailyMind"),
                 startsAtEpochMs = event.startsAtEpochMs,
                 isAllDay = event.isAllDay

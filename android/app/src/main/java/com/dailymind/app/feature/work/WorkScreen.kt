@@ -1,5 +1,8 @@
 package com.dailymind.app.feature.work
 
+import androidx.compose.ui.draw.alpha
+import com.dailymind.app.designsystem.component.CategoryDot
+import com.dailymind.app.designsystem.component.CategoryTile
 import com.dailymind.app.designsystem.component.DailyMindBadge
 import com.dailymind.app.designsystem.component.toneColors
 import com.dailymind.app.designsystem.component.StatusDot
@@ -448,6 +451,9 @@ private fun TaskSlip(
                 checked = isDone,
                 onCheckedChange = { onToggleComplete() }
             )
+            // Finished and cancelled tasks keep their colour, faded, so the list stays readable.
+            CategoryTile(task.category, modifier = Modifier.alpha(if (status.isOpen) 1f else 0.5f))
+            Spacer(Modifier.width(DailyMindSpacing.sm))
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
@@ -723,7 +729,12 @@ private fun TaskEditorSheet(
                         DailyMindFilterChip(
                             selected = selected,
                             onClick = { category = if (selected) "" else name },
-                            label = { Text(name) }
+                            label = {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    CategoryDot(name)
+                                    Text(name)
+                                }
+                            }
                         )
                     }
                 }
