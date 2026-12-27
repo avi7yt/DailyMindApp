@@ -180,7 +180,7 @@ Three layers: primitives in `Color.kt`, semantic roles in `Theme.kt`, components
 - Status colours (success, warning, info) come from `DailyMindTheme.colors`.
 - **Green for a finished day**: success marks progress worth noticing (a completed day on Today's progress card, a running streak), alongside its status use. Never decoration.
 - **Sign-in exception**: the sign-in screen's top sheet is `primaryContainer` (letter blue), the one full-width tinted surface in the app. It frames the example reminder; keep it there only.
-- The app icon and splash mark still use the earlier ink #1E2B5C.
+- The app icon strokes and the light splash mark use the ink #2F4494 (dark splash: #C9D8F0). They stay Ink whatever colour theme is chosen.
 
 ## Colour themes
 
