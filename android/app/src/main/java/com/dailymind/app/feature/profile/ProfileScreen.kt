@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.profile
 
+import com.dailymind.app.core.profile.ActivityHistory
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.clickable
@@ -76,6 +77,7 @@ fun ProfileScreen(
     onStatsPeriodChange: (StatsPeriod) -> Unit,
     weeklyGoal: WeeklyGoalProgress,
     onSetWeeklyGoal: (Int?) -> Unit,
+    activity: ActivityHistory,
     monthStats: MonthStats,
     onMonthFilterChange: (MonthFilter) -> Unit,
     onOpenCalendarDay: (LocalDate) -> Unit,
@@ -98,6 +100,8 @@ fun ProfileScreen(
         WeeklyGoalCard(progress = weeklyGoal, onSetGoal = onSetWeeklyGoal)
 
         WeekStatsCard(stats = weekStats, today = today, onPeriodChange = onStatsPeriodChange)
+
+        ActivityCard(history = activity, onOpenDay = onOpenCalendarDay)
 
         MonthsCard(
             stats = monthStats,

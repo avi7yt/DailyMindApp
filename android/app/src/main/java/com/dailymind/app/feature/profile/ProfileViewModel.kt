@@ -1,5 +1,6 @@
 package com.dailymind.app.feature.profile
 
+import com.dailymind.app.core.profile.ActivityHistory
 import com.dailymind.app.core.profile.StatsPeriod
 import com.dailymind.app.core.profile.WeeklyGoalCalculator
 import com.dailymind.app.core.profile.WeeklyGoalProgress
@@ -127,6 +128,11 @@ class ProfileViewModel @Inject constructor(
         val monday = java.time.LocalDate.now().with(java.time.temporal.TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
         viewModelScope.launch { preferencesRepository.setWeeklyGoal(target, monday) }
     }
+
+    /** The last 16 weeks of finished tasks, for Profile → Activity. */
+    val activity: StateFlow<ActivityHistory> = productivityRepository.observeTasks().map { rels ->
+        ActivityHistory.compute(rels.map { it.task }, ZonedDateTime.now())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ActivityHistory(emptyList()))
 
     private val monthFilter = MutableStateFlow(MonthFilter.ALL)
 
