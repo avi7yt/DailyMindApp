@@ -1,5 +1,14 @@
 package com.dailymind.app.feature.dashboard
 
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
 import com.composables.icons.lucide.Check
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.StrokeCap
@@ -272,7 +281,17 @@ private fun TodayProgressCard(progress: TodayProgress, onClick: () -> Unit) {
 /** 56dp ring that fills as today's tasks get done; a check in the done colour once all are. */
 @Composable
 private fun ProgressRing(progress: TodayProgress, label: String) {
-    val fill = if (progress.allDone) DailyMindTheme.colors.success else MaterialTheme.colorScheme.primary
+    // The ring fills to its new value; the last task of the day turns it green and pops the check in.
+    val fraction by animateFloatAsState(
+        progress.fraction.coerceIn(0f, 1f),
+        tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "ringFill"
+    )
+    val fill by animateColorAsState(
+        if (progress.allDone) DailyMindTheme.colors.success else MaterialTheme.colorScheme.primary,
+        tween(durationMillis = 300, delayMillis = if (progress.allDone) 450 else 0),
+        label = "ringColour"
+    )
     val track = MaterialTheme.colorScheme.outlineVariant
     Box(
         modifier = Modifier
@@ -287,16 +306,25 @@ private fun ProgressRing(progress: TodayProgress, label: String) {
             val inset = stroke / 2
             val arcSize = Size(size.width - stroke, size.height - stroke)
             drawArc(track, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
-            val sweep = 360f * progress.fraction.coerceIn(0f, 1f)
+            val sweep = 360f * fraction
             if (sweep > 0f) {
                 drawArc(fill, -90f, sweep, useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
                     style = Stroke(stroke, cap = StrokeCap.Round))
             }
         }
-        if (progress.allDone) {
-            Icon(Lucide.Check, contentDescription = null, tint = fill, modifier = Modifier.size(22.dp))
-        } else {
-            Text(label, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface)
+        AnimatedContent(
+            targetState = progress.allDone,
+            transitionSpec = {
+                (scaleIn(tween(250, delayMillis = 450), initialScale = 0.6f) + fadeIn(tween(250, delayMillis = 450)))
+                    .togetherWith(fadeOut(tween(150)))
+            },
+            label = "ringCentre"
+        ) { done ->
+            if (done) {
+                Icon(Lucide.Check, contentDescription = null, tint = fill, modifier = Modifier.size(22.dp))
+            } else {
+                Text(label, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface)
+            }
         }
     }
 }

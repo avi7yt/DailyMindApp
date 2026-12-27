@@ -1,5 +1,10 @@
 package com.dailymind.app.feature.work
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.draw.alpha
 import com.dailymind.app.designsystem.component.CategoryDot
 import com.dailymind.app.designsystem.component.CategoryTile
@@ -416,6 +421,18 @@ private fun TaskSlip(
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
 
+    // Finishing a task gives its tile a short pop; only on the change, never when the list loads.
+    val tileScale = remember { Animatable(1f) }
+    var wasDone by remember(task.id) { mutableStateOf(isDone) }
+    LaunchedEffect(isDone) {
+        if (isDone && !wasDone) {
+            tileScale.animateTo(1.15f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
+            tileScale.animateTo(1f, tween(durationMillis = 140, easing = FastOutSlowInEasing))
+        }
+        wasDone = isDone
+    }
+    val tileAlpha by animateFloatAsState(if (status.isOpen) 1f else 0.5f, tween(200), label = "tileAlpha")
+
     val meta = listOfNotNull(
         when (task.priority) {
             TaskPriorityEntity.URGENT -> "Urgent"
@@ -449,10 +466,20 @@ private fun TaskSlip(
         ) {
             Checkbox(
                 checked = isDone,
-                onCheckedChange = { onToggleComplete() }
+                onCheckedChange = {
+                    if (!isDone) haptics.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    onToggleComplete()
+                }
             )
             // Finished and cancelled tasks keep their colour, faded, so the list stays readable.
-            CategoryTile(task.category, modifier = Modifier.alpha(if (status.isOpen) 1f else 0.5f))
+            CategoryTile(
+                task.category,
+                modifier = Modifier.graphicsLayer {
+                    scaleX = tileScale.value
+                    scaleY = tileScale.value
+                    alpha = tileAlpha
+                }
+            )
             Spacer(Modifier.width(DailyMindSpacing.sm))
             Column(
                 modifier = Modifier.weight(1f),

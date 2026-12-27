@@ -236,7 +236,7 @@ Flat: 1dp borders, no card shadow. Two raised elements: the floating tab bar (6d
 
 ## Motion
 
-Defined in `DailyMindNav.kt`: pushed screens slide and fade (300ms), tabs slide with the pager and follow the finger, buttons press to 98%. No decorative motion.
+Defined in `DailyMindNav.kt`: pushed screens slide and fade (300ms), tabs slide with the pager and follow the finger, buttons press to 98%. Completion moments: ticking a task on Work pops its category tile (1 → 1.15 → 1, 250ms) with a light haptic; Today's ring fills to its new value (600ms ease-out), and when the last task is done it turns the done colour and the check scales in (after 450ms). No confetti, no looping motion. All of it follows the system animation scale, so 'remove animations' turns it off.
 
 ## Known gaps
 
