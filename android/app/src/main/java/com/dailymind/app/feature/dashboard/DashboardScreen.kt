@@ -1,5 +1,11 @@
 package com.dailymind.app.feature.dashboard
 
+import com.composables.icons.lucide.Check
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.foundation.Canvas
 import com.dailymind.app.designsystem.component.CategoryTile
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.setValue
@@ -234,50 +240,63 @@ private fun DemoDataBanner(onTurnOff: () -> Unit) {
     }
 }
 
-/** How today is going: tasks done out of today's, and the day streak. Opens the full stats on Profile. */
+/** How today is going: a ring of tasks done out of today's, and the day streak. Opens Profile. */
 @Composable
 private fun TodayProgressCard(progress: TodayProgress, onClick: () -> Unit) {
     DailyMindCard(onClick = onClick) {
-        Column(
+        Row(
             Modifier.semantics(mergeDescendants = true) {},
-            verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xs)
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(DailyMindSpacing.md)
         ) {
-            progress.headline?.let { headline ->
-                Text(
-                    headline,
-                    style = MaterialTheme.typography.titleMedium.tabular(),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(MaterialTheme.colorScheme.outlineVariant)
-                        .semantics {
-                            progressBarRangeInfo = ProgressBarRangeInfo(
-                                progress.doneToday.toFloat(), 0f..progress.total.toFloat()
-                            )
-                        }
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(progress.fraction.coerceIn(0f, 1f))
-                            .fillMaxHeight()
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                if (progress.allDone) DailyMindTheme.colors.success
-                                else MaterialTheme.colorScheme.primary
-                            )
+            progress.ringLabel?.let { label -> ProgressRing(progress, label) }
+            Column(verticalArrangement = Arrangement.spacedBy(DailyMindSpacing.xxs)) {
+                progress.headline?.let { headline ->
+                    Text(
+                        headline,
+                        style = MaterialTheme.typography.titleMedium.tabular(),
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 }
+                Text(
+                    progress.streakLine,
+                    style = MaterialTheme.typography.bodyMedium.tabular(),
+                    color = if (progress.streak > 0) DailyMindTheme.colors.success
+                    else MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-            Text(
-                progress.streakLine,
-                style = MaterialTheme.typography.bodyMedium.tabular(),
-                color = if (progress.streak > 0) DailyMindTheme.colors.success
-                else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+        }
+    }
+}
+
+/** 56dp ring that fills as today's tasks get done; a check in the done colour once all are. */
+@Composable
+private fun ProgressRing(progress: TodayProgress, label: String) {
+    val fill = if (progress.allDone) DailyMindTheme.colors.success else MaterialTheme.colorScheme.primary
+    val track = MaterialTheme.colorScheme.outlineVariant
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .semantics {
+                progressBarRangeInfo = ProgressBarRangeInfo(progress.doneToday.toFloat(), 0f..progress.total.toFloat())
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 6.dp.toPx()
+            val inset = stroke / 2
+            val arcSize = Size(size.width - stroke, size.height - stroke)
+            drawArc(track, 0f, 360f, useCenter = false, topLeft = Offset(inset, inset), size = arcSize, style = Stroke(stroke))
+            val sweep = 360f * progress.fraction.coerceIn(0f, 1f)
+            if (sweep > 0f) {
+                drawArc(fill, -90f, sweep, useCenter = false, topLeft = Offset(inset, inset), size = arcSize,
+                    style = Stroke(stroke, cap = StrokeCap.Round))
+            }
+        }
+        if (progress.allDone) {
+            Icon(Lucide.Check, contentDescription = null, tint = fill, modifier = Modifier.size(22.dp))
+        } else {
+            Text(label, style = MaterialTheme.typography.labelLarge.tabular(), color = MaterialTheme.colorScheme.onSurface)
         }
     }
 }

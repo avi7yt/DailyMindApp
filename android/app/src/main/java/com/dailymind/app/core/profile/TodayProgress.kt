@@ -27,6 +27,9 @@ data class TodayProgress(
     /** Every task for today is done: the one moment the card turns green. */
     val allDone: Boolean get() = total > 0 && doneToday == total
 
+    /** Inside the ring: "3/5"; none when nothing is due today. */
+    val ringLabel: String? get() = if (total == 0) null else "$doneToday/$total"
+
     val fraction: Float get() = if (total == 0) 0f else doneToday.toFloat() / total
 
     val streakLine: String
